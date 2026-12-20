@@ -129,6 +129,20 @@
   .rfav { background:none; border:0; font-size:20px; padding:0 2px; color:var(--orange); }
   .rtags { display:flex; flex-wrap:wrap; gap:4px; } .rtags span { background:var(--raise); border-radius:8px; padding:2px 7px; font-size:11.5px; color:var(--text); }
   .chips.emo .chip { font-size:20px; padding:4px 8px; }
+  .budget { margin-top:12px; cursor:pointer; } .budget .bt { display:flex; justify-content:space-between; gap:8px; font-size:14px; }
+  .budget .bt span:last-child { color:var(--muted); font-size:13px; } .budget small { display:block; margin-top:5px; font-size:13px; }
+  .track.bud { position:relative; height:10px; overflow:visible; } .track.bud div { border-radius:6px; }
+  .track.bud i { position:absolute; top:-3px; width:2px; height:16px; background:var(--text); border-radius:2px; }
+  .rnav { display:flex; align-items:center; justify-content:space-between; margin-bottom:12px; } .rnav b { font-size:18px; }
+  .rnav .qty:disabled { opacity:.3; }
+  .rstats { display:grid; grid-template-columns:1fr 1fr; gap:10px 14px; margin-bottom:16px; }
+  .rstats small { display:block; color:var(--muted); font-size:12.5px; } .rstats b { font-size:18px; }
+  .rcat { margin-bottom:10px; } .rcat .top { display:flex; justify-content:space-between; gap:8px; font-size:14px; }
+  .rcat .top i { display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:6px; }
+  .rcat small { font-size:12px; color:var(--muted); } .track.ghost { height:4px; margin-top:3px; } .track.ghost div { background:var(--muted); opacity:.5; }
+  .rrow { display:flex; justify-content:space-between; gap:10px; padding:7px 0; border-bottom:1px solid var(--line); font-size:14px; }
+  .rrow small { display:block; color:var(--muted); font-size:12px; } .rrow b { white-space:nowrap; }
+  .green { color:var(--green) !important; }
   .red { color:var(--red) !important; } .orange { color:var(--orange) !important; }
   .chk { display:flex; align-items:center; gap:10px; color:var(--text); font-size:15px; margin:6px 0 10px; }
   .chk input { width:22px; height:22px; }
@@ -206,8 +220,10 @@
         <div><small>Income</small><b id="sIncome" class="inc">–</b></div>
       </div>
       <div id="pace" class="hint"></div>
+      <div id="budgetBox"></div>
       <div id="catBars" style="margin-top:8px"></div>
       <button id="catMore" class="more hidden" onclick="showAllCats=!showAllCats; renderMoney()"></button>
+      <button class="more" style="padding-bottom:0" onclick="openReport()">📊 Monthly report</button>
     </div>
 
     <div class="card">
@@ -333,6 +349,15 @@
     <div id="iBody"></div>
     <div id="iNote" class="hint" style="margin:0 0 8px"></div>
     <div class="btnrow"><button class="b-del" id="iDel" onclick="sheetDelete()">Delete</button><button class="b-sec" onclick="closeISheet()">Cancel</button><button class="b-main" onclick="sheetSave()">Save</button></div>
+  </div>
+</div>
+
+<div id="rSheet" class="sheet hidden" onclick="if (event.target === this) closeReport()">
+  <div class="card">
+    <div class="rnav"><button class="qty" onclick="openReport(shiftMonth(report ? report.month : TODAY.slice(0, 7), -1))">‹</button>
+      <b id="rTitle"></b><button class="qty" id="rNext" onclick="openReport(shiftMonth(report ? report.month : TODAY.slice(0, 7), 1))">›</button></div>
+    <div id="rBody"></div>
+    <div class="btnrow"><button class="b-sec" onclick="shareReport()">📤 Share</button><button class="b-main" onclick="closeReport()">Close</button></div>
   </div>
 </div>
 
@@ -556,6 +581,7 @@ function renderMoney() {
   $('catMore').classList.toggle('hidden', rows.length <= 4);
   $('catMore').textContent = showAllCats ? 'Show less' : `Show all ${rows.length} categories`;
   if (!$('chips').innerHTML) renderChips();
+  renderBudget();
   // pace for the month and comparison with the same days last month
   const td = fromISO(TODAY), day = td.getDate(), dim = new Date(td.getFullYear(), td.getMonth() + 1, 0).getDate();
   const bits = [];
@@ -1608,12 +1634,98 @@ function pantryLow() {
   addShopItems(low);
 }
 
+// ---------- 💰 monthly budget (one limit for the whole month; synced as the item "month_budget") ----------
+const BUDGET_ID = 'month_budget';
+function renderBudget() {
+  const it = getItem(BUDGET_ID), amount = it ? N(it.data.amount) : 0, s = DATA.summary, c = s.currency;
+  if (!amount) { $('budgetBox').innerHTML = `<button class="more" style="padding:6px 0 0" onclick="editBudget()">💰 Set a monthly budget</button>`; return; }
+  const t = fromISO(TODAY), last = new Date(t.getFullYear(), t.getMonth() + 1, 0).getDate(), day = t.getDate();
+  const spent = N(s.spent), left = amount - spent, pct = spent / amount, pace = day / last, daysLeft = last - day + 1;
+  const level = pct >= 1 ? 'red' : (pct >= 0.8 || pct > pace + 0.1) ? 'orange' : 'green';
+  const col = { red: 'var(--red)', orange: 'var(--orange)', green: 'var(--green)' }[level];
+  let text = left < 0 ? `Over budget by <b>${money(-left, c)}</b>`
+    : `<b>${money(left, c)}</b> left · <b>${money(left / daysLeft, c)}</b> a day for ${daysLeft} day${daysLeft > 1 ? 's' : ''}`;
+  if (level === 'orange') text += pct < 0.8 ? ' · spending faster than planned' : ' · almost used up';
+  $('budgetBox').innerHTML = `<div class="budget" onclick="editBudget()"><div class="bt"><span>💰 Budget</span><span>${money(spent, c)} of ${money(amount, c)} · ${Math.round(pct * 100)}%</span></div>
+    <div class="track bud"><div style="width:${Math.min(pct, 1) * 100}%;background:${col}"></div><i style="left:${pace * 100}%"></i></div>
+    <small style="color:${level === 'green' ? 'var(--muted)' : col}">${text}</small></div>`;
+}
+function editBudget() {
+  const it = getItem(BUDGET_ID);
+  openSheet({
+    title: '💰 Monthly budget', values: { amount: it ? N(it.data.amount) : '' },
+    fields: [['amount', `How much do you want to spend in a month, in total (${DATA.summary.currency})?`, 'num']],
+    note: 'Leave it empty for no budget. The bar turns orange when you spend faster than planned (the white line) or pass 80%, and red over the budget.',
+    onSave: async out => {
+      try {
+        if (out.amount === '' || !(N(out.amount) > 0)) {
+          if (!it) return;
+          await api('/api/item_delete', { id: BUDGET_ID }); toast('Budget removed', true, putBack(it));
+        } else {
+          await api('/api/item_save', { id: BUDGET_ID, kind: 'budget', data: { amount: Math.round(N(out.amount) * 100) / 100 } });
+          toast('✓ Budget: ' + money(N(out.amount), DATA.summary.currency), true, it ? putBack(it) : () => api('/api/item_delete', { id: BUDGET_ID }));
+        }
+        load();
+      } catch (e) { fail(e); }
+    },
+  });
+}
+
+// ---------- 📊 monthly report ----------
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const monthName = ym => MONTHS[+ym.slice(5, 7) - 1] + ' ' + ym.slice(0, 4);
+const shiftMonth = (ym, k) => { const d = new Date(+ym.slice(0, 4), +ym.slice(5, 7) - 1 + k, 1); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); };
+const changeText = (now, before) => { if (!before) return ''; const p = (now - before) / before * 100; return Math.abs(p) < 1 ? 'same' : (p > 0 ? '▲ ' : '▼ ') + Math.abs(p).toFixed(0) + '%'; };
+let report = null;
+async function openReport(ym) {
+  ym = ym || TODAY.slice(0, 7);
+  $('toast').className = '';
+  $('rSheet').classList.remove('hidden');
+  $('rTitle').textContent = monthName(ym);
+  $('rNext').disabled = ym >= TODAY.slice(0, 7);
+  $('rBody').innerHTML = '<div class="empty">Loading…</div>';
+  try { report = await api('/api/report?month=' + ym); } catch (e) { $('rBody').innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
+  if (report.month !== ym) return;
+  const r = report, c = r.currency, cmp = r.running ? r.prev_same_days : r.prev_spent, ch = changeText(r.spent, cmp);
+  const maxCat = Math.max(1, ...r.by_category.map(x => Math.max(x.spent, x.prev)));
+  const dd = iso => { const d = fromISO(iso); return d.getDate() + '.' + String(d.getMonth() + 1).padStart(2, '0'); };
+  $('rBody').innerHTML = `
+    <div class="rstats">
+      <div><small>Spent</small><b style="color:var(--red)">${money(r.spent, c)}</b>${ch ? `<small class="${r.spent > cmp ? 'red' : 'green'}">${ch} vs ${r.running ? 'same days of ' : ''}last month</small>` : ''}</div>
+      <div><small>Income</small><b class="inc">${money(r.income, c)}</b></div>
+      <div><small>Left</small><b style="color:${r.net >= 0 ? 'var(--green)' : 'var(--red)'}">${money(r.net, c)}</b></div>
+      <div><small>Per day</small><b>${money(r.per_day, c)}</b><small>over ${r.days} days</small></div>
+    </div>
+    <label>By category · this month vs ${r.running ? 'same days of ' : ''}last month</label>
+    ${r.by_category.map(x => `<div class="rcat"><div class="top"><span><i style="background:${esc(x.color)}"></i>${esc(x.name)}</span>
+        <span><b>${x.spent ? money(x.spent, c) : '—'}</b> <small class="${x.prev && x.spent > x.prev * 1.15 ? 'red' : x.prev && x.spent < x.prev * 0.85 ? 'green' : ''}">${x.prev ? changeText(x.spent, x.prev) : x.spent ? 'new' : ''}</small></span></div>
+        <div class="track"><div style="width:${x.spent / maxCat * 100}%;background:${esc(x.color)}"></div></div>
+        <div class="track ghost"><div style="width:${x.prev / maxCat * 100}%"></div></div>
+        ${x.budget ? `<small class="${x.spent > x.budget ? 'orange' : ''}">${Math.round(x.spent / x.budget * 100)}% of the ${money(x.budget, c)} budget</small>` : ''}</div>`).join('') || '<div class="empty">No expenses this month</div>'}
+    ${r.by_person.length ? `<label style="margin-top:14px">👤 Who spent</label>${r.by_person.map(p => `<div class="rrow"><span>${esc(p.person)}</span><span><b>${money(p.spent, c)}</b>${r.spent ? ` <small>${Math.round(p.spent / r.spent * 100)}%</small>` : ''}</span></div>`).join('')}` : ''}
+    ${r.top.length ? `<label style="margin-top:14px">💸 Biggest expenses</label>${r.top.map(t => `<div class="rrow"><span>${esc(t.category)}${t.note ? ' · ' + esc(t.note) : ''}<small>${dd(t.date)}${t.person ? ' · ' + esc(t.person) : ''}</small></span><b>${money(t.amount, c)}</b></div>`).join('')}` : ''}
+    ${r.big_day ? `<label style="margin-top:14px">📅 Most expensive day</label><div class="rrow"><span>${esc(niceDay(r.big_day.date, false))}</span><b>${money(r.big_day.amount, c)}</b></div>` : ''}
+    <div class="hint" style="margin-top:12px">${r.count} entr${r.count === 1 ? 'y' : 'ies'}.${r.running ? ` The month is not over: it is compared with the first ${r.days} days of last month.` : ''}${r.other_currency ? ` ${r.other_currency} in another currency not counted.` : ''}</div>`;
+}
+function closeReport() { $('rSheet').classList.add('hidden'); report = null; }
+async function shareReport() {
+  const r = report; if (!r) return;
+  const c = r.currency, cmp = r.running ? r.prev_same_days : r.prev_spent, m = v => money(v, c);
+  const text = [`📊 ${monthName(r.month)}${r.running ? ` (first ${r.days} days)` : ''}`,
+    `Spent: ${m(r.spent)}${cmp ? ` (${changeText(r.spent, cmp)} vs last month)` : ''}`,
+    `Income: ${m(r.income)} · Left: ${m(r.net)}`, `Per day: ${m(r.per_day)}`, '']
+    .concat(r.by_category.filter(x => x.spent).map(x => `• ${x.name}: ${m(x.spent)}${x.budget ? ' / ' + m(x.budget) : ''}`))
+    .concat(r.by_person.length > 1 ? [''].concat(r.by_person.map(p => `👤 ${p.person}: ${m(p.spent)}`)) : []).join('\n');
+  if (navigator.share) { try { await navigator.share({ text }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+  try { await navigator.clipboard.writeText(text); toast('✓ Report copied: paste it in WhatsApp'); } catch (e) { toast('Could not copy', false); }
+}
+
 // ---------- keys & refresh ----------
 const onEnter = (id, fn) => $(id).addEventListener('keydown', e => { if (e.key === 'Enter') fn(); });
 onEnter('text', addText); onEnter('taskText', addTask); onEnter('shopText', addShop); onEnter('pin', savePin); onEnter('keyIn', saveKey);
 $('text').addEventListener('input', preview);
 $('taskText').addEventListener('input', taskPreview);
-document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeSheet(); closeMSheet(); closeISheet(); } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeSheet(); closeMSheet(); closeISheet(); closeReport(); } });
 $('iBody').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') sheetSave(); });
 onEnter('mAmount', saveTx);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && DATA) load(); });
