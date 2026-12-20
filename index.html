@@ -94,6 +94,31 @@
   .tools button { flex:1; background:var(--raise); color:var(--text); border:0; border-radius:12px; padding:11px 8px; font-size:15px; font-weight:600; }
   #pace { margin-top:10px; }
 
+  /* more */
+  textarea { width:100%; background:var(--field); color:var(--text); border:1px solid var(--line); border-radius:12px;
+             padding:12px 14px; font:16px/1.4 inherit; font-family:inherit; outline:none; resize:vertical; margin-bottom:10px; }
+  textarea:focus { border-color:var(--accent); }
+  .tiles { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:12px; }
+  .tile { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:14px; text-align:left; color:var(--text); }
+  .tile span { font-size:26px; display:block; } .tile b { display:block; font-size:15px; margin-top:4px; }
+  .tile small { color:var(--muted); font-size:13px; display:block; margin-top:2px; }
+  .tile:active { transform:scale(.98); }
+  .irow { display:flex; align-items:center; gap:10px; padding:11px 0; border-bottom:1px solid var(--line); cursor:pointer; }
+  .irow:last-child { border-bottom:0; } .irow.done .t { color:var(--muted); }
+  .irow .t { flex:1; min-width:0; overflow-wrap:anywhere; } .irow .t small { display:block; color:var(--muted); font-size:13px; }
+  .irow .r { white-space:nowrap; font-weight:600; } .irow .ic { font-size:20px; } .irow .go { color:var(--muted); font-size:20px; }
+  .btn-s { background:var(--raise); color:var(--text); border:0; border-radius:10px; padding:8px 12px; font-size:14px; font-weight:600; white-space:nowrap; }
+  .qty { width:36px; height:36px; border-radius:50%; border:1px solid var(--line); background:var(--field); color:var(--text); font-size:20px; padding:0; }
+  .q { min-width:46px; text-align:center; } .q small { color:var(--muted); font-weight:400; }
+  .pills { display:flex; flex-wrap:wrap; gap:6px; margin-top:4px; } .pills .pill { padding:3px 10px; font-size:13px; }
+  .goal { padding:12px 0; border-bottom:1px solid var(--line); } .goal:last-of-type { border-bottom:0; }
+  .goal .top { display:flex; justify-content:space-between; gap:8px; cursor:pointer; } .goal .top small { color:var(--muted); }
+  .goal .sub { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:8px; } .goal .sub small { color:var(--muted); }
+  .red { color:var(--red) !important; } .orange { color:var(--orange) !important; }
+  .chk { display:flex; align-items:center; gap:10px; color:var(--text); font-size:15px; margin:6px 0 10px; }
+  .chk input { width:22px; height:22px; }
+  #tabs button { font-size:11.5px; }
+
   /* bottom tabs */
   #tabs { position:fixed; left:0; right:0; bottom:0; background:#141a21ee; backdrop-filter:blur(10px);
           border-top:1px solid var(--line); z-index:5; padding:6px 10px calc(6px + env(safe-area-inset-bottom)); }
@@ -236,12 +261,25 @@
     </div>
     <div class="card shopbox"><div id="shopList"></div></div>
   </section>
+
+  <!-- ===================== MORE ===================== -->
+  <section id="view-more" class="hidden">
+    <div id="moreHome">
+      <div class="card"><label>🔔 Coming up</label><div id="upList"></div></div>
+      <div class="tiles" id="tiles"></div>
+    </div>
+    <div id="moreSec" class="hidden">
+      <button class="more" style="padding:0 0 10px" onclick="openSec('')">← All sections</button>
+      <div id="secBody"></div>
+    </div>
+  </section>
 </div>
 
 <nav id="tabs" class="hidden"><div class="wrap">
   <button id="tab-money" onclick="showTab('money')"><span>💰</span>Money</button>
   <button id="tab-todo" onclick="showTab('todo')"><span>✅</span>Tasks<b id="badgeTodo" class="hidden"></b></button>
   <button id="tab-shop" onclick="showTab('shop')"><span>🛒</span>Shopping<b id="badgeShop" class="blue hidden"></b></button>
+  <button id="tab-more" onclick="if (localStorage.mtTab === 'more') openSec(''); showTab('more')"><span>🏠</span>More<b id="badgeMore" class="hidden"></b></button>
 </div></nav>
 
 <div id="sheet" class="sheet hidden" onclick="if (event.target === this) closeSheet()">
@@ -270,6 +308,15 @@
     <label>Note</label><input id="mNote" autocomplete="off">
     <label>Date</label><input id="mDate" type="date">
     <div class="btnrow"><button class="b-del" id="mDel" onclick="delTx()">Delete</button><button class="b-sec" onclick="closeMSheet()">Cancel</button><button class="b-main" onclick="saveTx()">Save</button></div>
+  </div>
+</div>
+
+<div id="iSheet" class="sheet hidden" onclick="if (event.target === this) closeISheet()">
+  <div class="card">
+    <label id="iTitle" style="font-size:16px;color:var(--text);font-weight:700;margin-bottom:12px"></label>
+    <div id="iBody"></div>
+    <div id="iNote" class="hint" style="margin:0 0 8px"></div>
+    <div class="btnrow"><button class="b-del" id="iDel" onclick="sheetDelete()">Delete</button><button class="b-sec" onclick="closeISheet()">Cancel</button><button class="b-main" onclick="sheetSave()">Save</button></div>
   </div>
 </div>
 
@@ -403,14 +450,15 @@ function apply(d) {
   }
   const dt = fromISO(TODAY);
   $('dateLine').textContent = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][dt.getDay()] + ', ' + dt.getDate() + ' ' + MON[dt.getMonth()];
-  renderMoney(); renderTasks();
+  renderMoney(); renderTasks(); renderMore();
 }
 
 function showTab(t) {
-  if (!['money', 'todo', 'shop'].includes(t)) t = 'money';
+  if (!['money', 'todo', 'shop', 'more'].includes(t)) t = 'money';
   localStorage.mtTab = t;
-  ['money', 'todo', 'shop'].forEach(k => { $('view-' + k).classList.toggle('hidden', k !== t); $('tab-' + k).classList.toggle('on', k === t); });
-  $('pageTitle').textContent = { money: '💰 Money', todo: '✅ Tasks', shop: '🛒 Shopping' }[t];
+  ['money', 'todo', 'shop', 'more'].forEach(k => { $('view-' + k).classList.toggle('hidden', k !== t); $('tab-' + k).classList.toggle('on', k === t); });
+  $('pageTitle').textContent = { money: '💰 Money', todo: '✅ Tasks', shop: '🛒 Shopping', more: '🏠 More' }[t];
+  if (t === 'more') renderMore();
   window.scrollTo(0, 0);
 }
 
@@ -868,15 +916,572 @@ async function deleteTask() {
   } catch (e) { fail(e); }
 }
 
+// =============================== MORE: bills, meals, goals, meters, car, birthdays, pantry ===============================
+// Same rules as the PC app (mt_home.py), so both show the same reminders.
+const ITEMS = () => (DATA && DATA.items) || [];
+const of = k => ITEMS().filter(i => i.kind === k);
+const getItem = id => ITEMS().find(i => String(i.id) === String(id));
+const N = (v, d = 0) => { const x = parseFloat(String(v ?? '').replace(',', '.')); return isNaN(x) ? d : x; };
+const fmtN = v => N(v).toLocaleString('ro-RO', { maximumFractionDigits: 2 });
+const kmf = v => Math.round(N(v)).toLocaleString('ro-RO');
+const daysTo = iso => Math.round((fromISO(iso) - fromISO(TODAY)) / 86400000);
+const ingr = t => String(t || '').split(/[\n,;]/).map(s => s.trim().replace(/^[-•\s]+/, '')).filter(Boolean);
+const cur = () => DATA.currency;
+function addMonths(iso, n) {
+  const d = fromISO(iso), day = d.getDate();
+  d.setDate(1); d.setMonth(d.getMonth() + n);
+  d.setDate(Math.min(day, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()));
+  return toISO(d);
+}
+const BILL_REP = { '': 'Once', monthly: 'Every month', quarterly: 'Every 3 months', half: 'Every 6 months', yearly: 'Every year' };
+const BILL_M = { monthly: 1, quarterly: 3, half: 6, yearly: 12 };
+const SLOTS = ['Breakfast', 'Lunch', 'Dinner'];
+const PLACES = ['Pantry', 'Fridge', 'Freezer', 'Bathroom', 'Other'];
+const LOGT = { fuel: '⛽ Fuel', service: '🔧 Service', repair: '🛠 Repair', wash: '🧽 Wash', other: '• Other' };
+const BILL_PRESETS = [['Rent', 'monthly'], ['Electricity', 'monthly'], ['Gas', 'monthly'], ['Water', 'monthly'], ['Internet / TV', 'monthly'],
+  ['Phone', 'monthly'], ['Car insurance (RCA)', 'yearly'], ['Car inspection (ITP)', 'yearly'], ['Rovinieta', 'yearly'],
+  ['Home insurance (PAD)', 'yearly'], ['ID card expires', ''], ['Passport expires', ''], ['Driving licence expires', '']];
+const METER_PRESETS = [['Water', 'm³'], ['Gas', 'm³'], ['Electricity', 'kWh']];
+const SECTIONS = [['bills', '📅', 'Bills & renewals'], ['meals', '🍽', 'Meals & recipes'], ['goals', '🎯', 'Savings goals'],
+  ['meters', '🔢', 'Meter readings'], ['car', '🚗', 'Car'], ['birthdays', '🎂', 'Birthdays'], ['pantry', '🏠', 'Pantry']];
+
+function nextBirthday(md) {
+  const p = String(md).split('-'), y = p.length === 3 ? +p[0] : null, mo = +p[p.length - 2], d = +p[p.length - 1];
+  const ty = fromISO(TODAY).getFullYear();
+  const on = yy => toISO(new Date(yy, mo - 1, Math.min(d, new Date(yy, mo, 0).getDate()), 12));
+  let nb = on(ty); if (nb < TODAY) nb = on(ty + 1);
+  return { date: nb, age: y ? +nb.slice(0, 4) - y : null };
+}
+function showBday(md) { const p = String(md).split('-'); return +p[p.length - 1] + '.' + p[p.length - 2] + (p.length === 3 ? '.' + p[0] : ''); }
+function parseBday(s) {
+  const m = String(s).trim().match(/^(\d{1,2})[./-](\d{1,2})(?:[./-](\d{4}))?$/); if (!m) return null;
+  const d = +m[1], mo = +m[2];
+  if (mo < 1 || mo > 12 || d < 1 || d > new Date(2000, mo, 0).getDate()) return null;
+  return (m[3] ? m[3] + '-' : '') + String(mo).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+}
+function meterStats(d) {
+  const rd = (d.readings || []).slice().sort((a, b) => a.date < b.date ? -1 : 1), uses = [];
+  for (let i = 1; i < rd.length; i++) uses.push(N(rd[i].value) - N(rd[i - 1].value));
+  const prev = uses.slice(0, -1), avg = uses.length >= 2 ? prev.reduce((a, b) => a + b, 0) / prev.length : null;
+  const use = uses.length ? uses[uses.length - 1] : null;
+  return { rd, last: rd[rd.length - 1] || null, use, avg, high: use != null && avg > 0 && use > avg * 1.4 };
+}
+function meterDue(d) {
+  if ((d.readings || []).some(r => String(r.date).slice(0, 7) === TODAY.slice(0, 7))) return null;
+  const t = fromISO(TODAY), last = new Date(t.getFullYear(), t.getMonth() + 1, 0).getDate();
+  return TODAY.slice(0, 8) + String(Math.min(Math.max(Math.round(N(d.day, 25)) || 25, 1), last)).padStart(2, '0');
+}
+function carStats(car) {
+  const d = car.data;
+  const logs = of('carlog').filter(l => [car.id, '', undefined, null].includes(l.data.car))
+    .sort((a, b) => String(a.data.date).localeCompare(String(b.data.date)) || N(a.data.km) - N(b.data.km));
+  const km = Math.max(N(d.km), ...logs.map(l => N(l.data.km)));
+  const nextKm = N(d.service_km) && N(d.last_service_km) ? N(d.last_service_km) + N(d.service_km) : null;
+  const nextDate = N(d.service_months) && d.last_service_date ? addMonths(d.last_service_date, Math.round(N(d.service_months))) : null;
+  const costYear = logs.filter(l => String(l.data.date || '').startsWith(TODAY.slice(0, 4))).reduce((a, l) => a + N(l.data.cost), 0);
+  const fuel = logs.map(l => l.data).filter(x => x.type === 'fuel' && N(x.km) > 0 && N(x.liters) > 0).sort((a, b) => N(a.km) - N(b.km));
+  let per100 = null;
+  if (fuel.length >= 2 && N(fuel[fuel.length - 1].km) > N(fuel[0].km))
+    per100 = fuel.slice(1).reduce((a, f) => a + N(f.liters), 0) / (N(fuel[fuel.length - 1].km) - N(fuel[0].km)) * 100;
+  return { km, nextKm, nextDate, costYear, per100, logs: logs.reverse() };
+}
+function goalStats(d) {
+  const target = N(d.target), saved = N(d.saved), left = Math.max(target - saved, 0);
+  let perMonth = null;
+  if (d.deadline && left > 0) {
+    const dl = fromISO(d.deadline), t = fromISO(TODAY);
+    perMonth = left / Math.max((dl.getFullYear() - t.getFullYear()) * 12 + dl.getMonth() - t.getMonth() + (dl.getDate() >= t.getDate() ? 1 : 0), 1);
+  }
+  return { target, saved, left, pct: target ? Math.min(saved / target, 1) : 0, perMonth };
+}
+function comingUp() {
+  const out = [], add = (date, text, icon, it, late) => out.push({ date, text, icon, it, late: late || date < TODAY, days: daysTo(date) });
+  for (const it of ITEMS()) {
+    const d = it.data || {};
+    try {
+      if (it.kind === 'bill' && !d.done && d.due) {
+        if (daysTo(d.due) <= N(d.remind, 7)) add(d.due, (d.name || 'Bill') + (N(d.amount) ? ' · ' + money(N(d.amount), cur()) : ''), '📅', it);
+      } else if (it.kind === 'birthday' && d.date) {
+        const nb = nextBirthday(d.date);
+        if (daysTo(nb.date) <= N(d.remind, 7)) add(nb.date, `${d.name}'s birthday` + (nb.age ? ` (turns ${nb.age})` : ''), '🎂', it);
+      } else if (it.kind === 'meter') {
+        const due = meterDue(d);
+        if (due && daysTo(due) <= 3) add(due, `Send the ${String(d.name || '').toLowerCase()} meter reading`, '🔢', it);
+      } else if (it.kind === 'car') {
+        const st = carStats(it);
+        if (st.nextDate && daysTo(st.nextDate) <= 30) add(st.nextDate, `${d.name || 'Car'}: service due`, '🚗', it);
+        else if (st.nextKm && st.km >= st.nextKm - 1000)
+          add(TODAY, `${d.name || 'Car'}: service due at ${kmf(st.nextKm)} km (now ${kmf(st.km)})`, '🚗', it, st.km >= st.nextKm);
+      } else if (it.kind === 'pantry' && d.expires && daysTo(d.expires) <= 3) {
+        add(d.expires, `${d.name} ${d.expires < TODAY ? 'expired' : 'expires soon'}`, '🏠', it);
+      }
+    } catch (e) { /* skip a broken item */ }
+  }
+  return out.sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
+}
+function findCat(names, ...words) {
+  const exp = META.categories.filter(c => c.kind === 'expense');
+  for (const n of names) { const c = exp.find(c => fold(c.name) === fold(n)); if (c) return c; }
+  for (const w of words) { const c = exp.find(c => fold(c.name).includes(w)); if (c) return c; }
+  return exp.find(c => fold(c.name) === 'other') || exp[0];
+}
+
+// ---------- saving ----------
+const saveItem = (kind, data, id) => api('/api/item_save', id ? { id, kind, data } : { kind, data });
+const putBack = it => () => api('/api/item_save', { id: it.id, kind: it.kind, data: it.data });
+const removeNew = r => () => api('/api/item_delete', { id: r.item.id });
+async function itemSave(kind, data, it, msg) {
+  try {
+    const r = await saveItem(kind, data, it && it.id);
+    toast(msg || '✓ Saved', true, it ? putBack(it) : removeNew(r));
+    load();
+    return r.item;
+  } catch (e) { fail(e); }
+}
+async function itemDelete(it) {
+  try { await api('/api/item_delete', { id: it.id }); toast('Deleted', true, putBack(it)); load(); } catch (e) { fail(e); }
+}
+
+// ---------- one form for everything: fields = [key, label, type, extra] ----------
+// types: text | num | date | bday | choice (extra = {value: label}) | combo (extra = suggestions) | multi | check (extra = text)
+let iSheet = null;
+function openSheet({ title, fields, values = {}, onSave, onDelete, note }) {
+  $('toast').className = '';
+  iSheet = { fields, onSave, onDelete };
+  $('iTitle').textContent = title;
+  $('iBody').innerHTML = fields.map(([k, label, type, extra]) => {
+    const v = values[k] ?? '', id = 'f_' + k;
+    if (type === 'check') return `<label class="chk"><input id="${id}" type="checkbox" ${v !== false ? 'checked' : ''}> ${esc(extra)}</label>`;
+    let w;
+    if (type === 'multi') w = `<textarea id="${id}" rows="4">${esc(v)}</textarea>`;
+    else if (type === 'choice') w = `<select id="${id}">${Object.entries(extra).map(([o, l]) => `<option value="${esc(o)}" ${String(v) === o ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
+    else {
+      const val = type === 'bday' && v ? showBday(v) : v;
+      const attrs = type === 'date' ? 'type="date"' : type === 'num' ? 'type="text" inputmode="decimal"' : 'type="text"';
+      const list = type === 'combo' ? ` list="dl_${k}"` : '';
+      const ph = type === 'bday' ? ' placeholder="25.12 or 25.12.1990"' : (typeof extra === 'string' ? ` placeholder="${esc(extra)}"` : '');
+      w = `<input id="${id}" ${attrs} value="${esc(val)}"${list}${ph} autocomplete="off">`
+        + (type === 'combo' ? `<datalist id="dl_${k}">${(extra || []).map(o => `<option value="${esc(o)}">`).join('')}</datalist>` : '');
+    }
+    return `<label>${esc(label)}</label>${w}`;
+  }).join('');
+  $('iNote').textContent = note || '';
+  $('iDel').classList.toggle('hidden', !onDelete);
+  $('iSheet').classList.remove('hidden');
+  const first = $('iBody').querySelector('input:not([type=checkbox]),textarea');
+  if (first && !values[fields[0][0]]) setTimeout(() => first.focus(), 60);
+}
+function closeISheet() { $('iSheet').classList.add('hidden'); iSheet = null; }
+async function sheetSave() {
+  if (!iSheet) return;
+  const out = {};
+  for (const [k, label, type] of iSheet.fields) {
+    const el = $('f_' + k), v = type === 'check' ? el.checked : el.value.trim();
+    if (type === 'num') {
+      if (v !== '' && isNaN(parseFloat(v.replace(/\.(?=\d{3}\b)/g, '').replace(',', '.')))) return toast(label + ': write a number', false);
+      out[k] = v === '' ? '' : N(v.replace(/\.(?=\d{3}\b)/g, ''));
+    } else if (type === 'bday') {
+      out[k] = parseBday(v);
+      if (!out[k]) return toast('Write the birthday like 25.12 or 25.12.1990', false);
+    } else out[k] = v;
+  }
+  const s = iSheet;
+  if (await s.onSave(out) === false) return;
+  if (iSheet === s) closeISheet();
+}
+async function sheetDelete() { const s = iSheet; if (!s || !s.onDelete) return; closeISheet(); await s.onDelete(); }
+
+// ---------- the More tab ----------
+let moreSec = localStorage.mtMoreSec || '', carId = localStorage.mtCar || '';
+function openSec(k) { moreSec = k; localStorage.mtMoreSec = k; renderMore(); window.scrollTo(0, 0); }
+function renderMore() {
+  if (!DATA) return;
+  const up = comingUp(), alerts = up.filter(e => e.days <= 3).length;
+  $('badgeMore').textContent = alerts; $('badgeMore').classList.toggle('hidden', !alerts);
+  if ($('view-more').classList.contains('hidden')) return;
+  $('moreHome').classList.toggle('hidden', !!moreSec); $('moreSec').classList.toggle('hidden', !moreSec);
+  if (!moreSec) {
+    $('pageTitle').textContent = '🏠 More';
+    $('upList').innerHTML = up.length ? up.map(e => `<div class="irow" onclick="jumpTo('${esc(e.it.id)}')"><span class="ic">${e.icon}</span>
+      <div class="t">${esc(e.text)}<small class="${e.late ? 'red' : e.days <= 2 ? 'orange' : ''}">${e.it.kind === 'car' && e.days === 0 ? 'Now' : esc(niceDay(e.date))}</small></div><span class="go">›</span></div>`).join('')
+      : '<div class="empty">Nothing needs attention in the next days 👍</div>';
+    $('tiles').innerHTML = SECTIONS.map(([k, i, t]) => `<button class="tile" onclick="openSec('${k}')"><span>${i}</span><b>${t}</b><small>${tileInfo(k)}</small></button>`).join('');
+    return;
+  }
+  const [k, i, t] = SECTIONS.find(s => s[0] === moreSec) || SECTIONS[0];
+  $('pageTitle').textContent = i + ' ' + t;
+  $('secBody').innerHTML = { bills: secBills, meals: secMeals, goals: secGoals, meters: secMeters, car: secCar, birthdays: secBirthdays, pantry: secPantry }[k]();
+}
+function jumpTo(id) {
+  const it = getItem(id); if (!it) return;
+  if (it.kind === 'car') { carId = it.id; localStorage.mtCar = carId; }
+  openSec({ bill: 'bills', birthday: 'birthdays', meter: 'meters', car: 'car', pantry: 'pantry' }[it.kind] || '');
+}
+function tileInfo(k) {
+  switch (k) {
+    case 'bills': {
+      const open = of('bill').filter(b => !b.data.done), due = open.filter(b => b.data.due && daysTo(b.data.due) <= N(b.data.remind, 7)).length;
+      return due ? `<b class="orange">${due} due soon</b>` : open.length ? open.length + ' tracked' : 'Rent, internet, RCA, ITP…';
+    }
+    case 'meals': { const t = of('meal').filter(m => m.data.date === TODAY).map(m => m.data.title); return t.length ? 'Today: ' + esc(t.join(', ')) : 'Plan the week'; }
+    case 'goals': {
+      const g = of('goal').find(g => goalStats(g.data).pct < 1);
+      return g ? esc(g.data.name) + ' · ' + Math.round(goalStats(g.data).pct * 100) + '%' : of('goal').length ? 'All reached 🎉' : 'Save for something';
+    }
+    case 'meters': {
+      const due = of('meter').filter(m => { const d = meterDue(m.data); return d && daysTo(d) <= 3; }).length;
+      return due ? `<b class="orange">${due} reading${due > 1 ? 's' : ''} due</b>` : of('meter').length ? 'Up to date' : 'Water, gas, electricity';
+    }
+    case 'car': { const c = of('car')[0]; return c ? kmf(carStats(c).km) + ' km' : 'Fuel & service'; }
+    case 'birthdays': {
+      const r = of('birthday').filter(b => b.data.date).map(b => ({ n: daysTo(nextBirthday(b.data.date).date), name: b.data.name })).sort((a, b) => a.n - b.n)[0];
+      return r ? esc(r.name) + ' ' + (r.n === 0 ? 'today 🎉' : r.n === 1 ? 'tomorrow' : 'in ' + r.n + ' days') : 'Never forget one';
+    }
+    case 'pantry': {
+      const low = of('pantry').filter(p => N(p.data.qty) <= N(p.data.min)).length;
+      return low ? `<b class="orange">${low} running low</b>` : of('pantry').length ? of('pantry').length + ' items' : 'What you have at home';
+    }
+  }
+  return '';
+}
+
+// ---------- 📅 bills & renewals ----------
+function secBills() {
+  const bills = of('bill').sort((a, b) => (!!a.data.done - !!b.data.done) || String(a.data.due || '9').localeCompare(String(b.data.due || '9')));
+  return `<div class="card">${bills.length ? bills.map(b => {
+    const d = b.data, n = d.due ? daysTo(d.due) : null, late = !d.done && n !== null && n < 0, soon = !d.done && n !== null && n <= N(d.remind, 7);
+    return `<div class="irow ${d.done ? 'done' : ''}"><div class="t" onclick="editBill('${esc(b.id)}')">${esc(d.name)}
+      <small class="${late ? 'red' : soon ? 'orange' : ''}">${d.done ? '✓ done' + (d.paid ? ' · paid ' + esc(niceDay(d.paid, false).toLowerCase()) : '') : (d.due ? esc(niceDay(d.due)) : '')}${d.repeat ? ' · ' + BILL_REP[d.repeat].toLowerCase() : ''}</small></div>
+      <div class="r">${N(d.amount) ? money(N(d.amount), cur()) : ''}</div>${d.done ? '' : `<button class="btn-s" onclick="payBill('${esc(b.id)}')">✓ Paid</button>`}</div>`;
+  }).join('') : '<div class="empty">Add your bills and things that expire (RCA, ITP, ID…). They show in Coming up before they are due.</div>'}</div>
+  <div class="card"><span class="lbl">Quick add</span><div class="chips">${BILL_PRESETS.map(([n], i) => `<button class="chip" onclick="editBill(null,${i})">${esc(n)}</button>`).join('')}
+    <button class="chip" onclick="editBill(null,-1)">＋ Other</button></div></div>`;
+}
+const catChoices = () => Object.fromEntries([['', 'Automatic']].concat(META.categories.filter(c => c.kind === 'expense').map(c => [c.name, c.name])));
+function editBill(id, pi) {
+  const it = id ? getItem(id) : null;
+  const vals = it ? { ...it.data } : (pi >= 0 ? { name: BILL_PRESETS[pi][0], repeat: BILL_PRESETS[pi][1], remind: 7 } : { remind: 7 });
+  openSheet({
+    title: it ? 'Edit bill' : 'New bill or renewal', values: vals,
+    fields: [['name', 'Name', 'text'], ['amount', 'Amount (empty for renewals like ITP)', 'num'], ['due', 'Due / expires on', 'date'],
+      ['repeat', 'Repeats', 'choice', BILL_REP], ['category', 'Money category', 'choice', catChoices()], ['remind', 'Remind me (days before)', 'num'], ['note', 'Note', 'text']],
+    note: '✓ Paid adds the amount to Money and moves a repeating bill to its next date.',
+    onSave: out => {
+      if (!out.name) return toast('Give it a name', false), false;
+      if (!out.due) return toast('When is it due (or when does it expire)?', false), false;
+      const data = { ...vals, ...out };
+      if (it && out.due !== it.data.due) delete data.done;
+      return itemSave('bill', data, it);
+    },
+    onDelete: it ? () => itemDelete(it) : null,
+  });
+}
+async function payBill(id) {
+  const it = getItem(id); if (!it) return;
+  const d = { ...it.data };
+  let tx = null;
+  try {
+    if (N(d.amount) > 0) {
+      const c = findCat(d.category ? [d.category] : [], 'bill', 'utilit', 'factur', 'house', 'home');
+      tx = await api('/api/add', { amount: String(N(d.amount)), category_id: c && c.id, note: d.name || '', person: $('person').value, date: isoDay(0) });
+    }
+    d.paid = TODAY;
+    if (BILL_M[d.repeat] && d.due) d.due = addMonths(d.due, BILL_M[d.repeat]); else d.done = true;
+    await saveItem('bill', d, it.id);
+    toast('✓ Paid' + (tx ? ' · in Money' : '') + (d.done ? '' : ' · next ' + niceDay(d.due).toLowerCase()), true,
+      async () => { if (tx) await api('/api/delete', { id: tx.id }); await putBack(it)(); });
+    load();
+  } catch (e) { fail(e); }
+}
+
+// ---------- 🍽 meals & recipes ----------
+function secMeals() {
+  const meals = {}; for (const m of of('meal')) meals[m.data.date + '|' + m.data.slot] = m;
+  let days = '';
+  for (let i = 0; i < 7; i++) {
+    const iso = addDays(TODAY, i);
+    const parts = SLOTS.filter(s => meals[iso + '|' + s]).map(s => `<span class="pill"><b>${s}</b> ${esc(meals[iso + '|' + s].data.title)}</span>`).join('');
+    days += `<div class="irow" onclick="editDay('${iso}')"><div class="t">${i === 0 ? '<b>Today</b>' : esc(niceDay(iso))}
+      <div class="pills">${parts || '<small>Tap to plan</small>'}</div></div><span class="go">›</span></div>`;
+  }
+  const recs = of('recipe').sort((a, b) => fold(a.data.name || '').localeCompare(fold(b.data.name || '')));
+  return `<div class="card"><label>This week · tap a day</label>${days}
+    <div class="tools"><button onclick="shopWeek()">🛒 Shop for this week</button></div></div>
+  <div class="card"><label>Recipes</label>${recs.map(r => `<div class="irow"><div class="t" onclick="editRecipe('${esc(r.id)}')">${esc(r.data.name)}
+      <small>${esc(ingr(r.data.ingredients).join(', '))}</small></div><button class="btn-s" onclick="recipeShop('${esc(r.id)}')">🛒 Add</button></div>`).join('')
+    || '<div class="empty">Save the meals you cook often, with their ingredients</div>'}
+    <div class="tools"><button onclick="editRecipe()">＋ Recipe</button></div></div>`;
+}
+function editDay(iso) {
+  const names = of('recipe').map(r => r.data.name), ex = {}, vals = {};
+  for (const s of SLOTS) { ex[s] = of('meal').find(m => m.data.date === iso && m.data.slot === s); vals[s] = ex[s] ? ex[s].data.title : ''; }
+  openSheet({
+    title: 'Meals · ' + niceDay(iso), values: vals, fields: SLOTS.map(s => [s, s, 'combo', names]),
+    note: 'Pick one of your recipes, then 🛒 Shop for this week adds its ingredients.',
+    onSave: async out => {
+      try {
+        const undo = [];
+        for (const s of SLOTS) {
+          const m = ex[s], t = out[s];
+          if (m && !t) { await api('/api/item_delete', { id: m.id }); undo.push(putBack(m)); }
+          else if (t && (!m || m.data.title !== t)) {
+            const r = await saveItem('meal', { date: iso, slot: s, title: t }, m && m.id);
+            undo.push(m ? putBack(m) : removeNew(r));
+          }
+        }
+        if (undo.length) toast('✓ Saved', true, () => Promise.all(undo.map(f => f())));
+        load();
+      } catch (e) { fail(e); }
+    },
+  });
+}
+function editRecipe(id) {
+  const it = id ? getItem(id) : null, vals = it ? { ...it.data } : {};
+  openSheet({
+    title: it ? 'Edit recipe' : 'New recipe', values: vals,
+    fields: [['name', 'Name', 'text'], ['ingredients', 'Ingredients (one per line)', 'multi'], ['note', 'How to make it / link', 'multi']],
+    onSave: out => out.name ? itemSave('recipe', { ...vals, ...out }, it) : (toast('Give it a name', false), false),
+    onDelete: it ? () => itemDelete(it) : null,
+  });
+}
+function recipeShop(id) { const r = getItem(id); if (r) addShopItems(ingr(r.data.ingredients)); }
+function shopWeek() {
+  const recipes = {}; for (const r of of('recipe')) recipes[fold(r.data.name || '')] = r;
+  const names = [];
+  for (const m of of('meal')) {
+    if (m.data.date >= TODAY && m.data.date <= addDays(TODAY, 7)) { const r = recipes[fold(m.data.title || '')]; if (r) names.push(...ingr(r.data.ingredients)); }
+  }
+  if (!names.length) return toast('Plan meals using your recipe names first', false);
+  addShopItems(names);
+}
+
+// ---------- 🎯 savings goals ----------
+function secGoals() {
+  return `<div class="card">${of('goal').map(g => {
+    const st = goalStats(g.data);
+    return `<div class="goal"><div class="top" onclick="editGoal('${esc(g.id)}')"><b>${esc(g.data.name)}</b>
+      <small>${st.pct >= 1 ? '🎉 reached!' : money(st.saved, cur()) + ' of ' + money(st.target, cur())}</small></div>
+      <div class="track"><div style="width:${st.pct * 100}%;background:${st.pct >= 1 ? 'var(--green)' : 'var(--accent)'}"></div></div>
+      <div class="sub"><small>${st.pct < 1 ? money(st.left, cur()) + ' to go' + (st.perMonth ? ' · <b>' + money(st.perMonth, cur()) + '/month</b>' : '')
+        + (g.data.deadline ? ' · by ' + esc(niceDay(g.data.deadline).split(' · ')[0]) : '') : ''}</small>
+      ${st.pct < 1 ? `<button class="btn-s" onclick="goalMoney('${esc(g.id)}')">＋ Money</button>` : ''}</div></div>`;
+  }).join('') || '<div class="empty">Vacation, emergency fund, a new phone… add a goal and see how much to put aside each month.</div>'}
+    <div class="tools"><button onclick="editGoal()">＋ Goal</button></div></div>`;
+}
+function editGoal(id) {
+  const it = id ? getItem(id) : null, vals = it ? { ...it.data } : {};
+  openSheet({
+    title: it ? 'Edit goal' : 'New savings goal', values: vals,
+    fields: [['name', 'Goal', 'text'], ['target', 'Amount to save', 'num'], ['saved', 'Already saved', 'num'], ['deadline', 'By (optional)', 'date'], ['note', 'Note', 'text']],
+    onSave: out => out.name && out.target ? itemSave('goal', { ...vals, ...out }, it) : (toast('Write a name and the amount to save', false), false),
+    onDelete: it ? () => itemDelete(it) : null,
+  });
+}
+function goalMoney(id) {
+  const it = getItem(id); if (!it) return;
+  openSheet({
+    title: 'Add money · ' + it.data.name, fields: [['amount', 'Amount', 'num']],
+    note: 'Use a minus amount (like -200) if you took money out.',
+    onSave: out => {
+      if (!N(out.amount)) return false;
+      const d = { ...it.data, saved: Math.round((N(it.data.saved) + N(out.amount)) * 100) / 100 };
+      d.history = (d.history || []).concat([{ date: TODAY, amount: N(out.amount) }]);
+      return itemSave('goal', d, it, `💰 ${it.data.name}: ${money(d.saved, cur())} saved`);
+    },
+  });
+}
+
+// ---------- 🔢 meter readings ----------
+function secMeters() {
+  return `<div class="card"><span class="lbl">Add a meter</span><div class="chips">${METER_PRESETS.map(([n], i) => `<button class="chip" onclick="editMeter(null,${i})">＋ ${n}</button>`).join('')}
+    <button class="chip" onclick="editMeter(null,-1)">＋ Other</button></div></div>
+  <div class="card">${of('meter').map(m => {
+    const d = m.data, st = meterStats(d), u = esc(d.unit || ''), due = meterDue(d);
+    return `<div class="irow"><div class="t" onclick="editMeter('${esc(m.id)}')">${esc(d.name)}
+      <small>${st.last ? `${fmtN(st.last.value)} ${u} · ${esc(niceDay(st.last.date, false).toLowerCase())}` : 'no readings yet'}${st.use != null ? ` · used ${fmtN(st.use)} ${u}` : ''}${st.high ? ' · <b class="red">⚠ high</b>' : ''}
+      <br><span class="${due && daysTo(due) <= 3 ? 'orange' : ''}">${due ? 'send by ' + esc(niceDay(due, false).toLowerCase()) : '✓ read this month'}</span></small></div>
+      <button class="btn-s" onclick="addReading('${esc(m.id)}')">＋ Reading</button></div>`;
+  }).join('') || '<div class="empty">Add your water, gas and electricity meters. You get a reminder before the day you send readings.</div>'}</div>`;
+}
+function editMeter(id, pi) {
+  const it = id ? getItem(id) : null;
+  const vals = it ? { ...it.data } : (pi >= 0 ? { name: METER_PRESETS[pi][0], unit: METER_PRESETS[pi][1], day: 25 } : { day: 25 });
+  openSheet({
+    title: it ? 'Edit meter' : 'New meter', values: vals,
+    fields: [['name', 'Name', 'text'], ['unit', 'Unit', 'combo', ['m³', 'kWh', 'Gcal']], ['day', 'Send the reading on day (of the month)', 'num'], ['note', 'Note (client code, how to send it…)', 'text']],
+    onSave: out => {
+      if (!out.name) return toast('Give it a name', false), false;
+      out.day = Math.min(Math.max(Math.round(N(out.day, 25)) || 25, 1), 31);
+      return itemSave('meter', { ...vals, ...out }, it);
+    },
+    onDelete: it ? () => itemDelete(it) : null,
+  });
+}
+function addReading(id) {
+  const it = getItem(id); if (!it) return;
+  const st = meterStats(it.data);
+  openSheet({
+    title: 'New reading · ' + it.data.name, values: { date: TODAY }, fields: [['value', 'Reading', 'num'], ['date', 'Date', 'date']],
+    note: st.last ? `Last reading: ${fmtN(st.last.value)} ${it.data.unit || ''} on ${niceDay(st.last.date, false)}` : 'This is the first reading.',
+    onSave: out => {
+      if (out.value === '') return false;
+      if (st.last && out.value < N(st.last.value) && !confirm(`That is lower than the last reading (${fmtN(st.last.value)}). Save anyway?`)) return false;
+      const day = out.date || TODAY, d = { ...it.data };
+      d.readings = (d.readings || []).filter(r => r.date !== day).concat([{ date: day, value: out.value }]);
+      return itemSave('meter', d, it, `✓ ${it.data.name}: ${fmtN(out.value)}` + (st.last ? ` · used ${fmtN(out.value - N(st.last.value))} ${it.data.unit || ''}` : ''));
+    },
+  });
+}
+
+// ---------- 🚗 car ----------
+function secCar() {
+  const cars = of('car');
+  if (!cars.length) return `<div class="card"><div class="empty">Add your car, then write down fill-ups and services: you get fuel use, costs and a service reminder.</div>
+    <div class="tools"><button onclick="editCar()">＋ Car</button></div></div>`;
+  const car = cars.find(c => c.id === carId) || cars[0]; carId = car.id;
+  const st = carStats(car), bits = [kmf(st.km) + ' km'];
+  if (st.per100) bits.push(st.per100.toFixed(1) + ' L/100 km');
+  bits.push(money(st.costYear, cur()) + ' this year');
+  if (st.nextKm) bits.push('service at ' + kmf(st.nextKm) + ' km');
+  if (st.nextDate) bits.push('or by ' + niceDay(st.nextDate).split(' · ')[0]);
+  return `<div class="card">${cars.length > 1 ? `<div class="chips" style="margin-bottom:10px">${cars.map(c => `<button class="chip ${c.id === car.id ? 'on' : ''}" onclick="carId='${esc(c.id)}';localStorage.mtCar=carId;renderMore()">${esc(c.data.name || 'Car')}</button>`).join('')}</div>` : ''}
+    <div class="irow" style="border:0;padding-top:0" onclick="editCar('${esc(car.id)}')"><div class="t"><b style="font-size:18px">${esc(car.data.name || 'Car')}</b><small>${esc(bits.join(' · '))}</small></div><span class="go">✎</span></div>
+    <div class="tools"><button onclick="addLog('fuel')">⛽ Fuel</button><button onclick="addLog('service')">🔧 Service</button><button onclick="addLog('other')">＋ Other</button></div></div>
+  <div class="card"><label>History</label>${st.logs.slice(0, 40).map(l => {
+    const d = l.data;
+    return `<div class="irow" onclick="editLog('${esc(l.id)}')"><div class="t">${LOGT[d.type] || esc(d.type)}<small>${esc(niceDay(d.date, false))}${N(d.km) ? ' · ' + kmf(d.km) + ' km' : ''}${N(d.liters) ? ' · ' + fmtN(d.liters) + ' L' : ''}${d.note ? ' · ' + esc(d.note) : ''}</small></div>
+      <div class="r">${N(d.cost) ? money(N(d.cost), cur()) : ''}</div></div>`;
+  }).join('') || '<div class="empty">Nothing yet</div>'}
+    <div class="tools"><button onclick="editCar()">＋ Another car</button></div></div>`;
+}
+function editCar(id) {
+  const it = id ? getItem(id) : null, vals = it ? { ...it.data } : { service_km: 15000, service_months: 12 };
+  openSheet({
+    title: it ? 'Edit car' : 'New car', values: vals,
+    fields: [['name', 'Name', 'text'], ['km', 'Km now', 'num'], ['service_km', 'Service every (km)', 'num'], ['service_months', '…or every (months)', 'num'],
+      ['last_service_km', 'Last service at (km)', 'num'], ['last_service_date', 'Last service date', 'date']],
+    note: 'RCA, ITP and rovinietă go in 📅 Bills & renewals, so they get reminders too.',
+    onSave: async out => {
+      const item = await itemSave('car', { ...vals, ...out, name: out.name || 'Car' }, it);
+      if (item) { carId = item.id; localStorage.mtCar = carId; }
+    },
+    onDelete: it ? () => itemDelete(it) : null,
+  });
+}
+function addLog(type) {
+  const car = getItem(carId); if (!car) return;
+  openSheet({
+    title: LOGT[type] + ' · ' + (car.data.name || 'Car'), values: { type, date: TODAY, money: true },
+    fields: [['type', 'What', 'choice', LOGT], ['date', 'Date', 'date'], ['km', 'Km on the dashboard', 'num'], ['liters', 'Liters (fuel)', 'num'],
+      ['cost', 'Cost', 'num'], ['note', 'Note', 'text'], ['money', '', 'check', 'Also add the cost to Money']],
+    note: 'Fill the tank full each time and write the km: then fuel use (L/100 km) is exact.',
+    onSave: async out => {
+      if (!N(out.cost) && !N(out.km) && !out.note) return toast('Write the km or the cost', false), false;
+      try {
+        const undo = [];
+        const data = { car: car.id, date: out.date || TODAY, type: out.type, km: out.km, liters: out.liters, cost: out.cost, note: out.note };
+        if (out.money && N(out.cost) > 0) {
+          const c = findCat([], 'transport', 'car', 'auto', 'masina', 'fuel', 'benzin');
+          const tx = await api('/api/add', { amount: String(N(out.cost)), category_id: c && c.id, note: (car.data.name || 'car') + ' ' + LOGT[out.type].slice(2).toLowerCase(), person: $('person').value, date: data.date });
+          undo.push(() => api('/api/delete', { id: tx.id }));
+        }
+        const cd = { ...car.data };
+        if (N(out.km) > N(cd.km)) cd.km = N(out.km);
+        if (out.type === 'service') { cd.last_service_date = data.date; cd.last_service_km = N(out.km) || cd.km || ''; }
+        if (JSON.stringify(cd) !== JSON.stringify(car.data)) { await saveItem('car', cd, car.id); undo.push(putBack(car)); }
+        const r = await saveItem('carlog', data);
+        undo.push(removeNew(r));
+        toast('✓ Saved ' + LOGT[out.type] + (out.money && N(out.cost) > 0 ? ' · in Money' : ''), true, () => Promise.all(undo.map(f => f())));
+        load();
+      } catch (e) { fail(e); }
+    },
+  });
+}
+function editLog(id) {
+  const it = getItem(id); if (!it) return;
+  openSheet({
+    title: 'Edit entry', values: { ...it.data },
+    fields: [['type', 'What', 'choice', LOGT], ['date', 'Date', 'date'], ['km', 'Km', 'num'], ['liters', 'Liters', 'num'], ['cost', 'Cost', 'num'], ['note', 'Note', 'text']],
+    note: 'Changing the cost here does not change Money.',
+    onSave: out => itemSave('carlog', { ...it.data, ...out }, it),
+    onDelete: () => itemDelete(it),
+  });
+}
+
+// ---------- 🎂 birthdays ----------
+function secBirthdays() {
+  const rows = of('birthday').filter(b => b.data.date).map(b => ({ b, ...nextBirthday(b.data.date) })).sort((a, b) => a.date < b.date ? -1 : 1);
+  return `<div class="card">${rows.map(({ b, date, age }) => {
+    const n = daysTo(date), gifts = ingr(b.data.gifts);
+    return `<div class="irow" onclick="editBday('${esc(b.id)}')"><span class="ic">🎂</span><div class="t">${esc(b.data.name)}
+      <small class="${n === 0 ? 'red' : n <= 7 ? 'orange' : ''}">${n === 0 ? '🎉 Today!' : esc(niceDay(date)) + (n > 1 ? ' · in ' + n + ' days' : '')}${age ? ' · turns ' + age : ''}</small>
+      ${gifts.length ? `<small>🎁 ${esc(gifts.join(', '))}</small>` : ''}</div><span class="go">›</span></div>`;
+  }).join('') || '<div class="empty">Add birthdays and get a reminder a week before. Keep gift ideas here too.</div>'}
+    <div class="tools"><button onclick="editBday()">＋ Birthday</button></div></div>`;
+}
+function editBday(id) {
+  const it = id ? getItem(id) : null, vals = it ? { ...it.data } : { remind: 7 };
+  openSheet({
+    title: it ? 'Edit birthday' : 'New birthday', values: vals,
+    fields: [['name', 'Name', 'text'], ['date', 'Birthday (add the year to see the age)', 'bday'], ['remind', 'Remind me (days before)', 'num'], ['gifts', 'Gift ideas (one per line)', 'multi']],
+    onSave: out => out.name ? itemSave('birthday', { ...vals, ...out }, it) : (toast('Whose birthday is it?', false), false),
+    onDelete: it ? () => itemDelete(it) : null,
+  });
+}
+
+// ---------- 🏠 pantry ----------
+function secPantry() {
+  const items = of('pantry').sort((a, b) => ((PLACES.indexOf(a.data.place) + 10) % 10 - (PLACES.indexOf(b.data.place) + 10) % 10) || fold(a.data.name || '').localeCompare(fold(b.data.name || '')));
+  let html = '', place = null;
+  for (const p of items) {
+    const d = p.data, low = N(d.qty) <= N(d.min), n = d.expires ? daysTo(d.expires) : null;
+    if (d.place !== place) { place = d.place; html += `<div class="group">${esc((place || 'Other').toUpperCase())}</div>`; }
+    const state = [n !== null ? `<span class="${n < 0 ? 'red' : n <= 3 ? 'orange' : ''}">${n < 0 ? 'expired' : 'expires ' + esc(niceDay(d.expires, false).toLowerCase())}</span>` : '',
+      low ? '<span class="orange">running low</span>' : ''].filter(Boolean).join(' · ');
+    html += `<div class="irow"><div class="t" onclick="editPantry('${esc(p.id)}')">${esc(d.name)}${state ? `<small>${state}</small>` : ''}</div>
+      <button class="qty" onclick="pantryStep('${esc(p.id)}',-1)">−</button><b class="q">${fmtN(d.qty)}${d.unit ? ' <small>' + esc(d.unit) + '</small>' : ''}</b>
+      <button class="qty" onclick="pantryStep('${esc(p.id)}',1)">+</button></div>`;
+  }
+  return `<div class="card">${html || '<div class="empty">Keep track of what you have at home. When something gets low, it goes on the shopping list by itself.</div>'}
+    <div class="tools"><button onclick="editPantry()">＋ Item</button><button onclick="pantryLow()">🛒 Low to shopping</button></div></div>`;
+}
+function editPantry(id) {
+  const it = id ? getItem(id) : null, vals = it ? { ...it.data } : { qty: 1, min: 0, place: 'Pantry' };
+  openSheet({
+    title: it ? 'Edit item' : 'New pantry item', values: vals,
+    fields: [['name', 'Item', 'text'], ['qty', 'How many / how much', 'num'], ['unit', 'Unit', 'combo', ['pcs', 'kg', 'g', 'L', 'packs', 'cans', 'bottles']],
+      ['min', 'Put on the shopping list when it gets to', 'num'], ['place', 'Where', 'choice', Object.fromEntries(PLACES.map(p => [p, p]))], ['expires', 'Expires (optional)', 'date']],
+    onSave: out => out.name ? itemSave('pantry', { ...vals, ...out }, it) : (toast('What is it?', false), false),
+    onDelete: it ? () => itemDelete(it) : null,
+  });
+}
+async function pantryStep(id, step) {
+  const it = getItem(id); if (!it) return;
+  const before = it.data, d = { ...it.data }, was = N(d.qty);
+  d.qty = Math.max(Math.round((was + step) * 100) / 100, 0);
+  it.data = d; renderMore();   // feels instant
+  try {
+    await saveItem('pantry', d, it.id);
+    if (step < 0 && d.qty <= N(d.min) && was > N(d.min)) await addShopItems([d.name]);
+    load();
+  } catch (e) { it.data = before; renderMore(); fail(e); }
+}
+function pantryLow() {
+  const low = of('pantry').filter(p => N(p.data.qty) <= N(p.data.min)).map(p => p.data.name);
+  if (!low.length) return toast('Nothing is running low 👍');
+  addShopItems(low);
+}
+
 // ---------- keys & refresh ----------
 const onEnter = (id, fn) => $(id).addEventListener('keydown', e => { if (e.key === 'Enter') fn(); });
 onEnter('text', addText); onEnter('taskText', addTask); onEnter('shopText', addShop); onEnter('pin', savePin); onEnter('keyIn', saveKey);
 $('text').addEventListener('input', preview);
 $('taskText').addEventListener('input', taskPreview);
-document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeSheet(); closeMSheet(); } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeSheet(); closeMSheet(); closeISheet(); } });
+$('iBody').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') sheetSave(); });
 onEnter('mAmount', saveTx);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && DATA) load(); });
-setInterval(() => { if (!document.hidden && DATA && !editing && !txEdit) load(); }, 30000);
+setInterval(() => { if (!document.hidden && DATA && !editing && !txEdit && !iSheet) load(); }, 30000);
 window.addEventListener('online', () => DATA && load());
 start();
 </script>
