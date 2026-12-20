@@ -87,6 +87,12 @@
   .task.late .t small { color:var(--red); }
   .shopbox .task .t { font-size:18px; }
   .empty { color:var(--muted); padding:14px 0 6px; text-align:center; }
+  .mini { background:var(--raise); color:var(--text); border:0; border-radius:14px; padding:4px 10px; font-size:12px;
+          font-weight:600; letter-spacing:0; margin-left:8px; }
+  .item .l { cursor:pointer; }
+  .tools { display:flex; gap:8px; margin-top:12px; flex-wrap:wrap; }
+  .tools button { flex:1; background:var(--raise); color:var(--text); border:0; border-radius:12px; padding:11px 8px; font-size:15px; font-weight:600; }
+  #pace { margin-top:10px; }
 
   /* bottom tabs */
   #tabs { position:fixed; left:0; right:0; bottom:0; background:#141a21ee; backdrop-filter:blur(10px);
@@ -159,6 +165,7 @@
         <div><small>This month</small><b id="sMonth">–</b></div>
         <div><small>Income</small><b id="sIncome" class="inc">–</b></div>
       </div>
+      <div id="pace" class="hint"></div>
       <div id="catBars" style="margin-top:8px"></div>
       <button id="catMore" class="more hidden" onclick="showAllCats=!showAllCats; renderMoney()"></button>
     </div>
@@ -170,6 +177,10 @@
         <button onclick="addText()">Add</button>
       </div>
       <div id="preview" class="hint">e.g. 90 food · 45,5 pizza ieri · 20 eur taxi</div>
+      <div id="againMoneyBox" class="hidden" style="margin-top:12px">
+        <span class="lbl">Again? (one tap adds it for today)</span>
+        <div class="chips" id="againMoney"></div>
+      </div>
     </div>
 
     <div class="or">— or tap —</div>
@@ -187,7 +198,7 @@
     </div>
 
     <div class="card">
-      <label>Recent</label>
+      <label>Recent · tap an entry to change or delete it</label>
       <div id="recent"></div>
     </div>
   </section>
@@ -217,6 +228,7 @@
         <input id="shopText" placeholder="milk, bread, eggs" autocomplete="off" enterkeyhint="send">
         <button onclick="addShop()">Add</button>
       </div>
+      <div class="tools"><button onclick="shareShop()">📤 Send the list</button><button onclick="openBill()">💳 Log the bill</button></div>
       <div id="againBox" class="hidden" style="margin-top:12px">
         <span class="lbl">Buy again (tap to add)</span>
         <div class="chips" id="againChips"></div>
@@ -237,11 +249,27 @@
     <label>Task</label><input id="eTitle" autocomplete="off">
     <label>For</label><select id="eWho"></select>
     <label>When</label><input id="eDue" type="date">
+    <div class="chips" style="margin:-2px 0 12px">
+      <button class="chip" onclick="setEDue('today')">Today</button><button class="chip" onclick="setEDue('tomorrow')">Tomorrow</button>
+      <button class="chip" onclick="setEDue('weekend')">Weekend</button><button class="chip" onclick="setEDue('nextweek')">Next week</button>
+      <button class="chip" onclick="setEDue('none')">No date</button>
+    </div>
     <label>Repeats</label>
     <select id="eRepeat"><option value="">Doesn't repeat</option><option value="daily">Every day</option>
       <option value="weekly">Every week</option><option value="monthly">Every month</option><option value="yearly">Every year</option></select>
     <label>Note</label><input id="eNote" autocomplete="off">
     <div class="btnrow"><button class="b-del" onclick="deleteTask()">Delete</button><button class="b-sec" onclick="closeSheet()">Cancel</button><button class="b-main" onclick="saveTask()">Save</button></div>
+  </div>
+</div>
+
+<div id="mSheet" class="sheet hidden" onclick="if (event.target === this) closeMSheet()">
+  <div class="card">
+    <label id="mTitle">Edit entry</label>
+    <input id="mAmount" class="amount" type="text" inputmode="decimal" placeholder="0" autocomplete="off" style="margin-bottom:10px">
+    <label>Category</label><select id="mCat"></select>
+    <label>Note</label><input id="mNote" autocomplete="off">
+    <label>Date</label><input id="mDate" type="date">
+    <div class="btnrow"><button class="b-del" id="mDel" onclick="delTx()">Delete</button><button class="b-sec" onclick="closeMSheet()">Cancel</button><button class="b-main" onclick="saveTx()">Save</button></div>
   </div>
 </div>
 
@@ -464,14 +492,26 @@ function renderMoney() {
   $('catMore').classList.toggle('hidden', rows.length <= 4);
   $('catMore').textContent = showAllCats ? 'Show less' : `Show all ${rows.length} categories`;
   if (!$('chips').innerHTML) renderChips();
+  // pace for the month and comparison with the same days last month
+  const td = fromISO(TODAY), day = td.getDate(), dim = new Date(td.getFullYear(), td.getMonth() + 1, 0).getDate();
+  const bits = [];
+  if (day >= 3 && s.spent > 0 && day < dim) bits.push('On pace for about <b>' + money(Math.round(s.spent / day * dim), c) + '</b> this month');
+  if (s.last_month_so_far > 0) {
+    const diff = s.spent - s.last_month_so_far;
+    bits.push(`<span style="color:${diff > 0 ? 'var(--red)' : 'var(--green)'}">${diff > 0 ? '▲' : '▼'} ${money(Math.abs(diff), c)}</span> ${diff > 0 ? 'more' : 'less'} than the same days last month`);
+  }
+  $('pace').innerHTML = bits.join('<br>');
+  // one-tap "again" buttons for things you enter often
+  const fr = s.frequent || [];
+  $('againMoneyBox').classList.toggle('hidden', !fr.length);
+  $('againMoney').innerHTML = fr.map((f, i) => `<button class="chip" onclick="again(${i})" title="${esc(f.category)}"><i style="background:${esc(f.color)}"></i>${esc(num(f.amount))} ${esc(f.note || f.category)}</button>`).join('');
   // recent, grouped by day
   let last = '', html = '';
   for (const r of DATA.recent) {
     if (r.date !== last) { last = r.date; html += `<div class="day">${esc(niceDay(r.date, false).toUpperCase())}</div>`; }
     html += `<div class="item"><span class="dot" style="background:${esc(r.color)}"></span>
-      <div class="l">${esc(r.category)}${r.note ? ' · ' + esc(r.note) : ''}<small>${esc(r.person || '')}${r.source === 'phone' ? ' · 📱' : ''}</small></div>
-      <div class="r"><b class="${r.kind === 'income' ? 'inc' : ''}">${r.kind === 'income' ? '+' : '−'}${money(r.amount, r.currency)}</b></div>
-      <button class="del" onclick="delTx('${esc(r.id)}')" aria-label="Delete">✕</button></div>`;
+      <div class="l" onclick="openTx('${esc(r.id)}')">${esc(r.category)}${r.note ? ' · ' + esc(r.note) : ''}<small>${esc(r.person || '')}${r.source === 'phone' ? ' · 📱' : ''}</small></div>
+      <div class="r" onclick="openTx('${esc(r.id)}')"><b class="${r.kind === 'income' ? 'inc' : ''}">${r.kind === 'income' ? '+' : '−'}${money(r.amount, r.currency)}</b></div></div>`;
   }
   $('recent').innerHTML = html || '<div class="empty">Nothing yet</div>';
 }
@@ -494,9 +534,68 @@ async function pick(id) {
     load();
   } catch (e) { fail(e); }
 }
-async function delTx(id) {
-  if (!confirm('Delete this entry?')) return;
-  try { await api('/api/delete', { id }); toast('Deleted'); load(); } catch (e) { fail(e); }
+const num = v => Number(v).toLocaleString('ro-RO', { maximumFractionDigits: 2 });
+const addedToast = r => toast(`✓ ${money(r.saved.amount, r.saved.currency)} → ${r.saved.category}`, true, () => api('/api/delete', { id: r.id }));
+async function again(i) {
+  const f = DATA.summary.frequent[i]; if (!f) return;
+  try {
+    addedToast(await api('/api/add', { amount: String(f.amount), category_id: f.category_id, note: f.note, person: $('person').value, date: isoDay(0) }));
+    load();
+  } catch (e) { fail(e); }
+}
+
+// ---------- edit / delete an entry, or log a new one (shopping bill) ----------
+let txEdit = null;
+function catOptions(selected) {
+  $('mCat').innerHTML = [['expense', 'Expenses'], ['income', 'Income']].map(([k, l]) => `<optgroup label="${l}">`
+    + META.categories.filter(c => c.kind === k).map(c => `<option value="${Number(c.id)}">${esc(c.name)}</option>`).join('') + '</optgroup>').join('');
+  if (selected) $('mCat').value = selected;
+}
+function openTx(id) {
+  const r = DATA.recent.find(x => String(x.id) === String(id)); if (!r) return;
+  txEdit = { mode: 'edit', r }; $('toast').className = '';
+  $('mTitle').textContent = 'Change entry';
+  $('mAmount').value = num(r.amount).replace(/\./g, ''); catOptions(r.category_id);
+  $('mNote').value = r.note || ''; $('mDate').value = r.date;
+  $('mDel').classList.remove('hidden'); $('mSheet').classList.remove('hidden');
+}
+function openBill() {
+  const exp = META.categories.filter(c => c.kind === 'expense');
+  const c = exp.find(c => /grocer|supermarket|aliment|cumparatur|food|mancare/.test(fold(c.name))) || exp[0];
+  txEdit = { mode: 'new' }; $('toast').className = '';
+  $('mTitle').textContent = 'How much did the shopping cost?';
+  $('mAmount').value = ''; catOptions(c && c.id); $('mNote').value = 'shopping'; $('mDate').value = isoDay(0);
+  $('mDel').classList.add('hidden'); $('mSheet').classList.remove('hidden');
+  setTimeout(() => $('mAmount').focus(), 60);
+}
+function closeMSheet() { $('mSheet').classList.add('hidden'); txEdit = null; }
+const txBack = r => ({ id: r.id, amount: r.amount, category_id: r.category_id, note: r.note || '', date: r.date });
+async function saveTx() {
+  if (!txEdit) return;
+  const body = { amount: $('mAmount').value.trim(), category_id: Number($('mCat').value), note: $('mNote').value, date: $('mDate').value || isoDay(0) };
+  if (!(parseFloat(body.amount.replace(/\./g, '').replace(',', '.')) > 0)) { toast('Type the amount', false); $('mAmount').focus(); return; }
+  body.amount = body.amount.replace(/\.(?=\d{3}\b)/g, '');   // "1.250,50" -> "1250,50"
+  try {
+    if (txEdit.mode === 'new') {
+      const r = await api('/api/add', Object.assign(body, { person: $('person').value }));
+      closeMSheet(); addedToast(r);
+    } else {
+      const r0 = txEdit.r;
+      await api('/api/update', Object.assign({ id: r0.id }, body));
+      closeMSheet(); toast('✓ Saved', true, () => api('/api/update', txBack(r0)));
+    }
+    load();
+  } catch (e) { fail(e); }
+}
+async function delTx() {
+  if (!txEdit || txEdit.mode !== 'edit') return;
+  const r0 = txEdit.r;
+  try {
+    await api('/api/delete', { id: r0.id }); closeMSheet();
+    toast('Deleted', true, IS_CLOUD ? () => api('/api/update', txBack(r0))
+                                    : () => api('/api/add', Object.assign(txBack(r0), { id: undefined, person: r0.person })));
+    load();
+  } catch (e) { fail(e); }
 }
 
 // =============================== TASKS ===============================
@@ -601,7 +700,7 @@ function renderTasks() {
     if (k === 'done') {
       html += `<button class="more" onclick="showDone=!showDone;renderTasks()">${showDone ? 'Hide' : 'Show'} done recently (${by[k].length})</button>`;
       if (!showDone) continue;
-    } else html += `<div class="group ${k}">${l.toUpperCase()} · ${by[k].length}</div>`;
+    } else html += `<div class="group ${k}">${l.toUpperCase()} · ${by[k].length}${k === 'late' ? '<button class="mini" onclick="moveLate()">Move all to today</button>' : ''}</div>`;
     html += by[k].map(t => taskRow(t, false)).join('');
   }
   $('taskList').innerHTML = html.replace(/^<button class="more"/, '<button class="more" style="padding-top:0"') || '<div class="empty">Nothing to do 🎉</div>';
@@ -612,14 +711,49 @@ function renderTasks() {
   // shopping
   const shop = TASKS.filter(t => t.list === 'shop'), open = shop.filter(t => !t.done), got = shop.filter(t => t.done);
   remember(shop);
-  $('shopList').innerHTML = (open.length ? `<div class="group">TO BUY · ${open.length}</div>` + open.map(t => taskRow(t, true)).join('')
-                                          : '<div class="empty">The list is empty 🛒</div>')
+  const secs = {}; for (const t of open) (secs[aisleOf(t.title)] = secs[aisleOf(t.title)] || []).push(t);
+  const keys = Object.keys(secs).map(Number).sort((a, b) => a - b);
+  const toBuy = keys.length > 1
+    ? `<div class="group">TO BUY · ${open.length} · sorted by store section</div>` + keys.map(i => `<div class="group" style="color:var(--text);margin-top:12px">${AISLES[i][0]}</div>` + secs[i].map(t => taskRow(t, true)).join('')).join('')
+    : `<div class="group">TO BUY · ${open.length}</div>` + open.map(t => taskRow(t, true)).join('');
+  $('shopList').innerHTML = (open.length ? toBuy : '<div class="empty">The list is empty 🛒</div>')
     + (got.length ? `<div class="group">IN THE BASKET · ${got.length}</div>` + got.map(t => taskRow(t, true)).join('')
-       + `<button class="more" onclick="clearShop()">🧹 Clear the basket</button>` : '');
+       + `<div class="tools"><button onclick="clearShop()">🧹 Clear the basket</button><button onclick="doneShopping()">✅ Done: log the bill</button></div>` : '');
   renderAgain(open);
   const due = nLate + nToday;
   $('badgeTodo').textContent = due; $('badgeTodo').classList.toggle('hidden', !due);
   $('badgeShop').textContent = open.length; $('badgeShop').classList.toggle('hidden', !open.length);
+}
+
+// ---------- shopping: store sections (English + Romanian words) ----------
+const AISLES = [
+  ['🥦 Fruit & veg', 'apple mar mere banana fruit fruct orange portocal lemon lamai grape strugur pear pere tomato rosii cucumber castravet potato cartof onion ceapa garlic usturoi carrot morcov pepper ardei salad salata lettuce spinach spanac vegetable legum cabbage varza avocado berries capsun zucchini dovlecel mushroom ciuperc parsley patrunjel dill marar kiwi mandarin clementin'],
+  ['🍞 Bakery', 'bread paine franzel bagel croissant cornulet bun chifla toast lipie cake prajitur tortilla covrig'],
+  ['🧀 Dairy & eggs', 'milk lapte cheese branza cascaval yogurt yoghurt iaurt butter unt cream smantana egg eggs ou oua kefir sana telemea mozzarella'],
+  ['🥩 Meat & fish', 'meat carne chicken pui piept beef vita pork porc fish peste ham sunca salami salam sausage carnati crenvurst bacon mici tuna ton salmon somon'],
+  ['🥫 Pantry', 'rice orez pasta paste flour faina sugar zahar salt sare oil ulei coffee cafea tea ceai cereal cereale beans fasole sauce sos ketchup mayo maionez honey miere jam gem chocolate ciocolat biscuit snack chips spice condiment conserv malai oats ovaz nuts nuci'],
+  ['🧃 Drinks', 'water apa juice suc beer bere wine vin cola soda drink'],
+  ['🧊 Frozen', 'frozen congelat icecream inghetata pizza'],
+  ['🧻 Household', 'toilet hartie paper soap sapun detergent shampoo sampon toothpaste dish vase bags saci sponge burete cleaner bleach clor napkin servetel foil folie deodorant razor tissue pampers scutece'],
+  ['🛒 Other', ''],
+];
+const AISLE_WORDS = AISLES.flatMap(([, w], i) => w.split(' ').filter(Boolean).map(k => [k, i]));
+function aisleOf(title) {
+  for (const w of fold(title).split(/[^a-z]+/).filter(Boolean))
+    for (const [k, i] of AISLE_WORDS) if (w === k || (k.length > 3 && w.startsWith(k))) return i;
+  return AISLES.length - 1;
+}
+async function shareShop() {
+  const open = TASKS.filter(t => t.list === 'shop' && !t.done);
+  if (!open.length) return toast('The list is empty', false);
+  const text = '🛒 Shopping list\n' + open.map(t => '• ' + t.title).join('\n');
+  if (navigator.share) { try { await navigator.share({ text }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+  try { await navigator.clipboard.writeText(text); toast('✓ List copied: paste it in WhatsApp'); }
+  catch (e) { toast('Could not copy the list', false); }
+}
+async function doneShopping() {
+  try { await api('/api/task_clear', { list: 'shop' }); load(); } catch (e) { return fail(e); }
+  openBill();
 }
 
 // ---------- shopping: "buy again" remembers what you usually buy (kept on this phone) ----------
@@ -700,6 +834,19 @@ function openTask(id) {
   $('eWho').value = t.person || '';
   $('sheet').classList.remove('hidden');
 }
+function setEDue(w) {
+  $('eDue').value = { today: TODAY, tomorrow: addDays(TODAY, 1), weekend: wdAhead(6, true), nextweek: wdAhead(1, false), none: '' }[w];
+}
+async function moveLate() {
+  const me = $('person').value;
+  const late = TASKS.filter(t => t.list === 'todo' && groupOf(t) === 'late' && (taskFilter !== 'mine' || !t.person || t.person === me));
+  const before = late.map(snapshot);
+  try {
+    await Promise.all(late.map(t => api('/api/task_save', Object.assign(snapshot(t), { due: TODAY }))));
+    toast(`✓ Moved ${late.length} to today`, true, () => Promise.all(before.map(b => api('/api/task_save', b))));
+    load();
+  } catch (e) { fail(e); }
+}
 function closeSheet() { $('sheet').classList.add('hidden'); editing = null; }
 async function saveTask() {
   if (!editing) return;
@@ -726,9 +873,10 @@ const onEnter = (id, fn) => $(id).addEventListener('keydown', e => { if (e.key =
 onEnter('text', addText); onEnter('taskText', addTask); onEnter('shopText', addShop); onEnter('pin', savePin); onEnter('keyIn', saveKey);
 $('text').addEventListener('input', preview);
 $('taskText').addEventListener('input', taskPreview);
-document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeSheet(); closeMSheet(); } });
+onEnter('mAmount', saveTx);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && DATA) load(); });
-setInterval(() => { if (!document.hidden && DATA && !editing) load(); }, 30000);
+setInterval(() => { if (!document.hidden && DATA && !editing && !txEdit) load(); }, 30000);
 window.addEventListener('online', () => DATA && load());
 start();
 </script>
