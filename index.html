@@ -322,6 +322,7 @@
     <label>Category</label><select id="mCat"></select>
     <label>Note</label><input id="mNote" autocomplete="off">
     <label>Date</label><input id="mDate" type="date">
+    <label>By</label><select id="mWho"></select>
     <div class="btnrow"><button class="b-del" id="mDel" onclick="delTx()">Delete</button><button class="b-sec" onclick="closeMSheet()">Cancel</button><button class="b-main" onclick="saveTx()">Save</button></div>
   </div>
 </div>
@@ -619,7 +620,7 @@ function openTx(id) {
   txEdit = { mode: 'edit', r }; $('toast').className = '';
   $('mTitle').textContent = 'Change entry';
   $('mAmount').value = num(r.amount).replace(/\./g, ''); catOptions(r.category_id);
-  $('mNote').value = r.note || ''; $('mDate').value = r.date;
+  $('mNote').value = r.note || ''; $('mDate').value = r.date; whoOptions($('mWho'), r.person || '');
   $('mDel').classList.remove('hidden'); $('mSheet').classList.remove('hidden');
 }
 function openBill() {
@@ -627,20 +628,24 @@ function openBill() {
   const c = exp.find(c => /grocer|supermarket|aliment|cumparatur|food|mancare/.test(fold(c.name))) || exp[0];
   txEdit = { mode: 'new' }; $('toast').className = '';
   $('mTitle').textContent = 'How much did the shopping cost?';
-  $('mAmount').value = ''; catOptions(c && c.id); $('mNote').value = 'shopping'; $('mDate').value = isoDay(0);
+  $('mAmount').value = ''; catOptions(c && c.id); $('mNote').value = 'shopping'; $('mDate').value = isoDay(0); whoOptions($('mWho'), $('person').value);
   $('mDel').classList.add('hidden'); $('mSheet').classList.remove('hidden');
   setTimeout(() => $('mAmount').focus(), 60);
 }
+function whoOptions(sel, v) {
+  const ps = META.people.includes(v) || !v ? META.people : META.people.concat([v]);
+  sel.innerHTML = ps.map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join(''); sel.value = v || $('person').value;
+}
 function closeMSheet() { $('mSheet').classList.add('hidden'); txEdit = null; }
-const txBack = r => ({ id: r.id, amount: r.amount, category_id: r.category_id, note: r.note || '', date: r.date });
+const txBack = r => ({ id: r.id, amount: r.amount, category_id: r.category_id, note: r.note || '', date: r.date, person: r.person || '' });
 async function saveTx() {
   if (!txEdit) return;
-  const body = { amount: $('mAmount').value.trim(), category_id: Number($('mCat').value), note: $('mNote').value, date: $('mDate').value || isoDay(0) };
+  const body = { amount: $('mAmount').value.trim(), category_id: Number($('mCat').value), note: $('mNote').value, date: $('mDate').value || isoDay(0), person: $('mWho').value };
   if (!(parseFloat(body.amount.replace(/\./g, '').replace(',', '.')) > 0)) { toast('Type the amount', false); $('mAmount').focus(); return; }
   body.amount = body.amount.replace(/\.(?=\d{3}\b)/g, '');   // "1.250,50" -> "1250,50"
   try {
     if (txEdit.mode === 'new') {
-      const r = await api('/api/add', Object.assign(body, { person: $('person').value }));
+      const r = await api('/api/add', body);
       closeMSheet(); addedToast(r);
     } else {
       const r0 = txEdit.r;
@@ -1129,7 +1134,7 @@ function renderMore() {
   if (!moreSec) {
     $('pageTitle').textContent = '🏠 More';
     $('upList').innerHTML = up.length ? up.map(e => `<div class="irow" onclick="jumpTo('${esc(e.it.id)}')"><span class="ic">${e.icon}</span>
-      <div class="t">${esc(e.text)}<small class="${e.late ? 'red' : e.days <= 2 ? 'orange' : ''}">${e.it.kind === 'car' && e.days === 0 ? 'Now' : esc(niceDay(e.date))}</small></div><span class="go">›</span></div>`).join('')
+      <div class="t">${esc(e.text)}<small class="${e.late ? 'red' : e.days <= 2 ? 'orange' : ''}">${e.it.kind === 'car' && e.days === 0 ? 'Now' : esc(niceDay(e.date))}</small></div>${e.it.kind === 'bill' ? `<button class="btn-s" onclick="event.stopPropagation();payBill('${esc(e.it.id)}')">✓ Paid</button>` : '<span class="go">›</span>'}</div>`).join('')
       : '<div class="empty">Nothing needs attention in the next days 👍</div>';
     $('tiles').innerHTML = SECTIONS.map(([k, i, t]) => `<button class="tile" onclick="openSec('${k}')"><span>${i}</span><b>${t}</b><small>${tileInfo(k)}</small></button>`).join('');
     return;
@@ -1149,7 +1154,12 @@ function tileInfo(k) {
       const open = of('bill').filter(b => !b.data.done), due = open.filter(b => b.data.due && daysTo(b.data.due) <= N(b.data.remind, 7)).length;
       return due ? `<b class="orange">${due} due soon</b>` : open.length ? open.length + ' tracked' : 'Rent, internet, RCA, ITP…';
     }
-    case 'meals': { const t = of('meal').filter(m => m.data.date === TODAY).map(m => m.data.title); return t.length ? 'Today: ' + esc(t.join(', ')) : 'Plan the week'; }
+    case 'meals': {
+      const ms = dayMeals(TODAY, mealWho()), now = new Date().toTimeString().slice(0, 5);
+      const next = ms.find(m => (m.data.to || m.data.from || '99') >= now);
+      if (next) return `Next: <span style="color:var(--text);font-weight:600">${esc(next.data.from || '')} ${esc(next.data.slot || '')}</span>${next.data.title ? ' · ' + esc(next.data.title) : ''}`;
+      return ms.length ? 'Done for today ✓' : 'Plan the week';
+    }
     case 'goals': {
       const g = of('goal').find(g => goalStats(g.data).pct < 1);
       return g ? esc(g.data.name) + ' · ' + Math.round(goalStats(g.data).pct * 100) + '%' : of('goal').length ? 'All reached 🎉' : 'Save for something';
@@ -1223,7 +1233,7 @@ async function payBill(id) {
 // ---------- 🍽 meals & recipes ----------
 // A day's plan = several meals, each {date, person, n, slot (name), from, to, title}. person '' = together.
 const MEAL_DEFAULT = [['Breakfast', '08:00', '09:00'], ['Lunch', '13:00', '14:00'], ['Dinner', '19:00', '20:00']];
-let mealFor = localStorage.mtMealFor ?? null;
+let mealFor = null;   // not remembered: each time the page opens, it shows the plan of the person using this phone
 const mealWho = () => mealFor ?? ($('person').value || '');
 const hm = s => { const m = String(s || '').trim().match(/^(\d{1,2})(?:[:.h]?(\d{2}))?$/); if (!m || +m[1] > 23 || +(m[2] || 0) > 59) return ''; return m[1].padStart(2, '0') + ':' + (m[2] || '00'); };
 const mealKey = m => [m.data.from || '99', SLOTS.indexOf(m.data.slot) + 10, N(m.data.n)].map(String).join('|');
@@ -1247,7 +1257,7 @@ function secMeals() {
     days += `<div class="irow" onclick="editDay('${iso}')"><div class="t">${i === 0 ? '<b>Today</b>' : esc(niceDay(iso))}${ms.length ? ` <small style="display:inline">· ${ms.length} meal${ms.length > 1 ? 's' : ''}</small>` : ''}
       ${parts || '<small>Tap to plan</small>'}</div><span class="go">›</span></div>`;
   }
-  return `<div class="card"><span class="lbl">Whose plan</span><div class="chips">${opts.map(([v, l]) => `<button class="chip ${v === who ? 'on' : ''}" onclick="mealFor=${JSON.stringify(v).replace(/"/g, '&quot;')};localStorage.mtMealFor=mealFor;renderMore()">${esc(l)}</button>`).join('')}</div></div>
+  return `<div class="card"><span class="lbl">Whose plan</span><div class="chips">${opts.map(([v, l]) => `<button class="chip ${v === who ? 'on' : ''}" onclick="mealFor=${JSON.stringify(v).replace(/"/g, '&quot;')};renderMore()">${esc(l)}</button>`).join('')}</div></div>
   <div class="card"><label>This week · tap a day</label>${days}
     <div class="tools"><button onclick="shopWeek()">🛒 Shop for this week</button></div></div>
   ${recipeCards()}`;
@@ -1297,10 +1307,13 @@ async function recipeFav(id) {
   const before = it.data; it.data = { ...it.data, fav: !it.data.fav }; renderMore();
   try { await saveItem('recipe', it.data, it.id); load(); } catch (e) { it.data = before; renderMore(); fail(e); }
 }
-let dayRows = [], dayRepeat = '';
+let dayRows = [], dayRepeat = '', dayWho = '';
+const whoName = w => w || 'Together';
 const REPEAT_PLAN = { '': 'Just this day', daily: 'Every day for the next week', weekly: 'Same day every week (next 4 weeks)' };
 function dayRowsHtml() {
-  return `<div class="mcount"><span>Meals this day</span><button class="qty" onclick="setMealCount(-1)">−</button><b>${dayRows.length}</b><button class="qty" onclick="setMealCount(1)">+</button></div>`
+  const opts = [''].concat(META.people.includes(dayWho) || !dayWho ? META.people : META.people.concat([dayWho]));
+  return `<label>Whose plan</label><select onchange="dayWho=this.value">${opts.map(p => `<option value="${esc(p)}" ${p === dayWho ? 'selected' : ''}>${esc(whoName(p))}</option>`).join('')}</select>
+  <div class="mcount"><span>Meals this day</span><button class="qty" onclick="setMealCount(-1)">−</button><b>${dayRows.length}</b><button class="qty" onclick="setMealCount(1)">+</button></div>`
     + dayRows.map((r, i) => `<div class="mslot"><div class="mhead"><input id="ms_name_${i}" value="${esc(r[0])}" placeholder="Meal ${i + 1}" oninput="dayRows[${i}][0]=this.value">
       <input id="ms_from_${i}" class="tm" inputmode="numeric" placeholder="07:30" value="${esc(r[1])}" oninput="dayRows[${i}][1]=this.value" onblur="this.value=hm(this.value)||this.value;dayRows[${i}][1]=this.value"><span>–</span><input id="ms_to_${i}" class="tm" inputmode="numeric" placeholder="08:00" value="${esc(r[2])}" oninput="dayRows[${i}][2]=this.value" onblur="this.value=hm(this.value)||this.value;dayRows[${i}][2]=this.value"></div>
       <input id="ms_title_${i}" list="dl_recipes" value="${esc(r[3])}" placeholder="What (optional)" oninput="dayRows[${i}][3]=this.value" autocomplete="off"></div>`).join('')
@@ -1314,11 +1327,11 @@ function setMealCount(step) {
 }
 function editDay(iso) {
   const who = mealWho(), ex = dayMeals(iso, who);
-  dayRepeat = '';
+  dayRepeat = ''; dayWho = who;
   dayRows = ex.length ? ex.map(m => [m.data.slot || '', m.data.from || '', m.data.to || '', m.data.title || ''])
                       : mealTemplate(iso, who).map(t => [t[0], t[1], t[2], '']);
   openSheet({
-    title: 'Meals · ' + niceDay(iso) + (who ? ' · ' + who : ''), fields: [],
+    title: 'Meals · ' + niceDay(iso) + ' · ' + whoName(who), fields: [],
     note: (ex.length ? '' : 'Times are copied from your nearest planned day. ') + 'Write a recipe name and 🛒 Shop for this week adds its ingredients.',
     onSave: async () => {
       const rows = dayRows.map(r => [r[0].trim(), hm(r[1]), hm(r[2]), r[3].trim()]);
@@ -1326,10 +1339,14 @@ function editDay(iso) {
       if (wrong >= 0) return toast(`Meal ${wrong + 1}: write the time like 7:30 or 13:00`, false), false;
       const bad = rows.findIndex(r => r[1] && r[2] && r[2] < r[1]);
       if (bad >= 0) return toast(`Meal ${bad + 1} ends before it starts`, false), false;
+      const to = dayWho, moved = to !== who;
+      const theirs = moved ? dayMeals(iso, to) : [];
+      if (theirs.length && !confirm(`${whoName(to)} already has a plan for this day. Replace it?`)) return false;
       try {
         const jobs = [], undo = [];
+        for (const m of theirs) jobs.push(api('/api/item_delete', { id: m.id }).then(() => undo.push(putBack(m))));
         rows.forEach((r, i) => {
-          const m = ex[i], data = { date: iso, person: who, n: i + 1, slot: r[0] || 'Meal ' + (i + 1), from: r[1], to: r[2], title: r[3] };
+          const m = ex[i], data = { date: iso, person: to, n: i + 1, slot: r[0] || 'Meal ' + (i + 1), from: r[1], to: r[2], title: r[3] };
           if (m && JSON.stringify(m.data) === JSON.stringify(data)) return;
           jobs.push(saveItem('meal', data, m && m.id).then(res => undo.push(m ? putBack(m) : removeNew(res))));
         });
@@ -1337,13 +1354,14 @@ function editDay(iso) {
         let copied = 0;
         const targets = dayRepeat === 'daily' ? [1, 2, 3, 4, 5, 6].map(k => addDays(iso, k)) : dayRepeat === 'weekly' ? [7, 14, 21, 28].map(k => addDays(iso, k)) : [];
         for (const d of targets) {
-          if (!rows.length || dayMeals(d, who).length) continue;
+          if (!rows.length || dayMeals(d, to).length) continue;
           copied++;
-          rows.forEach((r, i) => jobs.push(saveItem('meal', { date: d, person: who, n: i + 1, slot: r[0] || 'Meal ' + (i + 1), from: r[1], to: r[2], title: r[3] })
+          rows.forEach((r, i) => jobs.push(saveItem('meal', { date: d, person: to, n: i + 1, slot: r[0] || 'Meal ' + (i + 1), from: r[1], to: r[2], title: r[3] })
             .then(res => undo.push(removeNew(res)))));
         }
         await Promise.all(jobs);
-        if (undo.length) toast('✓ ' + rows.length + ' meal' + (rows.length === 1 ? '' : 's') + ' planned' + (copied ? ` · copied to ${copied} more day${copied > 1 ? 's' : ''}` : ''), true, () => Promise.all(undo.map(f => f())));
+        if (moved) mealFor = to;   // follow the plan to its new owner
+        if (undo.length) toast((moved ? `✓ Moved to ${whoName(to)}'s plan` : '✓ ' + rows.length + ' meal' + (rows.length === 1 ? '' : 's') + ' planned') + (copied ? ` · copied to ${copied} more day${copied > 1 ? 's' : ''}` : ''), true, () => Promise.all(undo.map(f => f())));
         else if (dayRepeat) toast('Those days already have a plan', false);
         load();
       } catch (e) { fail(e); load(); }
