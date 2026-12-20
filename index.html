@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="theme-color" content="#101418">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Money</title>
+<style>
+  :root { --bg:#0f1419; --card:#171e26; --field:#1f2832; --line:#2a3541; --text:#e6edf3; --muted:#8b98a5;
+          --accent:#3b82f6; --red:#f87171; --green:#4ade80; --orange:#fbbf24; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body { margin:0; background:var(--bg); color:var(--text);
+         font:16px/1.4 -apple-system, "Segoe UI", Roboto, sans-serif; padding:16px 16px 40px; }
+  h1 { font-size:20px; margin:4px 0 14px; display:flex; justify-content:space-between; align-items:center; }
+  .who { font-size:14px; color:var(--muted); background:var(--card); border:1px solid var(--line);
+         border-radius:20px; padding:6px 12px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:16px; margin-bottom:14px; }
+  .stats { display:flex; gap:10px; }
+  .stats div { flex:1; }
+  .stats small { color:var(--muted); display:block; font-size:12px; }
+  .stats b { font-size:18px; }
+  label { color:var(--muted); font-size:13px; display:block; margin-bottom:6px; }
+  input, select { width:100%; background:#0d1115; color:var(--text); border:1px solid var(--line);
+                  border-radius:12px; padding:14px; font-size:18px; outline:none; }
+  input:focus { border-color:var(--accent); }
+  .amount { font-size:34px; font-weight:700; text-align:center; padding:12px; }
+  .chips { display:flex; flex-wrap:wrap; gap:8px; margin:12px 0; }
+  .chip { border:1px solid var(--line); background:#0d1115; color:var(--text); border-radius:22px;
+          padding:9px 14px; font-size:15px; cursor:pointer; display:flex; align-items:center; gap:7px; }
+  .chip i { width:10px; height:10px; border-radius:50%; display:inline-block; }
+  .chip.on { border-color:var(--accent); background:#1e3a8a55; }
+  button.main { width:100%; background:var(--accent); color:#fff; border:0; border-radius:14px;
+                padding:16px; font-size:18px; font-weight:600; margin-top:12px; cursor:pointer; }
+  button.main:active { transform:scale(.98); }
+  .or { text-align:center; color:var(--muted); font-size:13px; margin:2px 0 12px; }
+  .row { display:flex; gap:8px; }
+  .row button { background:var(--accent); color:#fff; border:0; border-radius:12px; padding:0 18px; font-size:17px; font-weight:600; }
+  .item { display:flex; justify-content:space-between; align-items:center; padding:10px 0; border-bottom:1px solid var(--line); }
+  .item:last-child { border-bottom:0; }
+  .item .l small { color:var(--muted); display:block; font-size:12px; }
+  .item .r { text-align:right; }
+  .item .del { background:none; border:0; color:var(--muted); font-size:18px; padding:4px 0 4px 12px; cursor:pointer; }
+  .inc { color:var(--green); } .exp { color:var(--text); }
+  #toast { position:fixed; left:16px; right:16px; bottom:20px; padding:14px; border-radius:14px; text-align:center;
+           font-weight:600; transform:translateY(150%); transition:transform .25s; z-index:9; }
+  #toast.show { transform:none; }
+  #toast.ok { background:#14532d; color:#dcfce7; }
+  #toast .undo { background:#dcfce7; color:#14532d; border:0; border-radius:8px; padding:6px 12px;
+                 margin-left:10px; font-weight:700; font-size:14px; } #toast.err { background:#7f1d1d; color:#fee2e2; }
+  .hidden { display:none; }
+  .segment { display:flex; background:#0d1115; border:1px solid var(--line); border-radius:12px; padding:3px; margin-bottom:12px; }
+  .segment button { flex:1; background:none; border:0; color:var(--muted); padding:9px; border-radius:9px; font-size:15px; }
+  .segment button.on { background:var(--line); color:var(--text); }
+  #preview { font-size:14px; color:var(--muted); margin-top:8px; min-height:20px; }
+  #preview.ok { color:var(--text); } #preview.err { color:var(--orange); }
+  .budget { margin:10px 0; } .budget .top { display:flex; justify-content:space-between; font-size:14px; }
+  .budget .top small { color:var(--muted); }
+  .track { height:8px; background:var(--field); border-radius:6px; overflow:hidden; margin-top:5px; }
+  .track div { height:100%; border-radius:6px; }
+  .days { display:flex; gap:8px; margin-top:12px; }
+  .days button { flex:1; background:#0d1115; color:var(--muted); border:1px solid var(--line); border-radius:10px; padding:9px; font-size:14px; }
+  .days button.on { border-color:var(--accent); color:var(--text); }
+</style>
+</head>
+<body>
+
+<div id="keyBox" class="card hidden">
+  <label>Not connected yet</label>
+  <div>On the PC, open <b>Money Tracker → 📱 Phone</b> and scan the QR code with this phone's camera.</div>
+</div>
+
+<div id="pinBox" class="card hidden">
+  <label>Enter PIN</label>
+  <div class="row"><input id="pin" type="password" inputmode="numeric"><button onclick="savePin()">OK</button></div>
+</div>
+
+<div id="app" class="hidden">
+  <h1>💰 Money <select id="person" class="who" style="width:auto" onchange="localStorage.mtPerson=this.value"></select></h1>
+
+  <div class="card stats">
+    <div><small>Today</small><b id="sToday">–</b></div>
+    <div><small>This month</small><b id="sMonth">–</b></div>
+  </div>
+
+  <div class="card">
+    <label>Just say it</label>
+    <div class="row">
+      <input id="text" placeholder="90 food lidl" autocomplete="off" enterkeyhint="send">
+      <button onclick="addText()">Add</button>
+    </div>
+    <div id="preview">e.g. 90 food · 45,5 pizza ieri · 20 eur taxi</div>
+  </div>
+
+  <div class="or">— or tap —</div>
+
+  <div class="card">
+    <div class="segment">
+      <button id="kExp" class="on" onclick="setKind('expense')">Expense</button>
+      <button id="kInc" onclick="setKind('income')">Income</button>
+    </div>
+    <input id="amount" class="amount" type="text" inputmode="decimal" placeholder="0">
+    <input id="note" placeholder="Note (optional)" autocomplete="off" style="margin-top:10px">
+    <div class="days"><button id="d0" class="on" onclick="setDay(0)">Today</button><button id="d1" onclick="setDay(1)">Yesterday</button><button id="d2" onclick="setDay(2)">2 days ago</button></div>
+    <label style="margin-top:14px">Tap a category to save</label>
+    <div id="chips" class="chips"></div>
+  </div>
+
+  <div class="card" id="budgetCard" style="display:none">
+    <label>Budgets this month</label>
+    <div id="budgets"></div>
+  </div>
+
+  <div class="card">
+    <label>Recent</label>
+    <div id="recent"></div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+let META = null, kind = 'expense', catId = null, dayOffset = 0, previewTimer = null;
+const $ = id => document.getElementById(id);
+
+// Opened from the internet (GitHub Pages) -> talk to the cloud. Opened from the PC on home Wi-Fi -> talk to the PC.
+const CLOUD_API = 'https://jsxwswiccjglullrhjzd.supabase.co/functions/v1/money';
+const IS_CLOUD = location.protocol === 'https:';
+(function () {
+  const m = location.hash.match(/k=([A-Za-z0-9_-]+)/);
+  if (m) localStorage.mtKey = m[1];   // the QR code carries the family key
+  window.addEventListener('hashchange', () => location.reload());
+  if (!IS_CLOUD) {                     // home Wi-Fi version: installable app manifest from the PC
+    const l = document.createElement('link'); l.rel = 'manifest'; l.href = '/manifest.json'; document.head.appendChild(l);
+  }
+})();
+
+function headers() {
+  return IS_CLOUD ? { 'Content-Type': 'application/json', 'x-family-key': localStorage.mtKey || '' }
+                  : { 'Content-Type': 'application/json', 'X-PIN': localStorage.mtPin || '' };
+}
+async function api(path, body) {
+  const url = IS_CLOUD ? CLOUD_API + path.replace(/^\/api/, '') : path;
+  let r;
+  try {
+    r = await fetch(url, body ? { method: 'POST', headers: headers(), body: JSON.stringify(body) }
+                             : { headers: headers() });
+  } catch (e) { throw new Error(IS_CLOUD ? 'No internet connection' : 'Cannot reach the PC'); }
+  if (r.status === 401) {
+    if (IS_CLOUD) { $('app').classList.add('hidden'); $('keyBox').classList.remove('hidden'); }
+    else showPin();
+    throw new Error('PIN');
+  }
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.error || 'Error');
+  return j;
+}
+function toast(msg, ok = true, undoId = null) {
+  const t = $('toast');
+  t.innerHTML = esc(msg) + (undoId ? ` <button class="undo" onclick="undoAdd(${undoId})">Undo</button>` : '');
+  t.className = 'show ' + (ok ? 'ok' : 'err');
+  clearTimeout(t._h); t._h = setTimeout(() => t.className = '', undoId ? 5000 : 2600);
+}
+async function undoAdd(id) {
+  try { await api('/api/delete', { id }); toast('Removed'); refresh(); } catch (e) { toast(e.message, false); }
+}
+const money = (v, c) => v.toLocaleString('ro-RO', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ' + c;
+const esc = s => String(s).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+
+function showPin() { $('app').classList.add('hidden'); $('pinBox').classList.remove('hidden'); $('pin').focus(); }
+function savePin() { localStorage.mtPin = $('pin').value; $('pinBox').classList.add('hidden'); start(); }
+
+async function start() {
+  try { META = await api('/api/meta'); } catch (e) { if (e.message !== 'PIN') toast(e.message, false); return; }
+  $('app').classList.remove('hidden');
+  const sel = $('person');
+  sel.innerHTML = META.people.map(p => `<option>${esc(p)}</option>`).join('');
+  if (localStorage.mtPerson && META.people.includes(localStorage.mtPerson)) sel.value = localStorage.mtPerson;
+  else if (META.people.length > 1) sel.value = META.people[1];   // phone user is usually the 2nd person
+  localStorage.mtPerson = sel.value;
+  renderChips();
+  refresh();
+}
+
+function setKind(k) {
+  kind = k; catId = null;
+  $('kExp').classList.toggle('on', k === 'expense');
+  $('kInc').classList.toggle('on', k === 'income');
+  renderChips();
+}
+function renderChips() {
+  const cats = META.categories.filter(c => c.kind === kind);
+  $('chips').innerHTML = cats.map(c =>
+    `<div class="chip ${c.id === catId ? 'on' : ''}" onclick="pick(${c.id})"><i style="background:${esc(c.color)}"></i>${esc(c.name)}</div>`
+  ).join('');
+}
+function pick(id) {
+  if (!$('amount').value.trim()) { toast('Type the amount first', false); $('amount').focus(); return; }
+  catId = id; addForm();
+}
+function setDay(n) { dayOffset = n; [0,1,2].forEach(i => $('d'+i).classList.toggle('on', i === n)); }
+function isoDay(offset) { const d = new Date(); d.setDate(d.getDate() - offset);
+  return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); }
+function preview() {
+  clearTimeout(previewTimer);
+  const text = $('text').value.trim(), el = $('preview');
+  if (!text) { el.className = ''; el.textContent = 'e.g. 90 food · 45,5 pizza ieri · 20 eur taxi'; return; }
+  previewTimer = setTimeout(async () => {
+    try {
+      const r = await api('/api/preview?text=' + encodeURIComponent(text));
+      if (r.ok) { const p = r.parsed;
+        el.className = 'ok';
+        el.textContent = '→ ' + (p.kind === 'income' ? '+' : '−') + money(p.amount, p.currency) + ' · ' + p.category
+          + (p.note ? ' · ' + p.note : '') + (p.date !== isoDay(0) ? ' · ' + p.date : '');
+      } else { el.className = 'err'; el.textContent = r.error; }
+    } catch (e) {}
+  }, 250);
+}
+
+async function refresh() {
+  try {
+    const [s, rows] = await Promise.all([api('/api/summary'), api('/api/recent')]);
+    $('sToday').textContent = money(s.today, s.currency);
+    $('sMonth').textContent = money(s.spent, s.currency);
+    $('budgetCard').style.display = s.budgets.length ? '' : 'none';
+    $('budgets').innerHTML = s.budgets.map(b => {
+      const ratio = b.spent / b.budget, color = ratio > 1 ? 'var(--red)' : ratio > .8 ? 'var(--orange)' : 'var(--green)';
+      const left = b.budget - b.spent;
+      return `<div class="budget"><div class="top"><span>${esc(b.name)}</span>
+        <small>${left >= 0 ? money(left, s.currency) + ' left' : '<b style="color:var(--red)">' + money(-left, s.currency) + ' over</b>'}</small></div>
+        <div class="track"><div style="width:${Math.min(ratio, 1) * 100}%;background:${color}"></div></div></div>`;
+    }).join('');
+    $('recent').innerHTML = rows.length ? rows.map(r => `
+      <div class="item">
+        <div class="l">${esc(r.category)}${r.note ? ' · ' + esc(r.note) : ''}
+          <small>${esc(r.date)} · ${esc(r.person || '')}</small></div>
+        <div class="r"><b class="${r.kind === 'income' ? 'inc' : 'exp'}">${r.kind === 'income' ? '+' : '−'}${money(r.amount, r.currency)}</b>
+          <button class="del" onclick="del(${r.id})">✕</button></div>
+      </div>`).join('') : '<div style="color:var(--muted)">Nothing yet</div>';
+  } catch (e) {}
+}
+
+async function addText() {
+  const text = $('text').value.trim();
+  if (!text) return;
+  try {
+    const r = await api('/api/add', { text, person: $('person').value });
+    $('text').value = ''; preview();
+    toast(`✓ ${money(r.saved.amount, r.saved.currency)} → ${r.saved.category}`, true, r.id);
+    refresh();
+  } catch (e) { if (e.message !== 'PIN') toast(e.message, false); }
+}
+async function addForm() {
+  const amount = $('amount').value.trim();
+  if (!amount) return toast('Enter an amount', false);
+  try {
+    const r = await api('/api/add', { amount, category_id: catId, note: $('note').value, person: $('person').value, date: isoDay(dayOffset) });
+    $('amount').value = ''; $('note').value = ''; catId = null; renderChips(); setDay(0);
+    toast(`✓ ${money(r.saved.amount, r.saved.currency)} → ${r.saved.category}`, true, r.id);
+    refresh();
+  } catch (e) { if (e.message !== 'PIN') toast(e.message, false); }
+}
+async function del(id) {
+  if (!confirm('Delete this entry?')) return;
+  try { await api('/api/delete', { id }); toast('Deleted'); refresh(); } catch (e) { toast(e.message, false); }
+}
+
+$('text').addEventListener('keydown', e => { if (e.key === 'Enter') addText(); });
+$('text').addEventListener('input', preview);
+$('pin').addEventListener('keydown', e => { if (e.key === 'Enter') savePin(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && META) refresh(); });
+start();
+</script>
+</body>
+</html>
