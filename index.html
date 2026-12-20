@@ -68,7 +68,13 @@
 
 <div id="keyBox" class="card hidden">
   <label>Not connected yet</label>
-  <div>On the PC, open <b>Money Tracker → 📱 Phone</b> and scan the QR code with this phone's camera.</div>
+  <div>Scan the QR code from <b>Money Tracker → 📱 Phone</b> with your camera,<br>or paste your <b>family key</b> (Money Tracker → ⚙ Settings → Copy):</div>
+  <div class="row" style="margin-top:12px">
+    <input id="keyIn" type="password" placeholder="Family key" autocomplete="current-password" enterkeyhint="go">
+    <button onclick="saveKey()">Connect</button>
+  </div>
+  <div id="keyErr" class="hidden" style="color:#f87171;font-size:14px;margin-top:8px">That key didn't work. Check it and try again.</div>
+  <div style="color:var(--muted);font-size:13px;margin-top:10px">You only do this once on each phone or browser.</div>
 </div>
 
 <div id="pinBox" class="card hidden">
@@ -136,6 +142,14 @@ const IS_CLOUD = location.protocol === 'https:';
   }
 })();
 
+function saveKey() {
+  const v = $('keyIn').value.trim();
+  const m = v.match(/k=([A-Za-z0-9_-]+)/) || v.match(/^([A-Za-z0-9_-]{8,})$/);   // a whole link or just the key
+  if (!m) { $('keyErr').classList.remove('hidden'); return; }
+  localStorage.mtKey = m[1];
+  location.replace(location.pathname + '#k=' + m[1]);   // keep the key in the address, for home-screen icons
+  location.reload();
+}
 function headers() {
   return IS_CLOUD ? { 'Content-Type': 'application/json', 'x-family-key': localStorage.mtKey || '' }
                   : { 'Content-Type': 'application/json', 'X-PIN': localStorage.mtPin || '' };
@@ -148,7 +162,10 @@ async function api(path, body) {
                              : { headers: headers() });
   } catch (e) { throw new Error(IS_CLOUD ? 'No internet connection' : 'Cannot reach the PC'); }
   if (r.status === 401) {
-    if (IS_CLOUD) { $('app').classList.add('hidden'); $('keyBox').classList.remove('hidden'); }
+    if (IS_CLOUD) {
+      $('app').classList.add('hidden'); $('keyBox').classList.remove('hidden');
+      if (localStorage.mtKey) { $('keyErr').classList.remove('hidden'); localStorage.removeItem('mtKey'); }
+    }
     else showPin();
     throw new Error('PIN');
   }
@@ -269,6 +286,7 @@ async function del(id) {
 $('text').addEventListener('keydown', e => { if (e.key === 'Enter') addText(); });
 $('text').addEventListener('input', preview);
 $('pin').addEventListener('keydown', e => { if (e.key === 'Enter') savePin(); });
+$('keyIn').addEventListener('keydown', e => { if (e.key === 'Enter') saveKey(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && META) refresh(); });
 start();
 </script>
