@@ -401,7 +401,7 @@ async function api(path, body) {
   let r;
   try {
     r = await fetch(url, body ? { method: 'POST', headers, body: JSON.stringify(body) } : { headers });
-  } catch (e) { throw new Error(IS_CLOUD ? 'No internet connection' : 'Cannot reach the PC'); }
+  } catch (e) { const err = new Error(IS_CLOUD ? 'No internet connection' : 'Cannot reach the PC'); err.offline = true; throw err; }
   if (r.status === 401) {
     hideApp(); localStorage.removeItem(CACHE_KEY);
     if (IS_CLOUD) {
@@ -461,17 +461,52 @@ async function start() {
   await load(true);
 }
 let loading = null;
+// ---------- offline: adds made without signal wait on the phone and are sent later ----------
+const OUTBOX_KEY = IS_CLOUD ? 'mtOutboxCloud' : 'mtOutboxLan';
+let OUTBOX = []; try { OUTBOX = JSON.parse(localStorage[OUTBOX_KEY] || '[]'); } catch (e) { OUTBOX = []; }
+const saveOutbox = () => { localStorage[OUTBOX_KEY] = JSON.stringify(OUTBOX); showOffline(); };
+// Adds go through here: if there is no connection they are kept and sent later (returns {queued: id}).
+async function send(path, body) {
+  try { return await api(path, body); }
+  catch (e) {
+    if (!e.offline) throw e;
+    const id = 'q' + Date.now() + Math.random().toString(36).slice(2, 6);
+    OUTBOX.push({ id, path, body }); saveOutbox();
+    return { queued: id };
+  }
+}
+const unqueue = id => { OUTBOX = OUTBOX.filter(o => o.id !== id); saveOutbox(); };
+async function flushOutbox() {
+  while (OUTBOX.length) {
+    const o = OUTBOX[0];
+    try { await api(o.path, o.body); }
+    catch (e) { if (e.offline) return false; /* refused by the server: drop it */ }
+    OUTBOX.shift(); saveOutbox();
+  }
+  return true;
+}
+function showOffline(off) {
+  if (off !== undefined) showOffline.off = off;
+  const n = OUTBOX.length;
+  $('offline').textContent = (showOffline.off ? 'Offline: showing saved data' : 'Sending…') + (n ? ` · ${n} waiting to send` : '');
+  $('offline').classList.toggle('hidden', !showOffline.off && !n);
+}
+let lastJSON = '';
 function load(first) {
   if (loading) return loading;
   loading = (async () => {
     try {
+      if (OUTBOX.length) await flushOutbox();
       const d = await api('/api/all');
-      localStorage[CACHE_KEY] = JSON.stringify(d);
-      $('offline').classList.add('hidden');
+      const txt = JSON.stringify(d);
+      showOffline(false);
+      if (txt === lastJSON && DATA) return;   // nothing changed: no need to redraw
+      lastJSON = txt;
+      localStorage[CACHE_KEY] = txt;
       apply(d);
     } catch (e) {
       if (e.message === 'PIN') return;
-      if (DATA) $('offline').classList.remove('hidden'); else if (first) toast(e.message, false);
+      if (DATA) showOffline(true); else if (first) toast(e.message, false);
     } finally { loading = null; }
   })();
   return loading;
@@ -608,29 +643,48 @@ function renderMoney() {
 async function addText() {
   const text = $('text').value.trim(); if (!text) return;
   try {
-    const r = await api('/api/add', { text, person: $('person').value });
+    let p = null; try { p = parseMoney(text); } catch (e) { /* the server explains */ }
+    // offline, words like "ieri" must keep meaning the day it was typed: send exact fields when we can
+    const body = p && p.currency === DATA.summary.currency && catId(p.category)
+      ? { amount: String(p.amount), category_id: catId(p.category), note: p.note, date: p.date, person: $('person').value }
+      : { text, person: $('person').value };
+    const r = await send('/api/add', body);
     $('text').value = ''; preview();
-    toast(`✓ ${money(r.saved.amount, r.saved.currency)} → ${r.saved.category}`, true, () => api('/api/delete', { id: r.id }));
-    load();
+    if (r.queued && !p) { toast('📥 No signal: saved on the phone, it will be sent later', true, () => unqueue(r.queued)); return; }
+    addedToast(r, p);
+    if (!r.queued) load();
   } catch (e) { fail(e); }
 }
 async function pick(id) {
   const amount = $('amount').value.trim();
   if (!amount) { toast('Type the amount first', false); $('amount').focus(); return; }
   try {
-    const r = await api('/api/add', { amount, category_id: id, note: $('note').value, person: $('person').value, date: isoDay(dayOffset) });
+    const date = isoDay(dayOffset), cat = META.categories.find(c => c.id === id) || {};
+    const r = await send('/api/add', { amount, category_id: id, note: $('note').value, person: $('person').value, date });
     $('amount').value = ''; $('note').value = ''; setDay(0);
-    toast(`✓ ${money(r.saved.amount, r.saved.currency)} → ${r.saved.category}`, true, () => api('/api/delete', { id: r.id }));
-    load();
+    addedToast(r, { amount: N(amount.replace(/\.(?=\d{3}\b)/g, '')), currency: DATA.summary.currency, category: cat.name, kind: cat.kind, date });
+    if (!r.queued) load();
   } catch (e) { fail(e); }
 }
 const num = v => Number(v).toLocaleString('ro-RO', { maximumFractionDigits: 2 });
-const addedToast = r => toast(`✓ ${money(r.saved.amount, r.saved.currency)} → ${r.saved.category}`, true, () => api('/api/delete', { id: r.id }));
+// "· 1.089 RON left this month" after an expense, when a monthly budget is set
+function budgetAfter(saved) {
+  const it = getItem('month_budget'), b = it ? N(it.data.amount) : 0;
+  if (!b || !saved || saved.kind !== 'expense' || saved.currency !== DATA.summary.currency || String(saved.date).slice(0, 7) !== TODAY.slice(0, 7)) return '';
+  const left = b - N(DATA.summary.spent) - N(saved.amount);
+  return left >= 0 ? ` · ${money(left, saved.currency)} left this month` : ` · ${money(-left, saved.currency)} over budget!`;
+}
+function addedToast(r, saved) {
+  if (r.queued) return toast(`📥 No signal: ${money(saved.amount, saved.currency)} ${saved.category} saved on the phone, it will be sent later`, true, () => unqueue(r.queued));
+  toast(`✓ ${money(r.saved.amount, r.saved.currency)} → ${r.saved.category}${budgetAfter(r.saved)}`, true, () => api('/api/delete', { id: r.id }));
+}
+const catId = name => (META.categories.find(c => c.name === name) || {}).id;
 async function again(i) {
   const f = DATA.summary.frequent[i]; if (!f) return;
   try {
-    addedToast(await api('/api/add', { amount: String(f.amount), category_id: f.category_id, note: f.note, person: $('person').value, date: isoDay(0) }));
-    load();
+    const r = await send('/api/add', { amount: String(f.amount), category_id: f.category_id, note: f.note, person: $('person').value, date: isoDay(0) });
+    addedToast(r, { amount: f.amount, currency: DATA.summary.currency, category: f.category, kind: f.kind, date: TODAY });
+    if (!r.queued) load();
   } catch (e) { fail(e); }
 }
 
@@ -773,7 +827,7 @@ function groupOf(t) {
 }
 const GROUPS = [['late', 'Late'], ['today', 'Today'], ['tomorrow', 'Tomorrow'], ['week', 'Next 7 days'], ['later', 'Later'], ['anytime', 'Anytime'], ['done', 'Done recently']];
 function taskRow(t, shop) {
-  const sub = shop ? '' : [t.due ? niceDay(t.due) : '', t.person || 'Both', t.repeat ? '🔁 ' + REP[t.repeat] : '', t.note].filter(Boolean).join(' · ');
+  const sub = t.pending ? '⏳ not sent yet' : shop ? '' : [t.due ? niceDay(t.due) : '', t.person || 'Both', t.repeat ? '🔁 ' + REP[t.repeat] : '', t.note].filter(Boolean).join(' · ');
   const late = !t.done && t.due && t.due < TODAY;
   return `<div class="task ${t.done ? 'done' : ''} ${late ? 'late' : ''}">
     <button class="box" onclick="toggleTask('${esc(t.id)}')" aria-label="Tick">${t.done ? '✓' : ''}</button>
@@ -879,8 +933,9 @@ async function addTask() {
   const text = $('taskText').value.trim(); if (!text) { $('taskText').focus(); return; }
   const p = parseTask(text), due = whenDate(p);
   try {
-    const r = await api('/api/task_save', { title: p.title, due, repeat: p.repeat, person: taskFor, list: 'todo' });
+    const r = await send('/api/task_save', { title: p.title, due, repeat: p.repeat, person: taskFor, list: 'todo' });
     $('taskText').value = ''; taskWhen = 'auto'; renderTaskChips(); taskPreview();
+    if (r.queued) { pendingTask(r.queued, { title: p.title, due, repeat: p.repeat, person: taskFor, list: 'todo' }); return toast('📥 No signal: saved on the phone, it will be sent later', true, () => { unqueue(r.queued); dropPending(r.queued); }); }
     toast('✓ ' + p.title + (due ? ' · ' + niceDay(due) : ''), true, () => api('/api/task_delete', { id: r.task.id }));
     load();
   } catch (e) { fail(e); }
@@ -893,15 +948,25 @@ async function addShopItems(list) {
   $('shopText').value = '';
   if (!fresh.length) { if (items.length) toast('Already on the list'); return; }
   try {
-    const saved = await Promise.all(fresh.map(title => api('/api/task_save', { title, list: 'shop' })));
+    const saved = await Promise.all(fresh.map(title => send('/api/task_save', { title, list: 'shop' })));
     const skipped = items.length - fresh.length;
+    const q = saved.filter(r => r.queued);
+    if (q.length) {
+      saved.forEach((r, i) => r.queued && pendingTask(r.queued, { title: fresh[i], list: 'shop' }));
+      return toast(`📥 No signal: ${q.length === 1 ? fresh[0] : q.length + ' items'} saved on the phone, sent later`, true,
+        () => q.forEach(r => { unqueue(r.queued); dropPending(r.queued); }));
+    }
     toast('✓ Added ' + (fresh.length === 1 ? fresh[0] : fresh.length + ' items') + (skipped ? ` (${skipped} already there)` : ''), true,
           () => Promise.all(saved.map(r => api('/api/task_delete', { id: r.task.id }))));
     load();
   } catch (e) { fail(e); }
 }
+// tasks waiting to be sent show in the list right away (marked ⏳)
+function pendingTask(id, t) { TASKS.push({ id, note: '', person: '', due: null, repeat: '', ...t, done: false, pending: true }); renderTasks(); }
+function dropPending(id) { TASKS = TASKS.filter(t => t.id !== id); renderTasks(); }
 async function toggleTask(id) {
   const t = TASKS.find(x => String(x.id) === String(id)); if (!t) return;
+  if (t.pending) return toast('This one is still waiting to be sent', false);
   const before = snapshot(t);
   t.done = !t.done; renderTasks();   // feels instant
   try {
@@ -922,6 +987,7 @@ async function clearShop() {
 }
 function openTask(id) {
   const t = TASKS.find(x => String(x.id) === String(id)); if (!t) return;
+  if (t.pending) return toast('This one is still waiting to be sent', false);
   editing = t; $('toast').className = '';
   $('eTitle').value = t.title; $('eDue').value = t.due || ''; $('eRepeat').value = t.repeat || ''; $('eNote').value = t.note || '';
   $('eWho').innerHTML = [['', 'Both']].concat(META.people.map(p => [p, p])).map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join('');
@@ -1695,6 +1761,9 @@ async function openReport(ym) {
       <div><small>Income</small><b class="inc">${money(r.income, c)}</b></div>
       <div><small>Left</small><b style="color:${r.net >= 0 ? 'var(--green)' : 'var(--red)'}">${money(r.net, c)}</b></div>
       <div><small>Per day</small><b>${money(r.per_day, c)}</b><small>over ${r.days} days</small></div>
+      ${(() => { const it = getItem('month_budget'), b = it ? N(it.data.amount) : 0; if (!b || r.month !== TODAY.slice(0, 7)) return '';
+        const pct = r.spent / b; return `<div style="grid-column:1/-1"><small>💰 Budget ${money(b, c)}</small><div class="track"><div style="width:${Math.min(pct, 1) * 100}%;background:${pct >= 1 ? 'var(--red)' : pct >= .8 ? 'var(--orange)' : 'var(--green)'}"></div></div>
+        <small>${pct >= 1 ? 'Over by ' + money(r.spent - b, c) : Math.round(pct * 100) + '% used · ' + money(b - r.spent, c) + ' left'}</small></div>`; })()}
     </div>
     <label>By category · this month vs ${r.running ? 'same days of ' : ''}last month</label>
     ${r.by_category.map(x => `<div class="rcat"><div class="top"><span><i style="background:${esc(x.color)}"></i>${esc(x.name)}</span>
