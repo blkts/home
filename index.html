@@ -114,6 +114,21 @@
   .goal { padding:12px 0; border-bottom:1px solid var(--line); } .goal:last-of-type { border-bottom:0; }
   .goal .top { display:flex; justify-content:space-between; gap:8px; cursor:pointer; } .goal .top small { color:var(--muted); }
   .goal .sub { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:8px; } .goal .sub small { color:var(--muted); }
+  .mrow { font-size:14px; margin-top:3px; } .mrow .tm { color:var(--muted); display:inline-block; min-width:92px; font-variant-numeric:tabular-nums; }
+  .mcount { display:flex; align-items:center; gap:12px; margin-bottom:12px; } .mcount span { flex:1; color:var(--muted); }
+  .mcount b { min-width:24px; text-align:center; font-size:18px; }
+  .mslot { border:1px solid var(--line); border-radius:14px; padding:10px; margin-bottom:10px; }
+  .mslot input { margin-bottom:0; } .mslot > input { margin-top:8px; }
+  .mhead { display:flex; align-items:center; gap:6px; } .mhead input:first-child { flex:1; min-width:0; }
+  .mhead input.tm { width:72px; padding:10px 6px; text-align:center; font-variant-numeric:tabular-nums; } .mhead span { color:var(--muted); }
+  .rgrid { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:4px; }
+  .rcard { background:var(--field); border:1px solid var(--line); border-radius:16px; padding:12px; display:flex; flex-direction:column; gap:3px; cursor:pointer; }
+  .rcard b { font-size:15px; overflow-wrap:anywhere; } .rcard small { color:var(--muted); font-size:12.5px; }
+  .rcard .btn-s { margin-top:auto; padding:7px 8px; font-size:13px; } .rcard .rtags { margin:4px 0 6px; }
+  .rtop { display:flex; justify-content:space-between; align-items:flex-start; } .remo { font-size:30px; line-height:1.1; }
+  .rfav { background:none; border:0; font-size:20px; padding:0 2px; color:var(--orange); }
+  .rtags { display:flex; flex-wrap:wrap; gap:4px; } .rtags span { background:var(--raise); border-radius:8px; padding:2px 7px; font-size:11.5px; color:var(--text); }
+  .chips.emo .chip { font-size:20px; padding:4px 8px; }
   .red { color:var(--red) !important; } .orange { color:var(--orange) !important; }
   .chk { display:flex; align-items:center; gap:10px; color:var(--text); font-size:15px; margin:6px 0 10px; }
   .chk input { width:22px; height:22px; }
@@ -1054,6 +1069,12 @@ function openSheet({ title, fields, values = {}, onSave, onDelete, note }) {
     if (type === 'check') return `<label class="chk"><input id="${id}" type="checkbox" ${v !== false ? 'checked' : ''}> ${esc(extra)}</label>`;
     let w;
     if (type === 'multi') w = `<textarea id="${id}" rows="4">${esc(v)}</textarea>`;
+    else if (type === 'emoji') w = `<input id="${id}" type="hidden" value="${esc(v || extra[0])}"><div class="chips emo">${extra.map(e => `<button type="button" class="chip ${e === (v || extra[0]) ? 'on' : ''}" onclick="$('${id}').value='${e}';[...this.parentNode.children].forEach(c=>c.classList.toggle('on',c===this))">${e}</button>`).join('')}</div>`;
+    else if (type === 'tags') {
+      const on = String(v).split(',').map(t => t.trim()).filter(Boolean), all = [...new Set([...extra, ...on, 'Breakfast', 'Lunch', 'Dinner', 'Snack', 'Quick', 'Healthy'])];
+      w = `<div class="chips" id="${id}_chips" style="margin-bottom:8px">${all.map(t => `<button type="button" class="chip ${on.includes(t) ? 'on' : ''}" data-t="${esc(t)}" onclick="this.classList.toggle('on')">${esc(t)}</button>`).join('')}</div>
+        <input id="${id}" placeholder="New collection, e.g. Cristiana's diet" autocomplete="off">`;
+    }
     else if (type === 'choice') w = `<select id="${id}">${Object.entries(extra).map(([o, l]) => `<option value="${esc(o)}" ${String(v) === o ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
     else {
       const val = type === 'bday' && v ? showBday(v) : v;
@@ -1077,6 +1098,11 @@ async function sheetSave() {
   const out = {};
   for (const [k, label, type] of iSheet.fields) {
     const el = $('f_' + k), v = type === 'check' ? el.checked : el.value.trim();
+    if (type === 'tags') {
+      const t = [...document.querySelectorAll('#f_' + k + '_chips .chip.on')].map(c => c.dataset.t).concat(v.split(',').map(x => x.trim()).filter(Boolean));
+      out[k] = [...new Set(t)].join(', ');
+      continue;
+    }
     if (type === 'num') {
       if (v !== '' && isNaN(parseFloat(v.replace(/\.(?=\d{3}\b)/g, '').replace(',', '.')))) return toast(label + ': write a number', false);
       out[k] = v === '' ? '' : N(v.replace(/\.(?=\d{3}\b)/g, ''));
@@ -1195,51 +1221,143 @@ async function payBill(id) {
 }
 
 // ---------- 🍽 meals & recipes ----------
+// A day's plan = several meals, each {date, person, n, slot (name), from, to, title}. person '' = together.
+const MEAL_DEFAULT = [['Breakfast', '08:00', '09:00'], ['Lunch', '13:00', '14:00'], ['Dinner', '19:00', '20:00']];
+let mealFor = localStorage.mtMealFor ?? null;
+const mealWho = () => mealFor ?? ($('person').value || '');
+const hm = s => { const m = String(s || '').trim().match(/^(\d{1,2})(?:[:.h]?(\d{2}))?$/); if (!m || +m[1] > 23 || +(m[2] || 0) > 59) return ''; return m[1].padStart(2, '0') + ':' + (m[2] || '00'); };
+const mealKey = m => [m.data.from || '99', SLOTS.indexOf(m.data.slot) + 10, N(m.data.n)].map(String).join('|');
+function dayMeals(iso, who) {
+  return of('meal').filter(m => m.data.date === iso && (m.data.person || '') === who)
+    .sort((a, b) => N(a.data.n, 99) - N(b.data.n, 99) || mealKey(a).localeCompare(mealKey(b)));
+}
+function mealTemplate(iso, who) {   // times & names from the nearest other planned day of this person
+  const days = [...new Set(of('meal').filter(m => (m.data.person || '') === who && m.data.date !== iso && m.data.from).map(m => m.data.date))]
+    .sort((a, b) => Math.abs(daysTo(a) - daysTo(iso)) - Math.abs(daysTo(b) - daysTo(iso)) || (a < b ? 1 : -1));
+  return days.length ? dayMeals(days[0], who).map(m => [m.data.slot || '', m.data.from || '', m.data.to || '']) : MEAL_DEFAULT;
+}
+const span = d => d.from ? d.from + (d.to ? '–' + d.to : '') : '';
 function secMeals() {
-  const meals = {}; for (const m of of('meal')) meals[m.data.date + '|' + m.data.slot] = m;
+  const who = mealWho();
+  const opts = [['', 'Together']].concat(META.people.map(p => [p, p]));
   let days = '';
   for (let i = 0; i < 7; i++) {
-    const iso = addDays(TODAY, i);
-    const parts = SLOTS.filter(s => meals[iso + '|' + s]).map(s => `<span class="pill"><b>${s}</b> ${esc(meals[iso + '|' + s].data.title)}</span>`).join('');
-    days += `<div class="irow" onclick="editDay('${iso}')"><div class="t">${i === 0 ? '<b>Today</b>' : esc(niceDay(iso))}
-      <div class="pills">${parts || '<small>Tap to plan</small>'}</div></div><span class="go">›</span></div>`;
+    const iso = addDays(TODAY, i), ms = dayMeals(iso, who);
+    const parts = ms.map(m => `<div class="mrow"><span class="tm">${esc(span(m.data))}</span><b>${esc(m.data.slot || 'Meal')}</b>${m.data.title ? ' · ' + esc(m.data.title) : ''}</div>`).join('');
+    days += `<div class="irow" onclick="editDay('${iso}')"><div class="t">${i === 0 ? '<b>Today</b>' : esc(niceDay(iso))}${ms.length ? ` <small style="display:inline">· ${ms.length} meal${ms.length > 1 ? 's' : ''}</small>` : ''}
+      ${parts || '<small>Tap to plan</small>'}</div><span class="go">›</span></div>`;
   }
-  const recs = of('recipe').sort((a, b) => fold(a.data.name || '').localeCompare(fold(b.data.name || '')));
-  return `<div class="card"><label>This week · tap a day</label>${days}
+  return `<div class="card"><span class="lbl">Whose plan</span><div class="chips">${opts.map(([v, l]) => `<button class="chip ${v === who ? 'on' : ''}" onclick="mealFor=${JSON.stringify(v).replace(/"/g, '&quot;')};localStorage.mtMealFor=mealFor;renderMore()">${esc(l)}</button>`).join('')}</div></div>
+  <div class="card"><label>This week · tap a day</label>${days}
     <div class="tools"><button onclick="shopWeek()">🛒 Shop for this week</button></div></div>
-  <div class="card"><label>Recipes</label>${recs.map(r => `<div class="irow"><div class="t" onclick="editRecipe('${esc(r.id)}')">${esc(r.data.name)}
-      <small>${esc(ingr(r.data.ingredients).join(', '))}</small></div><button class="btn-s" onclick="recipeShop('${esc(r.id)}')">🛒 Add</button></div>`).join('')
-    || '<div class="empty">Save the meals you cook often, with their ingredients</div>'}
+  ${recipeCards()}`;
+}
+// ---------- recipes: cards, collections, search ----------
+const tagsOf = r => String(r.data.collections || '').split(',').map(t => t.trim()).filter(Boolean);
+function allCollections() {
+  const n = {}; for (const r of of('recipe')) for (const t of tagsOf(r)) n[t] = (n[t] || 0) + 1;
+  return Object.entries(n).sort((a, b) => fold(a[0]).localeCompare(fold(b[0])));
+}
+let recColl = localStorage.mtRecColl || '', recQ = '';
+function recipeCards() {
+  const cols = allCollections();
+  if (recColl && !cols.some(c => c[0] === recColl)) recColl = '';
+  const q = fold(recQ.trim());
+  const recs = of('recipe').filter(r => (!recColl || tagsOf(r).includes(recColl))
+      && (!q || fold([r.data.name, r.data.ingredients, r.data.collections].join(' ')).includes(q)))
+    .sort((a, b) => (!!b.data.fav - !!a.data.fav) || fold(a.data.name || '').localeCompare(fold(b.data.name || '')));
+  const chip = (v, l) => `<button class="chip ${v === recColl ? 'on' : ''}" onclick="recColl=${JSON.stringify(v).replace(/"/g, '&quot;')};localStorage.mtRecColl=recColl;renderMore()">${esc(l)}</button>`;
+  return `<div class="card"><label>📖 Recipes · ${of('recipe').length}</label>
+    ${of('recipe').length > 5 ? `<input id="recSearch" placeholder="🔍 Search a recipe or ingredient" value="${esc(recQ)}" oninput="recQ=this.value;renderRecipes()" autocomplete="off">` : ''}
+    ${cols.length ? `<div class="chips" style="margin-bottom:10px">${chip('', 'All')}${cols.map(([t, n]) => chip(t, t + ' · ' + n)).join('')}</div>` : ''}
+    <div id="recGrid">${recipeGrid(recs)}</div>
     <div class="tools"><button onclick="editRecipe()">＋ Recipe</button></div></div>`;
 }
+function recipeGrid(recs) {
+  if (!recs.length) return `<div class="empty">${of('recipe').length ? 'No recipe matches' : 'Save the meals you cook often, with their ingredients. Put them in collections like Breakfast, Quick or Healthy.'}</div>`;
+  return `<div class="rgrid">${recs.map(r => {
+    const ing = ingr(r.data.ingredients);
+    return `<div class="rcard" onclick="editRecipe('${esc(r.id)}')">
+      <div class="rtop"><span class="remo">${esc(r.data.icon || '🍽')}</span><button class="rfav" onclick="event.stopPropagation();recipeFav('${esc(r.id)}')">${r.data.fav ? '⭐' : '☆'}</button></div>
+      <b>${esc(r.data.name)}</b>
+      ${r.data.time ? `<small>⏱ ${esc(r.data.time)} min</small>` : ''}
+      <small>${ing.length} ingredient${ing.length === 1 ? '' : 's'}</small>
+      ${tagsOf(r).length ? `<div class="rtags">${tagsOf(r).map(t => `<span>${esc(t)}</span>`).join('')}</div>` : ''}
+      <button class="btn-s" onclick="event.stopPropagation();recipeShop('${esc(r.id)}')">🛒 Ingredients</button></div>`;
+  }).join('')}</div>`;
+}
+function renderRecipes() {   // search without losing the keyboard
+  const q = fold(recQ.trim());
+  $('recGrid').innerHTML = recipeGrid(of('recipe').filter(r => (!recColl || tagsOf(r).includes(recColl))
+    && (!q || fold([r.data.name, r.data.ingredients, r.data.collections].join(' ')).includes(q)))
+    .sort((a, b) => (!!b.data.fav - !!a.data.fav) || fold(a.data.name || '').localeCompare(fold(b.data.name || ''))));
+}
+async function recipeFav(id) {
+  const it = getItem(id); if (!it) return;
+  const before = it.data; it.data = { ...it.data, fav: !it.data.fav }; renderMore();
+  try { await saveItem('recipe', it.data, it.id); load(); } catch (e) { it.data = before; renderMore(); fail(e); }
+}
+let dayRows = [], dayRepeat = '';
+const REPEAT_PLAN = { '': 'Just this day', daily: 'Every day for the next week', weekly: 'Same day every week (next 4 weeks)' };
+function dayRowsHtml() {
+  return `<div class="mcount"><span>Meals this day</span><button class="qty" onclick="setMealCount(-1)">−</button><b>${dayRows.length}</b><button class="qty" onclick="setMealCount(1)">+</button></div>`
+    + dayRows.map((r, i) => `<div class="mslot"><div class="mhead"><input id="ms_name_${i}" value="${esc(r[0])}" placeholder="Meal ${i + 1}" oninput="dayRows[${i}][0]=this.value">
+      <input id="ms_from_${i}" class="tm" inputmode="numeric" placeholder="07:30" value="${esc(r[1])}" oninput="dayRows[${i}][1]=this.value" onblur="this.value=hm(this.value)||this.value;dayRows[${i}][1]=this.value"><span>–</span><input id="ms_to_${i}" class="tm" inputmode="numeric" placeholder="08:00" value="${esc(r[2])}" oninput="dayRows[${i}][2]=this.value" onblur="this.value=hm(this.value)||this.value;dayRows[${i}][2]=this.value"></div>
+      <input id="ms_title_${i}" list="dl_recipes" value="${esc(r[3])}" placeholder="What (optional)" oninput="dayRows[${i}][3]=this.value" autocomplete="off"></div>`).join('')
+    + `<label>Repeat this plan</label><select onchange="dayRepeat=this.value">${Object.entries(REPEAT_PLAN).map(([k, l]) => `<option value="${k}" ${k === dayRepeat ? 'selected' : ''}>${l}</option>`).join('')}</select>`
+    + `<datalist id="dl_recipes">${of('recipe').map(r => `<option value="${esc(r.data.name)}">`).join('')}</datalist>`;
+}
+function setMealCount(step) {
+  if (step < 0 && dayRows.length) dayRows.pop();
+  if (step > 0 && dayRows.length < 12) dayRows.push(['Meal ' + (dayRows.length + 1), '', '', '']);
+  $('iBody').innerHTML = dayRowsHtml();
+}
 function editDay(iso) {
-  const names = of('recipe').map(r => r.data.name), ex = {}, vals = {};
-  for (const s of SLOTS) { ex[s] = of('meal').find(m => m.data.date === iso && m.data.slot === s); vals[s] = ex[s] ? ex[s].data.title : ''; }
+  const who = mealWho(), ex = dayMeals(iso, who);
+  dayRepeat = '';
+  dayRows = ex.length ? ex.map(m => [m.data.slot || '', m.data.from || '', m.data.to || '', m.data.title || ''])
+                      : mealTemplate(iso, who).map(t => [t[0], t[1], t[2], '']);
   openSheet({
-    title: 'Meals · ' + niceDay(iso), values: vals, fields: SLOTS.map(s => [s, s, 'combo', names]),
-    note: 'Pick one of your recipes, then 🛒 Shop for this week adds its ingredients.',
-    onSave: async out => {
+    title: 'Meals · ' + niceDay(iso) + (who ? ' · ' + who : ''), fields: [],
+    note: (ex.length ? '' : 'Times are copied from your nearest planned day. ') + 'Write a recipe name and 🛒 Shop for this week adds its ingredients.',
+    onSave: async () => {
+      const rows = dayRows.map(r => [r[0].trim(), hm(r[1]), hm(r[2]), r[3].trim()]);
+      const wrong = dayRows.findIndex(r => (r[1].trim() && !hm(r[1])) || (r[2].trim() && !hm(r[2])));
+      if (wrong >= 0) return toast(`Meal ${wrong + 1}: write the time like 7:30 or 13:00`, false), false;
+      const bad = rows.findIndex(r => r[1] && r[2] && r[2] < r[1]);
+      if (bad >= 0) return toast(`Meal ${bad + 1} ends before it starts`, false), false;
       try {
-        const undo = [];
-        for (const s of SLOTS) {
-          const m = ex[s], t = out[s];
-          if (m && !t) { await api('/api/item_delete', { id: m.id }); undo.push(putBack(m)); }
-          else if (t && (!m || m.data.title !== t)) {
-            const r = await saveItem('meal', { date: iso, slot: s, title: t }, m && m.id);
-            undo.push(m ? putBack(m) : removeNew(r));
-          }
+        const jobs = [], undo = [];
+        rows.forEach((r, i) => {
+          const m = ex[i], data = { date: iso, person: who, n: i + 1, slot: r[0] || 'Meal ' + (i + 1), from: r[1], to: r[2], title: r[3] };
+          if (m && JSON.stringify(m.data) === JSON.stringify(data)) return;
+          jobs.push(saveItem('meal', data, m && m.id).then(res => undo.push(m ? putBack(m) : removeNew(res))));
+        });
+        for (const m of ex.slice(rows.length)) jobs.push(api('/api/item_delete', { id: m.id }).then(() => undo.push(putBack(m))));
+        let copied = 0;
+        const targets = dayRepeat === 'daily' ? [1, 2, 3, 4, 5, 6].map(k => addDays(iso, k)) : dayRepeat === 'weekly' ? [7, 14, 21, 28].map(k => addDays(iso, k)) : [];
+        for (const d of targets) {
+          if (!rows.length || dayMeals(d, who).length) continue;
+          copied++;
+          rows.forEach((r, i) => jobs.push(saveItem('meal', { date: d, person: who, n: i + 1, slot: r[0] || 'Meal ' + (i + 1), from: r[1], to: r[2], title: r[3] })
+            .then(res => undo.push(removeNew(res)))));
         }
-        if (undo.length) toast('✓ Saved', true, () => Promise.all(undo.map(f => f())));
+        await Promise.all(jobs);
+        if (undo.length) toast('✓ ' + rows.length + ' meal' + (rows.length === 1 ? '' : 's') + ' planned' + (copied ? ` · copied to ${copied} more day${copied > 1 ? 's' : ''}` : ''), true, () => Promise.all(undo.map(f => f())));
+        else if (dayRepeat) toast('Those days already have a plan', false);
         load();
-      } catch (e) { fail(e); }
+      } catch (e) { fail(e); load(); }
     },
   });
+  $('iBody').innerHTML = dayRowsHtml();
 }
+const RECIPE_ICONS = ['🍽', '🥣', '🥗', '🍝', '🍲', '🍛', '🥘', '🍗', '🥩', '🐟', '🍳', '🥞', '🍕', '🍔', '🌮', '🥪', '🍰', '🥤'];
 function editRecipe(id) {
-  const it = id ? getItem(id) : null, vals = it ? { ...it.data } : {};
+  const it = id ? getItem(id) : null, vals = it ? { ...it.data } : (recColl ? { collections: recColl } : {});
   openSheet({
     title: it ? 'Edit recipe' : 'New recipe', values: vals,
-    fields: [['name', 'Name', 'text'], ['ingredients', 'Ingredients (one per line)', 'multi'], ['note', 'How to make it / link', 'multi']],
+    fields: [['name', 'Name', 'text'], ['icon', 'Picture', 'emoji', RECIPE_ICONS], ['collections', 'Collections', 'tags', allCollections().map(c => c[0])],
+      ['time', 'Minutes to make (optional)', 'num'], ['ingredients', 'Ingredients (one per line)', 'multi'], ['note', 'How to make it / link', 'multi']],
     onSave: out => out.name ? itemSave('recipe', { ...vals, ...out }, it) : (toast('Give it a name', false), false),
     onDelete: it ? () => itemDelete(it) : null,
   });
