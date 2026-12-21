@@ -214,6 +214,7 @@
   .pickbtns { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px; } .pickbtns button { padding:12px 6px; font-size:15px; }
   .show.sug { align-items:flex-start; } .show.sug .poster { width:64px; height:92px; } .show .why { color:#fda4af !important; }
   .sugbtns { display:flex; gap:6px; margin-top:7px; } .btn-s.ghost { background:none; border:1px solid var(--line); color:var(--muted); }
+  .chip.duechip { border-color:rgba(34,197,94,.55); background:rgba(34,197,94,.12); } .chip small { color:var(--muted); font-size:11.5px; }
   .shopseg { margin:0 0 12px; } .shopseg button { font-weight:600; }
   #homeQ { margin-bottom:6px; } .lowdot { font-style:normal; font-size:11px; background:rgba(251,191,36,.2); color:#fde68a; border-radius:8px; padding:1px 6px; margin-left:3px; } .onlist { flex:none; font-size:12px; color:var(--green); width:40px; text-align:center; } .qty.tolist { font-size:16px; }
   .tvres { margin-top:10px; max-height:52vh; overflow-y:auto; }
@@ -859,13 +860,32 @@ function parseMoney(text) {
   const note = rest.filter((t, i) => !STOP.has(f[i]) && !(used.includes(i) && cw.includes(f[i]))).join(' ');
   return { amount: Math.round(amount * 100) / 100, currency, category: cat ? cat.name : '', kind: cat ? cat.kind : 'expense', note, date };
 }
+function learnedCats() {   // word → category, from your recent entries and the ones you repeat
+  const m = {};
+  for (const r of (DATA.recent || []).concat((DATA.summary.frequent || []).map(f => ({ note: f.note, category: f.category, kind: f.kind })))) {
+    if (!r.note || !r.category || fold(r.category) === 'other') continue;
+    for (const w of fold(r.note).split(/[^a-z0-9]+/).filter(w => w.length >= 3)) (m[w] = m[w] || {})[r.category] = ((m[w] || {})[r.category] || 0) + 1;
+  }
+  return m;
+}
+function smartParse(text) {
+  const p = parseMoney(text);
+  if (fold(p.category) === 'other' && !/\bother\b|\balte/.test(fold(text))) {
+    const m = learnedCats(), votes = {};
+    for (const w of fold(p.note || '').split(/[^a-z0-9]+/)) for (const [c, n] of Object.entries(m[w] || {})) votes[c] = (votes[c] || 0) + n;
+    const best = Object.entries(votes).sort((a, b) => b[1] - a[1])[0];
+    const cat = best && META.categories.find(c => c.name === best[0]);
+    if (cat) { p.category = cat.name; p.kind = cat.kind; p.learned = true; }
+  }
+  return p;
+}
 function preview() {
   const text = $('text').value.trim(), el = $('preview');
   if (!text) { el.className = 'hint'; el.textContent = 'e.g. 90 food · 45,5 pizza ieri · 20 eur taxi'; return; }
   try {
-    const p = parseMoney(text);
+    const p = smartParse(text);
     el.className = 'hint ok';
-    el.textContent = '→ ' + (p.kind === 'income' ? '+' : '−') + money(p.amount, p.currency) + ' · ' + p.category
+    el.textContent = '→ ' + (p.kind === 'income' ? '+' : '−') + money(p.amount, p.currency) + ' · ' + p.category + (p.learned ? ' (like last time)' : '')
       + (p.note ? ' · ' + p.note : '') + (p.date !== isoDay(0) ? ' · ' + niceDay(p.date, false).toLowerCase() : '');
   } catch (e) { el.className = 'hint err'; el.textContent = e.message; }
 }
@@ -929,7 +949,7 @@ function renderMoney() {
 async function addText() {
   const text = $('text').value.trim(); if (!text) return;
   try {
-    let p = null; try { p = parseMoney(text); } catch (e) { /* the server explains */ }
+    let p = null; try { p = smartParse(text); } catch (e) { /* the server explains */ }
     // offline, words like "ieri" must keep meaning the day it was typed: send exact fields when we can
     const body = p && p.currency === DATA.summary.currency && catId(p.category)
       ? { amount: String(p.amount), category_id: catId(p.category), note: p.note, date: p.date, person: $('person').value }
@@ -1109,10 +1129,13 @@ function whenDate(p) {
 function renderTaskChips() {
   $('whenChips').innerHTML = WHEN.map(([k, l]) => `<button class="chip ${k === taskWhen ? 'on' : ''}" onclick="taskWhen='${k}';renderTaskChips();taskPreview()">${l}</button>`).join('');
   const opts = [['', 'Both']].concat(META.people.map(p => [p, p]));
-  $('forChips').innerHTML = opts.map(([v, l], i) => `<button class="chip ${v === taskFor ? 'on' : ''}" onclick="taskFor=${i ? 'META.people[' + (i - 1) + ']' : "''"};renderTaskChips();taskPreview()">${esc(l)}</button>`).join('');
+  $('forChips').innerHTML = opts.map(([v, l], i) => `<button class="chip ${v === taskFor ? 'on' : ''}" onclick="taskFor=${i ? 'META.people[' + (i - 1) + ']' : "''"};taskForSet=true;renderTaskChips();taskPreview()">${esc(l)}</button>`).join('');
 }
+let taskForSet = false;   // you tapped a person yourself: then we don't guess
+function whoUsually(title) { try { return JSON.parse(localStorage.mtTaskWho || '{}')[fold(title).trim()]; } catch (e) { return undefined; } }
 function taskPreview() {
   const t = $('taskText').value.trim(), el = $('taskPreview');
+  if (t && !taskForSet) { const w = whoUsually(parseTask(t).title); if (w !== undefined && w !== taskFor && (w === '' || META.people.includes(w))) { taskFor = w; renderTaskChips(); } }
   if (!t) { el.className = 'hint'; el.textContent = 'e.g. dentist tomorrow · call mom 25.12 · trash every tuesday'; return; }
   const p = parseTask(t), due = whenDate(p);
   el.className = 'hint ok';
@@ -1257,7 +1280,8 @@ function remember(items) {
   for (const t of items) {
     const id = String(t.id); if (seen.has(id)) continue;
     seen.add(id); changed = true;
-    const k = fold(t.title.trim()); h[k] = { t: t.title.trim(), n: ((h[k] || {}).n || 0) + 1, at: Date.now() };
+    const k = fold(t.title.trim()), ds = ((h[k] || {}).ds || []).concat([Date.now()]).slice(-6);
+    h[k] = { t: t.title.trim(), n: ((h[k] || {}).n || 0) + 1, at: Date.now(), ds };
   }
   if (changed) {
     localStorage.mtShopHist = JSON.stringify(Object.fromEntries(Object.entries(h).sort((a, b) => b[1].n - a[1].n).slice(0, 80)));
@@ -1266,9 +1290,14 @@ function remember(items) {
 }
 function renderAgain(open) {
   const onList = new Set(open.map(t => fold(t.title.trim())));
-  const items = Object.entries(hist()).filter(([k]) => !onList.has(k)).sort((a, b) => b[1].n - a[1].n || b[1].at - a[1].at).slice(0, 12);
+  // every ~N days: from the times you put it on the list (at least 3); "due" = about that long since the last time
+  const every = v => { const ds = v.ds || []; if (ds.length < 3) return 0; return (ds[ds.length - 1] - ds[0]) / (ds.length - 1) / 864e5; };
+  const due = v => { const e = every(v); return e >= 1 ? (Date.now() - v.at) / 864e5 / e : 0; };
+  const items = Object.entries(hist()).filter(([k]) => !onList.has(k))
+    .sort((a, b) => (due(b[1]) >= .85) - (due(a[1]) >= .85) || b[1].n - a[1].n || b[1].at - a[1].at).slice(0, 12);
   $('againBox').classList.toggle('hidden', !items.length);
-  $('againChips').innerHTML = items.map(([, v]) => `<button class="chip" onclick="addShopItems([decodeURIComponent('${encodeURIComponent(v.t)}')])">＋ ${esc(v.t)}</button>`).join('');
+  $('againChips').innerHTML = items.map(([, v]) => { const e = every(v), d = due(v) >= .85;
+    return `<button class="chip ${d ? 'duechip' : ''}" onclick="addShopItems([decodeURIComponent('${encodeURIComponent(v.t)}')])">＋ ${esc(v.t)}${e ? `<small> · ${d ? 'time again' : 'every ~' + Math.round(e) + ' d'}</small>` : ''}</button>`; }).join('');
 }
 
 const snapshot = t => ({ id: t.id, title: t.title, person: t.person, due: t.due, repeat: t.repeat, note: t.note, list: t.list, done: t.done, done_at: t.done_at });
@@ -1278,7 +1307,9 @@ async function addTask() {
   const p = parseTask(text), due = whenDate(p);
   try {
     const r = await send('/api/task_save', { title: p.title, due, repeat: p.repeat, person: taskFor, list: 'todo' });
-    $('taskText').value = ''; taskWhen = 'auto'; renderTaskChips(); taskPreview();
+    try { const m = JSON.parse(localStorage.mtTaskWho || '{}'); m[fold(p.title).trim()] = taskFor;
+      localStorage.mtTaskWho = JSON.stringify(Object.fromEntries(Object.entries(m).slice(-300))); } catch (e) {}
+    $('taskText').value = ''; taskWhen = 'auto'; taskForSet = false; renderTaskChips(); taskPreview();
     if (r.queued) { pendingTask(r.queued, { title: p.title, due, repeat: p.repeat, person: taskFor, list: 'todo' }); return toast('📥 No signal: saved on the phone, it will be sent later', true, () => { unqueue(r.queued); dropPending(r.queued); }); }
     toast('✓ ' + p.title + (due ? ' · ' + niceDay(due) : ''), true, () => api('/api/task_delete', { id: r.task.id }));
     load();
@@ -2020,13 +2051,22 @@ function editMeter(id, pi) {
 }
 function addReading(id) {
   const it = getItem(id); if (!it) return;
-  const st = meterStats(it.data);
+  const st = meterStats(it.data), rd = st.rd;
+  // usual use per day, from the first to the last reading
+  const span = rd.length >= 2 ? daysTo(rd[rd.length - 1].date) - daysTo(rd[0].date) : 0;
+  const perDay = span > 20 ? (N(rd[rd.length - 1].value) - N(rd[0].value)) / span : null;
+  const expected = perDay && st.last ? N(st.last.value) + perDay * Math.max(-daysTo(st.last.date), 0) : null;
   openSheet({
     title: 'New reading · ' + it.data.name, values: { date: TODAY }, fields: [['value', 'Reading', 'num'], ['date', 'Date', 'date']],
-    note: st.last ? `Last reading: ${fmtN(st.last.value)} ${it.data.unit || ''} on ${niceDay(st.last.date, false)}` : 'This is the first reading.',
+    note: (st.last ? `Last reading: ${fmtN(st.last.value)} ${it.data.unit || ''} on ${niceDay(st.last.date, false)}` : 'This is the first reading.')
+      + (expected != null ? ` · expected about ${fmtN(Math.round(expected))}` : ''),
     onSave: out => {
       if (out.value === '') return false;
       if (st.last && out.value < N(st.last.value) && !confirm(`That is lower than the last reading (${fmtN(st.last.value)}). Save anyway?`)) return false;
+      if (perDay && st.last) {   // much more or much less than usual: maybe a typo
+        const used = out.value - N(st.last.value), usual = perDay * Math.max(daysTo(out.date || TODAY) - daysTo(st.last.date), 1);
+        if (usual > 0 && (used > usual * 2.5 || (used >= 0 && used < usual * .25)) && !confirm(`That means ${fmtN(Math.round(used))} ${it.data.unit || ''} used, usually about ${fmtN(Math.round(usual))}. Is the reading right?`)) return false;
+      }
       const day = out.date || TODAY, d = { ...it.data };
       d.readings = (d.readings || []).filter(r => r.date !== day).concat([{ date: day, value: out.value }]);
       return itemSave('meter', d, it, `✓ ${it.data.name}: ${fmtN(out.value)}` + (st.last ? ` · used ${fmtN(out.value - N(st.last.value))} ${it.data.unit || ''}` : ''));
@@ -2612,6 +2652,7 @@ function renderToday() {
   </div>${alert ? `<div class="ins" style="margin-top:10px">🔺 <b>${esc(alert.category)}</b> is ${alert.pct}% higher than usual this month</div>` : ''}</div>
   <div class="qacts"><button onclick="quickAdd('money')">💸<span>Expense</span></button><button onclick="quickAdd('todo')">✅<span>Task</span></button>
     <button onclick="quickAdd('shop')">🛒<span>Shopping</span></button><button onclick="editDay(TODAY)">🍽<span>Meals</span></button></div>
+  ${useSoonCard()}
   <div class="card"><label>🍽 Meals today${meals.length ? '' : ''}</label>${mealHtml || `<div class="empty">Nothing planned. <a href="#" onclick="showTab('more');openSec('meals');return false">Plan today</a></div>`}</div>
   ${due.length ? `<div class="card"><label>🔔 Needs attention</label>${due.map(e => `<div class="trow"><span style="font-size:20px">${e.icon}</span><div class="t">${esc(e.text)}<small class="${e.late ? 'red' : ''}">${esc(niceDay(e.date))}</small></div>
     ${e.it.kind === 'bill' ? `<button class="btn-s" onclick="payBill('${esc(e.it.id)}')">✓ Paid</button>` : `<button class="btn-s" onclick="showTab('more');jumpTo('${esc(e.it.id)}')">Open</button>`}</div>`).join('')}</div>` : ''}
@@ -2701,6 +2742,16 @@ function wxMenu() {
 }
 setInterval(() => { if ($('wx') && !$('view-today').classList.contains('hidden')) wxLoad(); }, 30 * 60000);
 
+function useSoonCard() {   // pantry food that goes off in the next 3 days, and what you could cook with it
+  const soon = of('pantry').filter(p => p.data.expires && N(p.data.qty) > 0 && daysTo(p.data.expires) <= 3).sort((a, b) => a.data.expires.localeCompare(b.data.expires));
+  if (!soon.length) return '';
+  const recs = of('recipe');
+  return `<div class="card"><label>🥫 Use it before it goes off</label>${soon.slice(0, 4).map(p => {
+    const n = fold(p.data.name || ''), d = daysTo(p.data.expires), use = n.length >= 3 ? recs.filter(r => ingr(r.data.ingredients).some(x => fold(x).includes(n))).slice(0, 2) : [];
+    return `<div class="trow"><span style="font-size:20px">${guessIcon(p.data.name, '🥫')}</span><div class="t">${esc(p.data.name)}
+      <small class="${d < 0 ? 'red' : 'orange'}">${d < 0 ? 'expired' : d === 0 ? 'expires today' : d === 1 ? 'expires tomorrow' : 'expires in ' + d + ' days'}${use.length ? ' · use it in ' + use.map(r => esc(r.data.name)).join(', ') : ''}</small></div>
+      ${use.length ? `<button class="btn-s" onclick="openCook('${esc(use[0].id)}')">👩‍🍳 Cook</button>` : ''}</div>`; }).join('')}</div>`;
+}
 function quickAdd(tab) {
   showTab(tab);
   const id = { money: 'text', todo: 'taskText', shop: 'shopText' }[tab];
@@ -3123,8 +3174,21 @@ let tick = 0;
 setInterval(() => {   // the shopping list refreshes every 5 s while it is open (one of you in the store, the other at home)
   tick++;
   const fast = localStorage.mtTab === 'shop';
-  if ((fast || tick % 6 === 0) && !document.hidden && DATA && !editing && !txEdit && !iSheet) load();
+  if (document.hidden || !DATA || editing || txEdit || iSheet || !navigator.onLine) return;
+  if (tick % 6 === 0 || OUTBOX.length) load();   // everything every 30 s
+  else if (fast) lightTasks();                    // in the store: only the lists, every 5 s
 }, 5000);
+let lightBusy = false;
+async function lightTasks() {
+  if (lightBusy || loading) return; lightBusy = true;
+  try {
+    const r = await api('/api/tasks'), txt = JSON.stringify(r.tasks);
+    if (txt !== JSON.stringify(DATA.tasks)) {
+      DATA.tasks = r.tasks; keepLocal(DATA); TASKS = DATA.tasks; renderTasks(); renderToday();
+      localStorage[CACHE_KEY] = JSON.stringify(DATA); lastJSON = '';
+    }
+  } catch (e) { /* the full load shows offline */ } finally { lightBusy = false; }
+}
 // phone app: opens even with no signal (GitHub Pages only; the home Wi-Fi page is served by the PC)
 if (IS_CLOUD && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 window.addEventListener('online', () => DATA && load());
