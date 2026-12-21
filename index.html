@@ -167,6 +167,26 @@
   .epbtn { flex:none; width:52px; height:52px; border-radius:16px; border:0; color:#fff; font-size:17px; font-weight:800; line-height:1;
            background:linear-gradient(160deg, #e11d48, #9f1239); box-shadow:0 6px 16px rgba(225,29,72,.35); display:flex; flex-direction:column; align-items:center; justify-content:center; }
   .epbtn small { font-size:10px; font-weight:600; opacity:.85; } .epbtn:active { transform:scale(.93); }
+  .sgrid { display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; margin-bottom:12px; }
+  .stile { --c:#64748b; text-align:left; border:1px solid color-mix(in srgb, var(--c) 35%, transparent); border-radius:14px; padding:9px 10px; color:var(--text);
+           background:linear-gradient(160deg, color-mix(in srgb, var(--c) 22%, transparent), rgba(255,255,255,.02)); display:grid; grid-template-columns:auto 1fr; align-items:center; column-gap:6px; }
+  .stile span { font-size:17px; } .stile b { font-size:20px; text-align:right; } .stile em { grid-column:1/-1; font-style:normal; font-weight:700; font-size:13px; margin-top:2px; }
+  .stile small { grid-column:1/-1; color:var(--muted); font-size:10.5px; line-height:1.25; } .stile.zero { opacity:.45; } .stile:active { transform:scale(.96); }
+  .stile.new, .sgcard.new { --c:#f59e0b; } .stile.watching, .sgcard.watching { --c:#e11d48; } .stile.caught, .sgcard.caught { --c:#06b6d4; }
+  .stile.plan, .sgcard.plan { --c:#8b5cf6; } .stile.done, .sgcard.done { --c:#22c55e; } .stile.stopped, .sgcard.stopped { --c:#64748b; }
+  .sgcard { border-top:3px solid var(--c); scroll-margin-top:110px; } .sgcard > label { color:color-mix(in srgb, var(--c) 75%, #fff); }
+  .epinfo { background:rgba(225,29,72,.1); border:1px solid rgba(225,29,72,.25); border-radius:12px; padding:9px 12px; font-size:14px; margin-bottom:12px; }
+  .sschips { display:flex; gap:7px; overflow-x:auto; padding-bottom:4px; scrollbar-width:none; }
+  .sschips button { flex:none; min-width:54px; border:1px solid var(--line); background:var(--field); color:var(--text); border-radius:12px; padding:7px 10px; font-weight:700; font-size:15px; }
+  .sschips button small { display:block; font-weight:500; font-size:11px; color:var(--muted); }
+  .sschips button.seen { border-color:rgba(34,197,94,.45); } .sschips button.on { background:linear-gradient(160deg, #e11d48, #9f1239); border-color:transparent; }
+  .sschips button.on small { color:#ffe4e6; }
+  .epgrid { display:grid; grid-template-columns:repeat(auto-fill, minmax(40px, 1fr)); gap:6px; margin-top:10px; }
+  .epgrid button { height:40px; border:1px solid var(--line); background:var(--field); color:var(--text); border-radius:10px; font-size:15px; font-weight:600; }
+  .epgrid button.seen { background:rgba(34,197,94,.14); border-color:rgba(34,197,94,.35); color:#bbf7d0; }
+  .epgrid button.on { background:linear-gradient(160deg, #e11d48, #9f1239); border-color:transparent; color:#fff; box-shadow:0 4px 12px rgba(225,29,72,.4); }
+  .epacts { display:flex; gap:8px; margin-top:10px; } .epacts button { flex:1; border:1px solid var(--line); background:var(--field); color:var(--text); border-radius:12px; padding:9px; font-size:14px; }
+  .epnow { margin:10px 0 14px; font-size:14px; color:var(--muted); } .epnow b { color:var(--text); }
   .tvres { margin-top:10px; max-height:52vh; overflow-y:auto; }
   .tvhit { display:flex; align-items:center; gap:12px; padding:8px 0; border-bottom:1px solid var(--line); cursor:pointer; }
   .tvhit .t { flex:1; min-width:0; } .tvhit small { display:block; color:var(--muted); font-size:12.5px; }
@@ -2005,7 +2025,17 @@ function editBday(id) {
 
 // ---------- 📺 TV series: season info from TVmaze (free, no key). Same rules as mt_tv.py on the PC ----------
 const TVM = 'https://api.tvmaze.com';
-const SHOW_STATES = { watching: '▶️ Watching', plan: '📌 Want to watch', done: '✅ Finished', stopped: '⏸ Stopped' };
+const SHOW_STATES = { plan: '📌 Watchlist', watching: '▶️ Watching', done: '🏁 Completed', stopped: '⏸ Dropped' };
+// the cards: "caught up" and "new season" are worked out by themselves
+const SHOW_GROUPS = [['new', '🆕', 'New season', 'A new season is out'], ['watching', '▶️', 'Watching', 'In the middle of it'],
+  ['caught', '⏳', 'Caught up', 'Seen all that is out, more is coming'], ['plan', '📌', 'Watchlist', 'Want to start'],
+  ['done', '🏁', 'Completed', 'Seen it all, the series is over'], ['stopped', '⏸', 'Dropped', 'Stopped watching']];
+function showGroup(d, inf) {
+  const st = d.state || 'watching';
+  if (inf.isNew) return 'new';
+  if (st === 'watching' && inf.caught) return d.status === 'Ended' ? 'done' : 'caught';
+  return SHOW_STATES[st] ? st : 'watching';
+}
 let showFilter = localStorage.mtShowFilter || 'all', tvChecking = false, tvFound = [];
 const nInt = v => Math.trunc(N(v)) || 0;
 function showAired(d, season) {   // how many episodes of a season are out (0 = not known)
@@ -2066,18 +2096,18 @@ async function checkShows(force) {   // once a day per phone (or when you tap �
 function secSeries() {
   const people = META.people, me = $('person').value;
   const shows = of('show').filter(it => showFilter === 'all' || (showFilter === 'together' ? !it.data.who : it.data.who === showFilter));
-  const groups = { new: [], watching: [], caught: [], plan: [], done: [], stopped: [] };
-  for (const it of shows) {
-    const inf = showInfo(it.data), st = it.data.state || 'watching';
-    (groups[inf.isNew ? 'new' : st === 'watching' && inf.caught ? 'caught' : st] || groups.watching).push([it, inf]);
-  }
-  const names = { new: '🆕 New season out', watching: '▶️ Watching', caught: '⏳ Waiting for new episodes', plan: '📌 Want to watch', done: '✅ Finished', stopped: '⏸ Stopped' };
+  const groups = Object.fromEntries(SHOW_GROUPS.map(g => [g[0], []]));
+  for (const it of shows) { const inf = showInfo(it.data); groups[showGroup(it.data, inf)].push([it, inf]); }
   const chip = (k, label, c) => `<button class="chip ${showFilter === k ? 'on' : ''}" ${c ? `style="--pc:${c}"` : ''} onclick="showFilter='${esc(k)}';localStorage.mtShowFilter=showFilter;renderMore()">${label}</button>`;
   let html = `<div class="secchips">${chip('all', 'All')}${chip('together', '👥 Together')}${people.map(p => chip(p, avatar(p, 'sm') + ' ' + esc(p))).join('')}</div>`;
-  for (const [k, rows] of Object.entries(groups)) {
+  if (shows.length) html += `<div class="sgrid">${SHOW_GROUPS.filter(g => g[0] !== 'new' || groups.new.length).map(([k, i, name, what]) =>
+    `<button class="stile ${groups[k].length ? '' : 'zero'} ${k}" onclick="$('sg-${k}')?.scrollIntoView({behavior:'smooth',block:'start'})">
+      <span>${i}</span><b>${groups[k].length}</b><em>${name}</em><small>${what}</small></button>`).join('')}</div>`;
+  for (const [k, i, name] of SHOW_GROUPS) {
+    const rows = groups[k];
     if (!rows.length) continue;
     rows.sort((a, b) => fold(a[0].data.name || '').localeCompare(fold(b[0].data.name || '')));
-    html += `<div class="card"><label>${names[k]} · ${rows.length}</label>${rows.map(([it, inf]) => showRow(it, inf, k)).join('')}</div>`;
+    html += `<div class="card sgcard ${k}" id="sg-${k}"><label>${i} ${name} · ${rows.length}</label>${rows.map(([it, inf]) => showRow(it, inf, k)).join('')}</div>`;
   }
   if (!shows.length) html += `<div class="card"><div class="empty">${of('show').length ? 'Nothing here with this filter.' : 'Add the series you watch: together or each on your own. You get a reminder when a new season comes out.'}</div></div>`;
   return html + `<div class="card"><div class="tools"><button onclick="addShow()">＋ Series</button><button onclick="checkShows(true)">🔄 Check new seasons</button></div>
@@ -2134,10 +2164,45 @@ function editShow(id, preset) {
       const d = { ...vals, ...out };
       if (!d.name) return (toast('What is it called?', false), false);
       d.season = nInt(d.season) || (nInt(d.episode) ? 1 : 0); d.episode = nInt(d.episode); d.known = Math.max(nInt(d.known), d.season);
+      if (d.state === 'plan' && d.episode > 0) d.state = 'watching';
+      if (d.state === 'watching' && d.status === 'Ended' && showInfo(d).caught) d.state = 'done';
       itemSave('show', d, it, it ? '✓ Saved' : `📺 Added ${d.name}`);
     },
     onDelete: it ? () => itemDelete(it) : null,
   });
+  mountEpPicker(vals);
+}
+// "where are you?": tap the season, then the last episode you watched (instead of typing numbers)
+function mountEpPicker(d) {
+  const inS = $('f_season'), inE = $('f_episode'), latest = showInfo(d).latest;
+  const seasons = (d.seasons || []).filter(x => x[0] <= latest && showAired(d, x[0]) > 0).sort((a, b) => a[0] - b[0]);
+  if (!inS || !inE || !seasons.length) return;
+  for (const el of [inS, inE]) { el.type = 'hidden'; el.previousElementSibling.style.display = 'none'; }
+  const box = document.createElement('div'); box.id = 'epPick';
+  inS.previousElementSibling.before(box);
+  let cur = seasons.some(x => x[0] === nInt(inS.value)) ? nInt(inS.value) : seasons[0][0];
+  const total = seasons.reduce((a, x) => a + showAired(d, x[0]), 0), up = showInfo(d).upcoming;
+  const setState = v => { const sel = $('f_state'); if (sel && sel.value !== 'stopped') { sel.value = v; chipify(sel); } };
+  const draw = () => {
+    const S = nInt(inS.value), E = nInt(inE.value), n = showAired(d, cur);
+    const seen = seasons.filter(x => x[0] < S).reduce((a, x) => a + showAired(d, x[0]), 0) + (S ? E : 0);
+    const all = S === seasons[seasons.length - 1][0] && E >= showAired(d, S);
+    box.innerHTML = `<div class="epinfo">📺 <b>${seasons.length} season${seasons.length > 1 ? 's' : ''}</b> · ${total} episodes out${up ? ` · season ${up.season} ${up.date ? 'starts ' + esc(niceDay(up.date)) : 'announced'}` : d.status === 'Ended' ? ' · series over' : ''}</div>
+      <label>Where are you? Tap the season, then the last episode you watched</label>
+      <div class="sschips">${seasons.map(x => `<button type="button" class="${x[0] === cur ? 'on' : ''} ${x[0] < S || (x[0] === S && E >= showAired(d, S)) ? 'seen' : ''}" data-s="${x[0]}">S${x[0]}<small>${showAired(d, x[0])} ep</small></button>`).join('')}</div>
+      <div class="epgrid">${Array.from({ length: n }, (_, i) => i + 1).map(e => `<button type="button" data-e="${e}" class="${S === cur && e === E ? 'on' : (cur < S || (cur === S && e < E)) ? 'seen' : ''}">${e}</button>`).join('')}</div>
+      <div class="epacts"><button type="button" data-q="none">Not started</button><button type="button" data-q="all">✓ Seen everything</button></div>
+      <div class="epnow">${S && E ? `You watched up to <b>S${S} · E${E}</b> · ${seen} of ${total} episodes${all ? ' 🎉' : ''}` : 'Not started yet'}</div>`;
+  };
+  box.onclick = e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.s) cur = +b.dataset.s;
+    else if (b.dataset.e) { inS.value = cur; inE.value = b.dataset.e; setState('watching'); }
+    else if (b.dataset.q === 'none') { cur = seasons[0][0]; inS.value = 1; inE.value = 0; setState('plan'); }
+    else if (b.dataset.q === 'all') { const L = seasons[seasons.length - 1][0]; cur = L; inS.value = L; inE.value = showAired(d, L); setState(d.status === 'Ended' ? 'done' : 'watching'); }
+    draw();
+  };
+  draw();
 }
 function addShow() {
   openSheet({ title: '📺 Add a series', fields: [], onSave: () => (toast('Tap a series in the list', false), false) });
@@ -2169,7 +2234,7 @@ async function pickShow(i) {
   $('tvRes').innerHTML = '<div class="hint">Getting the seasons…</div>';
   let data;
   try { data = await tvFetch(j.id); } catch (e) { data = { tvmaze: j.id, name: j.name, image: (j.image || {}).medium || '', status: j.status || '' }; }
-  data = { ...data, who: '', state: 'watching', season: 1, episode: 0 };
+  data = { ...data, who: '', state: 'plan', season: 1, episode: 0 };
   data.known = showInfo(data).latest;
   closeISheet(); editShow(null, data);
 }
