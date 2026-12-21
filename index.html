@@ -117,6 +117,7 @@
   .mwhat { display:flex; gap:6px; align-items:center; margin-top:8px; } .mwhat input { flex:1; margin:0; }
   .rbook { background:var(--field); border:1px solid var(--line); border-radius:10px; font-size:18px; padding:8px 10px; color:var(--text); }
   .rbook.sm { font-size:13px; padding:1px 6px; border-radius:8px; vertical-align:1px; }
+  .rbtns { display:flex; gap:6px; margin-top:auto; } .rbtns .btn-s { flex:1; padding-left:4px; padding-right:4px; }
   .rsug { margin-top:8px; } .rsug .chip { font-size:14px; padding:6px 10px; }
   .mrow { font-size:14px; margin-top:3px; } .mrow .tm { color:var(--muted); display:inline-block; min-width:92px; font-variant-numeric:tabular-nums; }
   .mcount { display:flex; align-items:center; gap:12px; margin-bottom:12px; } .mcount span { flex:1; color:var(--muted); }
@@ -151,6 +152,28 @@
   .chk { display:flex; align-items:center; gap:10px; color:var(--text); font-size:15px; margin:6px 0 10px; }
   .chk input { width:22px; height:22px; }
   #tabs button { font-size:11.5px; }
+
+  /* today */
+  .tday h2 { margin:2px 0 2px; font-size:22px; } .tday .sub { color:var(--muted); margin-bottom:12px; }
+  .trow { display:flex; align-items:center; gap:10px; padding:9px 0; border-bottom:1px solid var(--line); }
+  .trow:last-child { border-bottom:0; } .trow .t { flex:1; min-width:0; } .trow small { display:block; color:var(--muted); font-size:13px; }
+  .trow.now { background:var(--raise); margin:0 -10px; padding:9px 10px; border-radius:12px; border:0; }
+  .trow .tm { color:var(--muted); font-variant-numeric:tabular-nums; min-width:92px; font-size:14px; }
+  .tick { width:26px; height:26px; border-radius:50%; border:2px solid var(--muted); background:none; flex:none; padding:0; }
+  .tstats { display:grid; grid-template-columns:1fr 1fr; gap:10px; } .tstats div { background:var(--field); border-radius:12px; padding:10px; }
+  .tstats b { display:block; font-size:18px; } .tstats small { color:var(--muted); }
+  /* insights */
+  .ins { font-size:14px; padding:6px 0; } .ins b { font-weight:600; }
+  /* cooking mode */
+  .cook { position:fixed; inset:0; background:var(--bg); z-index:10; overflow:auto; padding:14px 0 calc(30px + env(safe-area-inset-bottom)); }
+  #cookBody { padding:0 16px; }
+  .cook h1 { font-size:26px; margin:6px 0 2px; } .cook .emo { font-size:44px; }
+  .cook .ci { display:flex; gap:12px; align-items:flex-start; padding:12px 4px; border-bottom:1px solid var(--line); font-size:19px; line-height:1.35; cursor:pointer; }
+  .cook .ci.done { opacity:.4; text-decoration:line-through; } .cook .ci .box { width:26px; height:26px; flex:none; border:2px solid var(--muted); border-radius:8px; margin-top:1px; text-align:center; font-size:16px; line-height:22px; }
+  .cook .ci small { display:block; font-size:13px; color:var(--green); text-decoration:none; }
+  .cook .ci.step .box { border-radius:50%; font-size:14px; }
+  .cook .x { float:right; background:var(--field); border:1px solid var(--line); color:var(--text); border-radius:12px; padding:8px 14px; font-size:16px; }
+  .cook .acts { display:grid; gap:10px; margin-top:16px; }
 
   /* bottom tabs */
   #tabs { position:fixed; left:0; right:0; bottom:0; background:#141a21;
@@ -190,6 +213,7 @@
     #tabs { padding-bottom:10px; }
   }
 </style>
+<link rel="apple-touch-icon" href="icon-192.png">
 </head>
 <body>
 
@@ -217,6 +241,7 @@
   <div id="offline" class="hidden">Offline: showing saved data</div>
 
   <!-- ===================== MONEY ===================== -->
+  <section id="view-today" class="hidden"><div id="todayBody"></div></section>
   <section id="view-money">
     <div class="card">
       <div class="stats">
@@ -226,6 +251,7 @@
       </div>
       <div id="pace" class="hint"></div>
       <div id="budgetBox"></div>
+      <div id="insBox"></div>
       <div id="catBars" style="margin-top:8px"></div>
       <button id="catMore" class="more hidden" onclick="showAllCats=!showAllCats; renderMoney()"></button>
       <button class="more" style="padding-bottom:0" onclick="openReport()">📊 Monthly report</button>
@@ -312,6 +338,7 @@
 </div>
 
 <nav id="tabs" class="hidden"><div class="wrap">
+  <button id="tab-today" onclick="showTab('today')"><span>☀️</span>Today<b id="badgeToday" class="hidden"></b></button>
   <button id="tab-money" onclick="showTab('money')"><span>💰</span>Money</button>
   <button id="tab-todo" onclick="showTab('todo')"><span>✅</span>Tasks<b id="badgeTodo" class="hidden"></b></button>
   <button id="tab-shop" onclick="showTab('shop')"><span>🛒</span>Shopping<b id="badgeShop" class="blue hidden"></b></button>
@@ -348,6 +375,7 @@
   </div>
 </div>
 
+<div id="cook" class="cook hidden"><div class="wrap" id="cookBody"></div></div>
 <div id="iSheet" class="sheet hidden" onclick="if (event.target === this) closeISheet()">
   <div class="card">
     <label id="iTitle" style="font-size:16px;color:var(--text);font-weight:700;margin-bottom:12px"></label>
@@ -383,9 +411,7 @@ const CACHE_KEY = IS_CLOUD ? 'mtCacheCloud' : 'mtCacheLan';
   const m = location.hash.match(/k=([A-Za-z0-9_-]+)/);
   if (m) localStorage.mtKey = m[1];   // the QR code carries the family key
   window.addEventListener('hashchange', () => location.reload());
-  if (!IS_CLOUD) {
-    const l = document.createElement('link'); l.rel = 'manifest'; l.href = '/manifest.json'; document.head.appendChild(l);
-  }
+  const l = document.createElement('link'); l.rel = 'manifest'; l.href = IS_CLOUD ? 'manifest.json' : '/manifest.json'; document.head.appendChild(l);
 })();
 function saveKey() {
   const v = $('keyIn').value.trim();
@@ -531,15 +557,16 @@ function apply(d) {
   }
   const dt = fromISO(TODAY);
   $('dateLine').textContent = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][dt.getDay()] + ', ' + dt.getDate() + ' ' + MON[dt.getMonth()];
-  renderMoney(); renderTasks(); renderMore();
+  renderMoney(); renderTasks(); renderMore(); renderToday();
 }
 
 function showTab(t) {
-  if (!['money', 'todo', 'shop', 'more'].includes(t)) t = 'money';
+  if (!['today', 'money', 'todo', 'shop', 'more'].includes(t)) t = 'money';
   localStorage.mtTab = t;
-  ['money', 'todo', 'shop', 'more'].forEach(k => { $('view-' + k).classList.toggle('hidden', k !== t); $('tab-' + k).classList.toggle('on', k === t); });
-  $('pageTitle').textContent = { money: '💰 Money', todo: '✅ Tasks', shop: '🛒 Shopping', more: '🏠 More' }[t];
+  ['today', 'money', 'todo', 'shop', 'more'].forEach(k => { $('view-' + k).classList.toggle('hidden', k !== t); $('tab-' + k).classList.toggle('on', k === t); });
+  $('pageTitle').textContent = { today: '☀️ Today', money: '💰 Money', todo: '✅ Tasks', shop: '🛒 Shopping', more: '🏠 More' }[t];
   if (t === 'more') renderMore();
+  if (t === 'today') renderToday();
   window.scrollTo(0, 0);
 }
 
@@ -621,7 +648,7 @@ function renderMoney() {
   $('catMore').classList.toggle('hidden', rows.length <= 4);
   $('catMore').textContent = showAllCats ? 'Show less' : `Show all ${rows.length} categories`;
   if (!$('chips').innerHTML) renderChips();
-  renderBudget();
+  renderBudget(); renderInsights();
   // pace for the month and comparison with the same days last month
   const td = fromISO(TODAY), day = td.getDate(), dim = new Date(td.getFullYear(), td.getMonth() + 1, 0).getDate();
   const bits = [];
@@ -974,7 +1001,7 @@ async function toggleTask(id) {
   const t = TASKS.find(x => String(x.id) === String(id)); if (!t) return;
   if (t.pending) return toast('This one is still waiting to be sent', false);
   const before = snapshot(t);
-  t.done = !t.done; renderTasks();   // feels instant
+  t.done = !t.done; renderTasks(); renderToday();   // feels instant
   if (navigator.vibrate) navigator.vibrate(8);   // a small tick under the finger
   try {
     const r = await api('/api/task_toggle', { id: t.id, done: !before.done });
@@ -1147,7 +1174,7 @@ function findCat(names, ...words) {
 const newId = () => Date.now().toString(16) + [...crypto.getRandomValues(new Uint8Array(10))].map(b => b.toString(16).padStart(2, '0')).join('');
 function redrawSoon() {
   cancelAnimationFrame(redrawSoon.h);
-  redrawSoon.h = requestAnimationFrame(() => { renderMore(); if (!$('view-money').classList.contains('hidden')) renderBudget(); });
+  redrawSoon.h = requestAnimationFrame(() => { renderMore(); renderToday(); if (!$('view-money').classList.contains('hidden')) renderBudget(); });
 }
 function localPut(kind, data, id) {
   if (!DATA) return;
@@ -1366,7 +1393,7 @@ function secMeals() {
   for (let i = 0; i < 7; i++) {
     const iso = addDays(TODAY, i), ms = dayMeals(iso, who);
     const parts = ms.map(m => { const r = dishes(m.data.title).map(recipeByName).find(Boolean);
-      return `<div class="mrow"><span class="tm">${esc(span(m.data))}</span><b>${esc(m.data.slot || 'Meal')}</b>${m.data.title ? ' · ' + withIcons(m.data.title) : ''}${r ? ` <button class="rbook sm" onclick="event.stopPropagation();editRecipe('${esc(r.id)}')" title="Open the recipe">📖</button>` : ''}</div>`; }).join('');
+      return `<div class="mrow"><span class="tm">${esc(span(m.data))}</span><b>${esc(m.data.slot || 'Meal')}</b>${m.data.title ? ' · ' + withIcons(m.data.title) : ''}${r ? ` <button class="rbook sm" onclick="event.stopPropagation();openCook('${esc(r.id)}')" title="Open the recipe">📖</button>` : ''}</div>`; }).join('');
     days += `<div class="irow" onclick="editDay('${iso}')"><div class="t">${i === 0 ? '<b>Today</b>' : esc(niceDay(iso))}${ms.length ? ` <small style="display:inline">· ${ms.length} meal${ms.length > 1 ? 's' : ''}</small>` : ''}
       ${parts || '<small>Tap to plan</small>'}</div><span class="go">›</span></div>`;
   }
@@ -1381,18 +1408,21 @@ function allCollections() {
   const n = {}; for (const r of of('recipe')) for (const t of tagsOf(r)) n[t] = (n[t] || 0) + 1;
   return Object.entries(n).sort((a, b) => fold(a[0]).localeCompare(fold(b[0])));
 }
-let recColl = localStorage.mtRecColl || '', recQ = '';
+let recColl = localStorage.mtRecColl || '', recQ = '', recHome = false;
+// "What can I cook?": recipes with the most ingredients at home first
+const recOrder = (a, b) => (recHome ? ((([h, t]) => t ? h / t : 0)(atHome(b)) - (([h, t]) => t ? h / t : 0)(atHome(a))) : 0)
+  || (!!b.data.fav - !!a.data.fav) || fold(a.data.name || '').localeCompare(fold(b.data.name || ''));
 function recipeCards() {
   const cols = allCollections();
   if (recColl && !cols.some(c => c[0] === recColl)) recColl = '';
   const q = fold(recQ.trim());
   const recs = of('recipe').filter(r => (!recColl || tagsOf(r).includes(recColl))
       && (!q || fold([r.data.name, r.data.ingredients, r.data.collections].join(' ')).includes(q)))
-    .sort((a, b) => (!!b.data.fav - !!a.data.fav) || fold(a.data.name || '').localeCompare(fold(b.data.name || '')));
+    .filter(r => !recHome || atHome(r)[0] > 0).sort(recOrder);
   const chip = (v, l) => `<button class="chip ${v === recColl ? 'on' : ''}" onclick="recColl=${JSON.stringify(v).replace(/"/g, '&quot;')};localStorage.mtRecColl=recColl;renderMore()">${esc(l)}</button>`;
   return `<div class="card"><label>📖 Recipes · ${of('recipe').length}</label>
     ${of('recipe').length > 5 ? `<input id="recSearch" placeholder="🔍 Search a recipe or ingredient" value="${esc(recQ)}" oninput="recQ=this.value;renderRecipes()" autocomplete="off">` : ''}
-    ${cols.length ? `<div class="chips" style="margin-bottom:10px">${chip('', 'All')}${cols.map(([t, n]) => chip(t, t + ' · ' + n)).join('')}</div>` : ''}
+    ${cols.length || of('pantry').length ? `<div class="chips" style="margin-bottom:10px">${of('pantry').length ? `<button class="chip ${recHome ? 'on' : ''}" onclick="recHome=!recHome;renderMore()">🥫 What can I cook?</button>` : ''}${cols.length ? chip('', 'All') + cols.map(([t, n]) => chip(t, t + ' · ' + n)).join('') : ''}</div>` : ''}
     <div id="recGrid">${recipeGrid(recs)}</div>
     <div class="tools"><button onclick="editRecipe()">＋ Recipe</button></div></div>`;
 }
@@ -1406,14 +1436,15 @@ function recipeGrid(recs) {
       ${r.data.time ? `<small>⏱ ${esc(r.data.time)} min</small>` : ''}
       <small>${ing.length} ingredient${ing.length === 1 ? '' : 's'}</small>
       ${tagsOf(r).length ? `<div class="rtags">${tagsOf(r).map(t => `<span>${esc(t)}</span>`).join('')}</div>` : ''}
-      <button class="btn-s" onclick="event.stopPropagation();recipeShop('${esc(r.id)}')">🛒 Ingredients</button></div>`;
+      ${of('pantry').length && ing.length ? (([h, t]) => `<small class="${h === t ? 'green' : ''}">🥫 ${h}/${t} at home</small>`)(atHome(r)) : ''}
+      <div class="rbtns"><button class="btn-s" onclick="event.stopPropagation();openCook('${esc(r.id)}')">👩‍🍳 Cook</button><button class="btn-s" onclick="event.stopPropagation();recipeShop('${esc(r.id)}')">🛒</button></div></div>`;
   }).join('')}</div>`;
 }
 function renderRecipes() {   // search without losing the keyboard
   const q = fold(recQ.trim());
   $('recGrid').innerHTML = recipeGrid(of('recipe').filter(r => (!recColl || tagsOf(r).includes(recColl))
     && (!q || fold([r.data.name, r.data.ingredients, r.data.collections].join(' ')).includes(q)))
-    .sort((a, b) => (!!b.data.fav - !!a.data.fav) || fold(a.data.name || '').localeCompare(fold(b.data.name || ''))));
+    .filter(r => !recHome || atHome(r)[0] > 0).sort(recOrder));
 }
 async function recipeFav(id) {
   const it = getItem(id); if (!it) return;
@@ -1749,6 +1780,118 @@ function pantryLow() {
   addShopItems(low);
 }
 
+// =============================== ☀️ TODAY ===============================
+function renderToday() {
+  if (!DATA) return;
+  const me = $('person').value, now = new Date().toTimeString().slice(0, 5);
+  const late = TASKS.filter(t => t.list === 'todo' && !t.done && !t.pending && t.due && t.due <= TODAY && (!t.person || t.person === me));
+  const due = comingUp().filter(e => e.days <= 0);
+  const n = late.length + due.length;
+  $('badgeToday').textContent = n; $('badgeToday').classList.toggle('hidden', !n);
+  if ($('view-today').classList.contains('hidden')) return;
+  const meals = [...dayMeals(TODAY, me).map(m => [m, '']), ...dayMeals(TODAY, '').map(m => [m, 'Together'])]
+    .sort((a, b) => String(a[0].data.from || '99').localeCompare(String(b[0].data.from || '99')));
+  const mealHtml = meals.map(([m, tag]) => {
+    const d = m.data, on = d.from && d.from <= now && (!d.to || now < d.to), r = dishes(d.title).map(recipeByName).find(Boolean);
+    return `<div class="trow ${on ? 'now' : ''}"><span class="tm">${esc(span(d) || '—')}</span><div class="t"><b>${esc(d.slot || 'Meal')}</b>${d.title ? ' · ' + withIcons(d.title) : ''}${tag ? `<small>${tag}</small>` : ''}</div>
+      ${r ? `<button class="btn-s" onclick="openCook('${esc(r.id)}')">👩‍🍳 Cook</button>` : ''}</div>`;
+  }).join('');
+  const s = DATA.summary, c = s.currency, it = getItem(BUDGET_ID), b = it ? N(it.data.amount) : 0;
+  const dim = new Date(+TODAY.slice(0, 4), +TODAY.slice(5, 7), 0).getDate(), daysLeft = dim - +TODAY.slice(8) + 1;
+  const left = b - N(s.spent), shop = TASKS.filter(t => t.list === 'shop' && !t.done).length;
+  const hour = new Date().getHours(), hi = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
+  const alert = ((s.insights || {}).alerts || [])[0];
+  $('todayBody').innerHTML = `<div class="tday"><h2>${hi}${me ? ', ' + esc(me) : ''} 👋</h2><div class="sub">${n ? n + ' thing' + (n > 1 ? 's' : '') + ' to do today' : 'All clear for today ✨'}</div></div>
+  <div class="card"><div class="tstats">
+    <div onclick="showTab('money')"><small>Spent today</small><b>${money(s.today, c)}</b></div>
+    <div onclick="showTab('money')"><small>${b ? 'Budget left' : 'This month'}</small><b class="${b && left < 0 ? 'red' : ''}">${b ? money(left, c) : money(s.spent, c)}</b>${b && left > 0 ? `<small>${money(left / daysLeft, c)} a day</small>` : ''}</div>
+    <div onclick="showTab('shop')"><small>Shopping list</small><b>${shop} item${shop === 1 ? '' : 's'}</b></div>
+    <div onclick="showTab('todo')"><small>Tasks today</small><b class="${late.some(t => t.due < TODAY) ? 'red' : ''}">${late.length}</b></div>
+  </div>${alert ? `<div class="ins" style="margin-top:10px">🔺 <b>${esc(alert.category)}</b> is ${alert.pct}% higher than usual this month</div>` : ''}</div>
+  <div class="card"><label>🍽 Meals today${meals.length ? '' : ''}</label>${mealHtml || `<div class="empty">Nothing planned. <a href="#" onclick="showTab('more');openSec('meals');return false">Plan today</a></div>`}</div>
+  ${due.length ? `<div class="card"><label>🔔 Needs attention</label>${due.map(e => `<div class="trow"><span style="font-size:20px">${e.icon}</span><div class="t">${esc(e.text)}<small class="${e.late ? 'red' : ''}">${esc(niceDay(e.date))}</small></div>
+    ${e.it.kind === 'bill' ? `<button class="btn-s" onclick="payBill('${esc(e.it.id)}')">✓ Paid</button>` : `<button class="btn-s" onclick="showTab('more');jumpTo('${esc(e.it.id)}')">Open</button>`}</div>`).join('')}</div>` : ''}
+  <div class="card"><label>✅ To do today</label>${late.map(t => `<div class="trow"><button class="tick" onclick="toggleTask('${esc(t.id)}')" aria-label="Done"></button>
+    <div class="t" onclick="openTask('${esc(t.id)}')">${esc(t.title)}<small class="${t.due < TODAY ? 'red' : ''}">${t.due < TODAY ? 'late · ' + esc(niceDay(t.due)) : 'today'}${t.person ? ' · ' + esc(t.person) : ''}</small></div></div>`).join('')
+    || '<div class="empty">Nothing due today 🎉</div>'}</div>`;
+}
+
+// =============================== 💡 INSIGHTS ===============================
+let insOpen = false;
+function renderInsights() {
+  const ins = DATA.summary.insights, c = DATA.summary.currency;
+  if (!ins || (!ins.alerts.length && !ins.regular.length)) { $('insBox').innerHTML = ''; return; }
+  const al = ins.alerts.map(a => `<div class="ins">🔺 <b>${esc(a.category)}</b>: ${money(a.now, c)} so far, usually about ${money(a.usual, c)} by now <span class="orange">(+${a.pct}%)</span></div>`).join('');
+  const reg = ins.regular.length ? `<div class="ins" onclick="insOpen=!insOpen;renderInsights()" style="cursor:pointer">📌 <b>Every month</b>: ${ins.regular.length} regular payment${ins.regular.length > 1 ? 's' : ''} · ${money(ins.regular_total, c)} <span style="color:var(--muted)">${insOpen ? '▲' : '▼'}</span></div>`
+    + (insOpen ? ins.regular.map((r, i) => `<div class="trow"><div class="t">${esc(r.name)}<small>${esc(r.category)} · usually around the ${r.day}${[, 'st', 'nd', 'rd'][r.day % 10 > 3 || (r.day > 10 && r.day < 14) ? 0 : r.day % 10] || 'th'}</small></div>
+      <b>${money(r.amount, c)}</b>${r.paid ? '<span class="green" style="margin-left:6px">✓ paid</span>' : `<button class="btn-s" onclick="logRegular(${i})">＋ Add</button>`}</div>`).join('') : '') : '';
+  $('insBox').innerHTML = `<div style="margin-top:10px">${al}${reg}</div>`;
+}
+async function logRegular(i) {
+  const r = DATA.summary.insights.regular[i]; if (!r) return;
+  try {
+    const res = await send('/api/add', { amount: String(r.amount), category_id: catId(r.category), note: r.name, person: $('person').value, date: TODAY });
+    addedToast(res, { amount: r.amount, currency: DATA.summary.currency, category: r.category, kind: 'expense', date: TODAY });
+    r.paid = true; renderInsights();
+    if (!res.queued) load();
+  } catch (e) { fail(e); }
+}
+
+// =============================== 👩‍🍳 COOKING MODE + PANTRY ===============================
+// an ingredient line like "200g spaghetti" matches the pantry item "Spaghetti" (only if some is left)
+function pantryFor(line) {
+  const words = fold(line).replace(/\d+([.,]\d+)?/g, ' ').split(/[^a-z]+/).filter(w => w.length >= 3);
+  return of('pantry').find(p => { const n = fold(p.data.name || '').trim(); return n.length >= 3 && N(p.data.qty) > 0 && words.some(w => n.includes(w) || w.includes(n)); });
+}
+const atHome = r => { const ing = ingr(r.data.ingredients); return [ing.filter(pantryFor).length, ing.length]; };
+let cookId = null, cookDone = new Set(), wake = null;
+async function keepScreenOn() { try { if (navigator.wakeLock && cookId) wake = await navigator.wakeLock.request('screen'); } catch (e) { /* not supported */ } }
+function openCook(id) {
+  const r = getItem(id); if (!r) return;
+  if (cookId !== id) cookDone = new Set();
+  cookId = id; closeISheet(); keepScreenOn(); drawCook();
+  $('cook').classList.remove('hidden'); $('cook').scrollTop = 0;
+}
+function closeCook() { $('cook').classList.add('hidden'); cookId = null; if (wake) { wake.release().catch(() => {}); wake = null; } }
+function drawCook() {
+  const r = getItem(cookId); if (!r) return closeCook();
+  const d = r.data, ing = ingr(d.ingredients);
+  const note = String(d.note || ''), link = (note.match(/https?:\/\/\S+/) || [])[0];
+  const steps = note.replace(/https?:\/\/\S+/g, '').split(/\n+|(?<=\.)\s+(?=[A-ZĂÂÎȘȚ])/).map(x => x.trim().replace(/^\d+[.)]\s*/, '')).filter(x => x.length > 1);
+  const item = (k, text, cls, extra) => `<div class="ci ${cls} ${cookDone.has(k) ? 'done' : ''}" onclick="cookTick('${k}')"><span class="box">${cookDone.has(k) ? '✓' : cls === 'step' ? k.slice(1) : ''}</span><div>${esc(text)}${extra || ''}</div></div>`;
+  $('cookBody').innerHTML = `<button class="x" onclick="closeCook()">✕ Close</button><span class="emo">${esc(d.icon || '🍽')}</span>
+    <h1>${esc(d.name)}</h1><div style="color:var(--muted)">${d.time ? '⏱ ' + esc(d.time) + ' min · ' : ''}the screen stays on while this is open</div>
+    ${ing.length ? `<div class="card" style="margin-top:14px"><label>Ingredients · tap when ready</label>${ing.map((x, i) => { const p = pantryFor(x); return item('i' + i, x, '', p ? `<small>🥫 at home: ${esc(fmtN(p.data.qty))} ${esc(p.data.unit || '')}</small>` : ''); }).join('')}</div>` : ''}
+    ${steps.length ? `<div class="card"><label>Steps</label>${steps.map((x, i) => item('s' + (i + 1), x, 'step')).join('')}</div>` : ''}
+    ${link ? `<a class="btn-s" href="${esc(link)}" target="_blank" rel="noopener">🔗 Open the recipe link</a>` : ''}
+    <div class="acts"><button class="b-main" style="padding:14px;border-radius:14px;font-size:16px" onclick="cookedIt()">✓ Cooked it · take from the pantry</button>
+    <button class="btn-s" style="padding:12px" onclick="cookMissing()">🛒 What's missing → shopping list</button></div>`;
+}
+function cookTick(k) { cookDone.has(k) ? cookDone.delete(k) : cookDone.add(k); if (navigator.vibrate) navigator.vibrate(8); drawCook(); }
+function cookMissing() {
+  const r = getItem(cookId); if (!r) return;
+  const miss = ingr(r.data.ingredients).filter(x => !pantryFor(x));
+  if (!miss.length) return toast('You have everything at home 👍');
+  addShopItems(miss);
+}
+async function cookedIt() {
+  const r = getItem(cookId); if (!r) return;
+  const used = [...new Set(ingr(r.data.ingredients).map(pantryFor).filter(Boolean))];
+  closeCook();
+  if (!used.length) return toast('✓ Enjoy your meal! 🍽');
+  const undo = [], low = [];
+  for (const p of used) {
+    const d = { ...p.data }, was = N(d.qty);
+    d.qty = Math.max(Math.round((was - 1) * 100) / 100, 0);   // one of each (a piece, a pack, a can…)
+    undo.push(putBack(p));
+    if (d.qty <= N(d.min) && was > N(d.min)) low.push(d.name);
+    behind(saveItem('pantry', d, p.id));
+  }
+  toast(`✓ Enjoy! Pantry −1: ${used.map(p => p.data.name).join(', ')}`, true, () => Promise.all(undo.map(f => f())));
+  if (low.length) setTimeout(() => addShopItems(low), 2500);   // running low -> shopping list
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && cookId) keepScreenOn(); });
+
 // ---------- 💰 monthly budget (one limit for the whole month; synced as the item "month_budget") ----------
 const BUDGET_ID = 'month_budget';
 function renderBudget() {
@@ -1843,11 +1986,18 @@ const onEnter = (id, fn) => $(id).addEventListener('keydown', e => { if (e.key =
 onEnter('text', addText); onEnter('taskText', addTask); onEnter('shopText', addShop); onEnter('pin', savePin); onEnter('keyIn', saveKey);
 $('text').addEventListener('input', preview);
 $('taskText').addEventListener('input', taskPreview);
-document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeSheet(); closeMSheet(); closeISheet(); closeReport(); } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeCook(); closeSheet(); closeMSheet(); closeISheet(); closeReport(); } });
 $('iBody').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') sheetSave(); });
 onEnter('mAmount', saveTx);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && DATA) load(); });
-setInterval(() => { if (!document.hidden && DATA && !editing && !txEdit && !iSheet) load(); }, 30000);
+let tick = 0;
+setInterval(() => {   // the shopping list refreshes every 5 s while it is open (one of you in the store, the other at home)
+  tick++;
+  const fast = localStorage.mtTab === 'shop';
+  if ((fast || tick % 6 === 0) && !document.hidden && DATA && !editing && !txEdit && !iSheet) load();
+}, 5000);
+// phone app: opens even with no signal (GitHub Pages only; the home Wi-Fi page is served by the PC)
+if (IS_CLOUD && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 window.addEventListener('online', () => DATA && load());
 start();
 </script>
