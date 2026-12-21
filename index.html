@@ -202,6 +202,15 @@
   .wxhours b, .wxdays b { font-size:13.5px; } .wxhours em { display:block; font-style:normal; font-size:10px; color:#7dd3fc; }
   .wxdays { margin-top:6px; } .wxdays div { display:grid; grid-template-columns:auto auto auto auto; align-items:center; justify-content:center; gap:5px; padding:6px; }
   .wxdays div small:last-child { font-size:12px; }
+  .hscroll { position:relative; } .harrow { position:absolute; top:50%; z-index:2; width:34px; height:34px; margin-top:-17px; border-radius:50%;
+    border:1px solid rgba(255,255,255,.15); background:rgba(15,20,27,.85); color:#fff; font-size:20px; line-height:30px; display:none; cursor:pointer; }
+  .harrow.l { left:-6px; } .harrow.r { right:-6px; } @media (hover:hover) and (pointer:fine) { .harrow { display:block; } .mcards { cursor:grab; } }
+  .tvbig { display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; margin:6px 0 10px; }
+  .tvbig div { text-align:center; border-radius:14px; padding:10px 4px; background:linear-gradient(160deg, rgba(225,29,72,.22), rgba(225,29,72,.05)); }
+  .tvbig b { display:block; font-size:26px; font-weight:800; letter-spacing:-.5px; } .tvbig small { color:var(--muted); font-size:12px; }
+  .tvlong { font-size:14.5px; margin-bottom:10px; } .tvper { margin:10px 0 6px; display:grid; gap:6px; }
+  .tvper div { display:flex; align-items:center; gap:8px; } .tvper small { color:var(--muted); font-size:13px; }
+  .tvper .who { font-size:11px; font-weight:700; padding:1px 8px; border-radius:10px; background:color-mix(in srgb, var(--pc) 22%, transparent); color:color-mix(in srgb, var(--pc) 70%, #fff); }
   .shopseg { margin:0 0 12px; } .shopseg button { font-weight:600; }
   #homeQ { margin-bottom:6px; } .lowdot { font-style:normal; font-size:11px; background:rgba(251,191,36,.2); color:#fde68a; border-radius:8px; padding:1px 6px; margin-left:3px; } .onlist { flex:none; font-size:12px; color:var(--green); width:40px; text-align:center; } .qty.tolist { font-size:16px; }
   .tvres { margin-top:10px; max-height:52vh; overflow-y:auto; }
@@ -665,6 +674,7 @@ const fold = s => s.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, 
 // ---------- state ----------
 let DATA = null, META = null, TASKS = [];
 let kind = 'expense', dayOffset = 0, showAllCats = false, showDone = false;
+const PENDING = new Map(), TASK_PENDING = new Map(), TASK_CHAIN = new Map();   // saves still on their way (see saveItem)
 let taskFor = '', taskWhen = 'auto', taskFilter = localStorage.mtTaskFilter || 'all', editing = null;
 
 // ---------- one request for everything; the saved copy shows instantly ----------
@@ -726,6 +736,7 @@ function load(first) {
 }
 function apply(d) {
   const firstTime = !DATA;
+  keepLocal(d);
   DATA = d; META = d; TASKS = d.tasks || []; TODAY = d.today || TODAY;
   $('keyBox').classList.add('hidden');
   $('app').classList.remove('hidden'); $('tabs').classList.remove('hidden');
@@ -1209,10 +1220,10 @@ function renderHome(open) {
   $('shopList').innerHTML = html + (items.length ? '' : `<div class="empty">${q ? 'Not in the pantry.' : 'Nothing in the pantry yet.'}</div>`)
     + `<div class="tools"><button onclick="editPantry()">＋ Pantry item</button><button onclick="pantryLow()">🛒 Low ones to the list</button></div>`;
 }
-async function basketToPantry(t, bought) {   // ticking "bought" adds one to the pantry, unticking takes it back
+function basketToPantry(t, bought) {   // ticking "bought" adds one to the pantry, unticking takes it back
   const p = shopPantry(t.title); if (!p) return '';
   const d = { ...p.data, qty: Math.max(Math.round((N(p.data.qty) + (bought ? 1 : -1)) * 100) / 100, 0) };
-  await saveItem('pantry', d, p.id);
+  saveItem('pantry', d, p.id).catch(fail);
   return ` · 🏠 ${d.name}: ${fmtN(d.qty)}${d.unit ? ' ' + d.unit : ''} at home`;
 }
 const AISLE_WORDS = AISLES.flatMap(([, w], i) => w.split(' ').filter(Boolean).map(k => [k, i]));
@@ -1299,10 +1310,13 @@ async function toggleTask(id) {
   if (t.pending) return toast('This one is still waiting to be sent', false);
   const before = snapshot(t);
   t.done = !t.done; buzz(t.done ? 12 : 6); renderTasks(); renderToday();   // feels instant
-  if (navigator.vibrate) navigator.vibrate(8);   // a small tick under the finger
+  const key = String(t.id); TASK_PENDING.set(key, t.done);
+  const run = (TASK_CHAIN.get(key) || Promise.resolve()).then(() => api('/api/task_toggle', { id: t.id, done: !before.done }));
+  const link = run.catch(() => {}); TASK_CHAIN.set(key, link);
+  link.then(() => { if (TASK_CHAIN.get(key) === link) { TASK_CHAIN.delete(key); TASK_PENDING.delete(key); } });
+  const extra = t.list === 'shop' ? basketToPantry(t, !before.done) : '';
   try {
-    const r = await api('/api/task_toggle', { id: t.id, done: !before.done });
-    const extra = t.list === 'shop' ? await basketToPantry(t, !before.done).catch(() => '') : '';
+    const r = await run;
     const msg = (r.moved_to ? '✓ Done · back ' + niceDay(r.moved_to).toLowerCase() : before.done ? 'Unticked'
               : t.list === 'shop' ? '✓ In the basket' : '✓ Done') + extra;
     toast(msg, true, () => Promise.all([api('/api/task_save', before), extra ? basketToPantry(t, before.done) : null]));
@@ -1497,8 +1511,35 @@ function localPut(kind, data, id) {
   redrawSoon();
 }
 function localDel(id) { if (DATA && DATA.items) { DATA.items = DATA.items.filter(x => String(x.id) !== String(id)); redrawSoon(); } }
-const saveItem = (kind, data, id) => { id = id || newId(); localPut(kind, data, id); return api('/api/item_save', { id, kind, data }); };
-const delItem = it => { localDel(it.id); return api('/api/item_delete', { id: it.id }); };
+// Fast taps (+1 episode, pantry −/+…): the screen changes at once, the saves for one item are grouped
+// (one request after a short pause) and sent in order, and a reload never shows an older value meanwhile.
+function saveItem(kind, data, id) {
+  id = String(id || newId()); localPut(kind, data, id);
+  let p = PENDING.get(id);
+  if (!p) PENDING.set(id, p = { waiters: [], chain: Promise.resolve() });
+  p.kind = kind; p.data = data; clearTimeout(p.timer);
+  return new Promise((ok, no) => { p.waiters.push([ok, no]); p.timer = setTimeout(() => flushItem(id), 300); });
+}
+function flushItem(id) {
+  const p = PENDING.get(id); if (!p) return;
+  const waiters = p.waiters, data = p.data, kind = p.kind; p.waiters = [];
+  p.chain = p.chain.then(() => api('/api/item_save', { id, kind, data })).then(
+    r => { waiters.forEach(([ok]) => ok(r)); if (PENDING.get(id) === p && p.data === data && !p.waiters.length) PENDING.delete(id); },
+    e => { waiters.forEach(([, no]) => no(e)); if (PENDING.get(id) === p && p.data === data && !p.waiters.length) PENDING.delete(id); });
+}
+const delItem = it => {
+  const id = String(it.id), p = PENDING.get(id); localDel(id);
+  if (p) { clearTimeout(p.timer); PENDING.delete(id); p.waiters.forEach(([ok]) => ok({ ok: true })); }
+  return (p ? p.chain : Promise.resolve()).then(() => api('/api/item_delete', { id }));
+};
+function keepLocal(d) {   // what was loaded may be older than taps still being saved: keep what is on screen
+  const items = d.items = d.items || [];
+  for (const [id, p] of PENDING) {
+    const i = items.findIndex(x => String(x.id) === id), it = { id, kind: p.kind, data: p.data, created_at: i >= 0 ? items[i].created_at : new Date().toISOString() };
+    if (i >= 0) items[i] = it; else items.push(it);
+  }
+  for (const [id, done] of TASK_PENDING) { const t = (d.tasks || []).find(x => String(x.id) === id); if (t) t.done = done; }
+}
 const putBack = it => () => saveItem(it.kind, it.data, it.id);
 const removeNew = r => () => delItem(r.item);
 // on error the screen goes back to what the PC/cloud really has
@@ -2137,7 +2178,7 @@ async function tvGet(path, tries = 3) {
 }
 const tvFetch = id => tvGet(`/shows/${id}?embed[]=nextepisode&embed[]=seasons`).then(tvData);
 async function checkShows(force) {   // once a day per phone (or when you tap 🔄): new seasons, next episodes
-  if (tvChecking || !DATA || (!force && localStorage.mtTvChecked === TODAY)) return;
+  if (tvChecking || !DATA || (!force && localStorage.mtTvChecked === TODAY && !of('show').some(it => it.data.tvmaze && !('runtime' in it.data)))) return;
   const shows = of('show').filter(it => it.data.tvmaze);
   if (!shows.length) return force && toast('Add a series first', false);
   tvChecking = true; let changed = 0, failed = 0;
@@ -2191,7 +2232,7 @@ function seriesExtras(shows) {
   const announced = shows.filter(it => { const up = showInfo(it.data).upcoming; return up && !up.date && it.data.state !== 'stopped'; });
   // 📊 stats
   const eps = shows.reduce((a, it) => a + watchedEps(it.data), 0);
-  const mins = shows.reduce((a, it) => a + watchedEps(it.data) * nInt(it.data.runtime), 0);
+  const mins = shows.reduce((a, it) => a + watchedEps(it.data) * (nInt(it.data.runtime) || 45), 0);   // 45 min if TVmaze has no length
   const left = shows.filter(it => ['watching', 'caught'].includes(showGroup(it.data, showInfo(it.data))))
     .reduce((a, it) => { const d = it.data, L = showInfo(d).latest; return a + Math.max((d.seasons || []).filter(x => x[0] <= L).reduce((s, x) => s + showAired(d, x[0]), 0) - watchedEps(d), 0); }, 0);
   return `<div class="card"><label>🎲 What to watch tonight?</label>
@@ -2200,10 +2241,25 @@ function seriesExtras(shows) {
         <span class="calday"><b>${+x.slice(8)}</b>${MON[+x.slice(5, 7) - 1]}</span><div class="t"><b>${esc(it.data.name)}</b><small>${what} · ${esc(niceDay(x))}${daysTo(x) > 1 ? ' · in ' + daysTo(x) + ' days' : ''}</small></div></div>`).join('')
       || '<div class="empty">No episodes coming in the next 2 months.</div>'}
       ${announced.length ? `<div class="hint" style="margin-top:8px">📣 Announced, no date yet: ${announced.map(it => esc(it.data.name) + ' S' + showInfo(it.data).upcoming.season).join(', ')}</div>` : ''}</div>
-    <div class="card"><label>📊 In numbers</label><div class="tstats">
-      <div><small>Series</small><b>${shows.length}</b></div><div><small>Episodes watched</small><b>${eps}</b></div>
-      ${mins ? `<div><small>Time watched</small><b>${mins >= 1440 ? (mins / 1440).toFixed(1) + ' days' : Math.round(mins / 60) + ' h'}</b></div>` : ''}
-      <div><small>Episodes to catch up</small><b>${left}</b></div></div></div>`;
+    ${tvStats(shows, eps, mins, left)}`;
+}
+function tvTime(mins) {   // 7.250 min → "5 days 0 h"
+  const h = Math.round(mins / 60), d = Math.floor(mins / 1440);
+  return { hours: h, long: mins >= 525600 ? `${(mins / 525600).toFixed(1)} years` : mins >= 43200 ? `${(mins / 43200).toFixed(1)} months`
+    : d ? `${d} day${d > 1 ? 's' : ''} ${Math.round((mins - d * 1440) / 60)} h` : `${h} h` };
+}
+function tvStats(shows, eps, mins, left) {
+  const t = tvTime(mins), all = of('show'), people = [['', '👥 Together'], ...META.people.map(p => [p, p])];
+  const done = shows.filter(it => showGroup(it.data, showInfo(it.data)) === 'done').length;
+  const per = people.map(([k, l]) => { const xs = all.filter(it => (it.data.who || '') === k), e = xs.reduce((a, it) => a + watchedEps(it.data), 0);
+    return [l, xs.length, e, xs.reduce((a, it) => a + watchedEps(it.data) * (nInt(it.data.runtime) || 45), 0), k]; }).filter(x => x[1]);
+  return `<div class="card tvstats"><label>📊 Your TV in numbers${showFilter !== 'all' ? ' · ' + esc(showFilter === 'together' ? 'Together' : showFilter) : ''}</label>
+    <div class="tvbig"><div><b>${eps}</b><small>episodes</small></div><div><b>${shows.length}</b><small>series</small></div><div><b>${t.hours}</b><small>hours</small></div></div>
+    <div class="tvlong">⏱ That is <b>${t.long}</b> of watching${mins >= 1440 ? ` · ${Math.round(mins / 1440)} full days` : ''}</div>
+    <div class="tstats"><div><small>🏁 Completed</small><b>${done}</b></div><div><small>⏳ Episodes to catch up</small><b>${left}</b></div>
+      <div><small>⌀ Per series</small><b>${shows.length ? Math.round(t.hours / shows.length) + ' h' : '—'}</b></div></div>
+    ${showFilter === 'all' && per.length > 1 ? `<div class="tvper">${per.map(([l, n, e, m, k]) => `<div><span class="who" style="--pc:${k ? personColor(k) : '#64748b'}">${esc(l)}</span><small>${n} series · ${e} ep · ${tvTime(m).long}</small></div>`).join('')}</div>` : ''}
+    <small class="muted">Time uses each episode's length from TVmaze.</small></div>`;
 }
 function tonightList() {
   const me = $('person').value;
@@ -2734,8 +2790,19 @@ function comingMonths() {
   const ms = planMonths(12); if (!ms.length) return '';
   return `<div class="card plan"><label>📆 Coming months · swipe →</label>
     <small class="muted">Each month with the bills really due then. Yearly ones (ITP, rovinieta…) show <b class="orange">in their month</b>, not split.</small>
-    <div class="mcards" data-noswipe>${ms.map(m => monthCard(m)).join('')}</div></div>`;
+    <div class="hscroll"><button class="harrow l" onclick="hScroll(this,-1)" aria-label="Back">‹</button><div class="mcards" data-noswipe>${ms.map(m => monthCard(m)).join('')}</div><button class="harrow r" onclick="hScroll(this,1)" aria-label="Next">›</button></div></div>`;
 }
+function hScroll(btn, dir) { const box = btn.parentNode.querySelector('.mcards'); box.scrollBy({ left: dir * box.clientWidth * .85, behavior: 'smooth' }); }
+// drag with the mouse (phones already swipe)
+document.addEventListener('pointerdown', e => {
+  if (e.pointerType !== 'mouse' || e.button !== 0) return;
+  const box = e.target.closest('.mcards, .wxhours'); if (!box) return;
+  const x0 = e.clientX, s0 = box.scrollLeft; let moved = false;
+  const move = ev => { const dx = ev.clientX - x0; if (Math.abs(dx) > 4) { moved = true; box.style.scrollSnapType = 'none'; box.scrollLeft = s0 - dx; } };
+  const up = () => { removeEventListener('pointermove', move); removeEventListener('pointerup', up); box.style.scrollSnapType = '';
+    if (moved) addEventListener('click', ev => { ev.stopPropagation(); ev.preventDefault(); }, { capture: true, once: true }); };
+  addEventListener('pointermove', move); addEventListener('pointerup', up);
+});
 function renderPlanBox() {
   const st = planStats(), c = DATA.summary.currency;
   if (!st) { $('planBox').innerHTML = `<button class="more" style="padding:6px 0 0" onclick="openSec('plan')">💼 Plan your month: income − fixed costs = what's left</button>`; return; }
