@@ -248,6 +248,48 @@
     :root { --w:680px; }
     #tabs { padding-bottom:10px; }
   }
+
+  /* ================= visual refresh ================= */
+  :root { --bg:#0b1016; --card:#141b23; --card2:#18202a; --line:#243040; --raise:#1f2934; --accent:#4f8cff; --accent2:#7c5cff;
+          --glow:0 6px 20px -8px rgba(79,140,255,.55); --shadow:0 10px 28px -16px rgba(0,0,0,.8); }
+  html, body { background:radial-gradient(120% 50% at 50% -10%, #16233a 0%, var(--bg) 60%) fixed, var(--bg); }
+  body { font-variant-numeric:tabular-nums; -webkit-font-smoothing:antialiased; padding-top:0; }
+  body > .card.wrap { margin-top:calc(16px + env(safe-area-inset-top)); }
+  .card, .tile { background:linear-gradient(180deg, var(--card2), var(--card)); border-color:rgba(255,255,255,.06);
+                 border-radius:18px; box-shadow:inset 0 1px 0 rgba(255,255,255,.04), var(--shadow); }
+  header { margin:2px 2px 12px; gap:10px; }
+  header > div:first-child { min-width:0; }
+  header h1 { font-size:20px; font-weight:800; letter-spacing:-.3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .row button, .b-main, .tools button.b-main { background:linear-gradient(135deg, var(--accent), var(--accent2)); box-shadow:var(--glow); }
+  .row button:active, .tools button:active, .b-main:active { transform:scale(.97); }
+  input:focus, select:focus, textarea:focus { border-color:var(--accent); box-shadow:0 0 0 3px rgba(79,140,255,.22); }
+  input, select, textarea { transition:border-color .15s, box-shadow .15s; }
+  .chip { transition:background .15s, border-color .15s, transform .1s; }
+  .chip.on { background:linear-gradient(135deg, #2c5bd8, #5a43d6); border-color:transparent; color:#fff; }
+  .segment button.on { background:linear-gradient(135deg, #2a3a52, #263247); box-shadow:0 2px 8px -4px rgba(0,0,0,.8); }
+  .stats > div { background:rgba(255,255,255,.025); border:1px solid rgba(255,255,255,.04); border-radius:12px; padding:8px 10px; }
+  .stats b { font-size:16px; letter-spacing:-.2px; }
+  .track { height:8px; background:rgba(255,255,255,.06); }
+  .track div { box-shadow:0 0 10px -2px currentColor; transition:width .4s ease; }
+  .box { transition:background .15s, border-color .15s, transform .15s; }
+  .task.done .box { animation:pop .25s ease; }
+  @keyframes pop { 50% { transform:scale(1.2); } }
+  .group { letter-spacing:.08em; }
+  #toast { border-radius:16px; backdrop-filter:none; box-shadow:0 12px 30px -10px rgba(0,0,0,.9); }
+  #tabs { background:linear-gradient(180deg, #111821, #0c1117); border-top-color:rgba(255,255,255,.06); }
+  #tabs button.on span { background:linear-gradient(135deg, rgba(79,140,255,.28), rgba(124,92,255,.28)); }
+  /* views slide in softly */
+  section:not(.hidden), #secBody { animation:viewIn .18s ease-out; }
+  @keyframes viewIn { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:none; } }
+  /* top bar: each app has its own colour */
+  #appbar { background:linear-gradient(180deg, rgba(11,16,22,.98), rgba(11,16,22,.94)); border-bottom-color:rgba(255,255,255,.06);
+            box-shadow:0 8px 20px -14px #000; }
+  #appbar button { --c:#4f8cff; background:linear-gradient(180deg, rgba(255,255,255,.045), rgba(255,255,255,.02));
+                   border-color:rgba(255,255,255,.06); transition:background .15s, transform .1s; }
+  #appbar button span { filter:saturate(1.1); }
+  #appbar button.on { background:linear-gradient(160deg, var(--c), color-mix(in srgb, var(--c) 55%, #000));
+                      border-color:transparent; box-shadow:0 6px 16px -8px var(--c); }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation:none !important; transition:none !important; } }
 </style>
 <link rel="apple-touch-icon" href="icon-192.png">
 </head>
@@ -488,8 +530,10 @@ function toast(msg, ok = true, undo = null) {
   const t = $('toast');
   t.innerHTML = esc(msg) + (undo ? ' <button class="undo" onclick="runUndo()">Undo</button>' : '');
   t.className = 'show ' + (ok ? 'ok' : 'err');
+  buzz(ok ? 8 : [20, 40, 20]);
   clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), undo ? 5000 : 2600);
 }
+function buzz(p) { try { if (localStorage.mtBuzz !== 'off') navigator.vibrate?.(p); } catch (_) {} }
 async function runUndo() {
   const fn = undoFn; undoFn = null; $('toast').classList.remove('show');
   if (fn) { try { await fn(); load(); } catch (e) { toast(e.message, false); } }
@@ -595,6 +639,14 @@ function apply(d) {
   renderMoney(); renderTasks(); renderMore(); renderToday();
 }
 
+const scrollMem = {};
+const screenKey = () => localStorage.mtTab === 'more' ? 'sec:' + moreSec : localStorage.mtTab;
+function goScreen(key, fn) {   // used by the top bar
+  if (key === screenKey() && $('rSheet').classList.contains('hidden')) return window.scrollTo({ top: 0, behavior: 'smooth' });
+  scrollMem[screenKey()] = scrollY;
+  fn();
+  requestAnimationFrame(() => window.scrollTo(0, scrollMem[key] || 0));
+}
 function showTab(t) {
   if (!['today', 'money', 'todo', 'shop', 'more'].includes(t)) t = 'money';
   localStorage.mtTab = t;
@@ -603,21 +655,26 @@ function showTab(t) {
   if (t === 'more' && !moreSec) { moreSec = 'plan'; localStorage.mtMoreSec = 'plan'; }
   renderMore();
   if (t === 'today') renderToday();
+  if (t === 'money' && moneyStale) renderMoney();
   renderAppBar(true);
   window.scrollTo(0, 0);
 }
 // the top bar: main tabs, then every section, then the report
+const APP_COLORS = { today: '#f59e0b', money: '#22c55e', todo: '#3b82f6', shop: '#06b6d4', plan: '#a16207', bills: '#6366f1', meals: '#f97316',
+  goals: '#ef4444', pantry: '#d97706', car: '#0ea5e9', meters: '#14b8a6', birthdays: '#ec4899', notes: '#8b5cf6', report: '#64748b' };
+let appBarHTML = '';
 function renderAppBar(scroll) {
   const cur = localStorage.mtTab === 'more' ? 'sec:' + moreSec : localStorage.mtTab;
   const badge = (id, cls = '') => { const b = $(id); return b && !b.classList.contains('hidden') && b.textContent ? `<i class="${cls}">${esc(b.textContent)}</i>` : ''; };
   const openNotes = of('note').filter(n => n.data.status !== 'done').length, answered = of('note').filter(n => n.data.reply && !n.data.seen).length;
-  const btn = (key, icon, label, click, b = '') => `<button class="${key === cur ? 'on' : ''}" onclick="${click}"><span>${icon}</span>${label}${b}</button>`;
-  $('appbar').innerHTML = btn('today', '☀️', 'Today', "showTab('today')", badge('badgeToday'))
+  const btn = (key, icon, label, click, b = '') => `<button class="${key === cur ? 'on' : ''}" style="--c:${APP_COLORS[key.replace('sec:', '')] || '#4f8cff'}" onclick="goScreen('${key}', () => ${click})"><span>${icon}</span>${label}${b}</button>`;
+  const html = btn('today', '☀️', 'Today', "showTab('today')", badge('badgeToday'))
     + btn('money', '💰', 'Money', "showTab('money')") + btn('todo', '✅', 'Tasks', "showTab('todo')", badge('badgeTodo'))
     + btn('shop', '🛒', 'Shopping', "showTab('shop')", badge('badgeShop', 'blue'))
     + SECTIONS.map(([k, i, , short]) => btn('sec:' + k, i, short, `openSec('${k}')`,
         k === 'notes' && (answered || openNotes) ? `<i class="${answered ? '' : 'blue'}">${answered || openNotes}</i>` : '')).join('')
     + btn('report', '📊', 'Report', 'openReport()');
+  if (html !== appBarHTML) { appBarHTML = html; $('appbar').innerHTML = html; }   // only touch the page when something changed
   if (scroll) centerAppBar();
 }
 function centerAppBar() { const b = $('appbar'), on = b.querySelector('.on'); if (on && b.classList.contains('mini')) b.scrollLeft = on.offsetLeft - b.clientWidth / 2 + on.offsetWidth / 2; }
@@ -682,8 +739,11 @@ function renderChips() {
     `<button class="chip" onclick="pick(${Number(c.id)})"><i style="background:${esc(c.color)}"></i>${esc(c.name)}</button>`).join('');
 }
 function setDay(n) { dayOffset = n; [0, 1, 2].forEach(i => $('d' + i).classList.toggle('on', i === n)); }
+let moneyStale = false;
 function renderMoney() {
   if (!DATA) return;
+  if ($('view-money').classList.contains('hidden')) { moneyStale = true; return; }   // drawn when you open it
+  moneyStale = false;
   const s = DATA.summary, c = s.currency;
   $('sToday').textContent = money(s.today, c); $('sMonth').textContent = money(s.spent, c); $('sIncome').textContent = money(s.income, c);
   // this month by category; categories with a budget show what is left
@@ -1056,7 +1116,7 @@ async function toggleTask(id) {
   const t = TASKS.find(x => String(x.id) === String(id)); if (!t) return;
   if (t.pending) return toast('This one is still waiting to be sent', false);
   const before = snapshot(t);
-  t.done = !t.done; renderTasks(); renderToday();   // feels instant
+  t.done = !t.done; buzz(t.done ? 12 : 6); renderTasks(); renderToday();   // feels instant
   if (navigator.vibrate) navigator.vibrate(8);   // a small tick under the finger
   try {
     const r = await api('/api/task_toggle', { id: t.id, done: !before.done });
@@ -2218,6 +2278,26 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && DA
   document.addEventListener('touchend', e => {
     if (y0 !== null && e.changedTouches[0].clientY - y0 > 110 && DATA) { lastJSON = ''; toast('↻ Updating…'); load().then(() => toast('✓ Up to date')); }
     y0 = null;
+  }, { passive: true });
+})();
+(function () {   // swipe between apps
+  let x0 = null, y0 = 0, t0 = 0;
+  const blocked = el => el.closest('input, textarea, select, .sheet, #cook, #appbar, .secchips, .chips, .rcards, [data-noswipe]')
+    || [...document.querySelectorAll('.sheet:not(.hidden)')].length;
+  document.addEventListener('touchstart', e => {
+    x0 = e.touches.length === 1 && !blocked(e.target) ? e.touches[0].clientX : null;
+    y0 = e.touches[0].clientY; t0 = Date.now();
+    // a row that scrolls sideways keeps its own swipe
+    for (let el = e.target; el && el !== document.body; el = el.parentElement) if (el.scrollWidth > el.clientWidth + 4 && getComputedStyle(el).overflowX !== 'visible') { x0 = null; break; }
+  }, { passive: true });
+  document.addEventListener('touchend', e => {
+    if (x0 === null || !DATA) return;
+    const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0;
+    x0 = null;
+    if (Math.abs(dx) < 80 || Math.abs(dy) > Math.abs(dx) * 0.5 || Date.now() - t0 > 600) return;
+    const order = ['today', 'money', 'todo', 'shop'].concat(SECTIONS.map(x => 'sec:' + x[0]));
+    const i = order.indexOf(screenKey()), next = order[(i + (dx < 0 ? 1 : -1) + order.length) % order.length];
+    goScreen(next, () => next.startsWith('sec:') ? openSec(next.slice(4)) : showTab(next));
   }, { passive: true });
 })();
 let tick = 0;
