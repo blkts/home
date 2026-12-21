@@ -211,6 +211,9 @@
   .tvlong { font-size:14.5px; margin-bottom:10px; } .tvper { margin:10px 0 6px; display:grid; gap:6px; }
   .tvper div { display:flex; align-items:center; gap:8px; } .tvper small { color:var(--muted); font-size:13px; }
   .tvper .who { font-size:11px; font-weight:700; padding:1px 8px; border-radius:10px; background:color-mix(in srgb, var(--pc) 22%, transparent); color:color-mix(in srgb, var(--pc) 70%, #fff); }
+  .pickbtns { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px; } .pickbtns button { padding:12px 6px; font-size:15px; }
+  .show.sug { align-items:flex-start; } .show.sug .poster { width:64px; height:92px; } .show .why { color:#fda4af !important; }
+  .sugbtns { display:flex; gap:6px; margin-top:7px; } .btn-s.ghost { background:none; border:1px solid var(--line); color:var(--muted); }
   .shopseg { margin:0 0 12px; } .shopseg button { font-weight:600; }
   #homeQ { margin-bottom:6px; } .lowdot { font-style:normal; font-size:11px; background:rgba(251,191,36,.2); color:#fde68a; border-radius:8px; padding:1px 6px; margin-left:3px; } .onlist { flex:none; font-size:12px; color:var(--green); width:40px; text-align:center; } .qty.tolist { font-size:16px; }
   .tvres { margin-top:10px; max-height:52vh; overflow-y:auto; }
@@ -2167,6 +2170,7 @@ const newShows = () => of('show').filter(it => (!it.data.who || it.data.who === 
 function tvData(j) {   // what we keep from TVmaze
   const em = j._embedded || {}, ne = em.nextepisode, ch = j.network || j.webChannel || {};
   return { tvmaze: j.id, name: j.name || '', image: (j.image || {}).medium || '', status: j.status || '', network: ch.name || '', runtime: j.averageRuntime || j.runtime || 0,
+    genres: j.genres || [], language: j.language || '', type: j.type || '',
     seasons: (em.seasons || []).filter(s => nInt(s.number) > 0).map(s => [s.number, s.premiereDate || '', s.episodeOrder || 0]),
     next_ep: ne ? { s: ne.season, e: ne.number, date: ne.airdate || '' } : null, checked: TODAY };
 }
@@ -2178,7 +2182,7 @@ async function tvGet(path, tries = 3) {
 }
 const tvFetch = id => tvGet(`/shows/${id}?embed[]=nextepisode&embed[]=seasons`).then(tvData);
 async function checkShows(force) {   // once a day per phone (or when you tap 🔄): new seasons, next episodes
-  if (tvChecking || !DATA || (!force && localStorage.mtTvChecked === TODAY && !of('show').some(it => it.data.tvmaze && !('runtime' in it.data)))) return;
+  if (tvChecking || !DATA || (!force && localStorage.mtTvChecked === TODAY && !of('show').some(it => it.data.tvmaze && !('genres' in it.data)))) return;
   const shows = of('show').filter(it => it.data.tvmaze);
   if (!shows.length) return force && toast('Add a series first', false);
   tvChecking = true; let changed = 0, failed = 0;
@@ -2235,8 +2239,10 @@ function seriesExtras(shows) {
   const mins = shows.reduce((a, it) => a + watchedEps(it.data) * (nInt(it.data.runtime) || 45), 0);   // 45 min if TVmaze has no length
   const left = shows.filter(it => ['watching', 'caught'].includes(showGroup(it.data, showInfo(it.data))))
     .reduce((a, it) => { const d = it.data, L = showInfo(d).latest; return a + Math.max((d.seasons || []).filter(x => x[0] <= L).reduce((s, x) => s + showAired(d, x[0]), 0) - watchedEps(d), 0); }, 0);
-  return `<div class="card"><label>🎲 What to watch tonight?</label>
-      <div id="tvPick"><button class="b-main" style="width:100%" onclick="pickTonight()">🎲 Pick one for us</button></div></div>
+  return `<div class="card"><label>🎲 What to watch?</label>
+      <div id="tvPick"><div class="pickbtns"><button class="b-main" onclick="pickTonight()">🎲 Pick one of ours</button>
+        <button class="b-sec" onclick="suggestNew()">💡 Something new</button></div>
+        <small class="muted">🎲 picks from what you watch (shows you're in the middle of come up more often). 💡 suggests a new series from the genres you like.</small></div></div>
     <div class="card"><label>📅 Release calendar</label>${cal.map(([x, it, what]) => `<div class="trow" onclick="editShow('${esc(it.id)}')" style="cursor:pointer">
         <span class="calday"><b>${+x.slice(8)}</b>${MON[+x.slice(5, 7) - 1]}</span><div class="t"><b>${esc(it.data.name)}</b><small>${what} · ${esc(niceDay(x))}${daysTo(x) > 1 ? ' · in ' + daysTo(x) + ' days' : ''}</small></div></div>`).join('')
       || '<div class="empty">No episodes coming in the next 2 months.</div>'}
@@ -2269,12 +2275,113 @@ function tonightList() {
 }
 function pickTonight() {
   const list = tonightList(); if (!list.length) return toast('Nothing to pick from: add series to Watching or Watchlist', false);
-  const it = list[Math.floor(Math.random() * list.length)], d = it.data, s = nInt(d.season) || 1, e = nInt(d.episode);
+  // in the middle of it or a new season: 3× more likely than something not started yet; never the last 2 picks again
+  let recent = []; try { recent = JSON.parse(localStorage.mtPickHist || '[]'); } catch (e) {}
+  const pool = list.length > recent.length ? list.filter(it => !recent.includes(it.id)) : list.filter(it => it.id !== recent[0]);
+  const w = it => { const g = showGroup(it.data, showInfo(it.data)); return g === 'new' ? 4 : g === 'watching' ? 3 : 1; };
+  let r = Math.random() * pool.reduce((a, it) => a + w(it), 0), it = pool[pool.length - 1] || list[0];
+  for (const x of pool) { r -= w(x); if (r <= 0) { it = x; break; } }
+  localStorage.mtPickHist = JSON.stringify([it.id, ...recent.filter(x => x !== it.id)].slice(0, Math.min(2, list.length - 1)));
+  const d = it.data, s = nInt(d.season) || 1, e = nInt(d.episode);
   const mx = showAired(d, s), next = mx && e >= mx ? `S${s + 1} · E1` : `S${s} · E${e + 1}`;
   $('tvPick').innerHTML = `<div class="show"><div class="poster">${d.image ? `<img src="${esc(d.image)}" alt="">` : '📺'}</div>
     <div class="t"><b>${esc(d.name)}</b><small>${d.state === 'plan' ? 'Start it: S1 · E1' : 'Next: ' + next}${nInt(d.runtime) ? ' · about ' + nInt(d.runtime) + ' min' : ''}</small></div>
     <button class="btn-s" onclick="pickTonight()">🎲 Again</button></div>`;
   buzz();
+}
+
+// ---------- 💡 something new: series like the ones you watch (TVmaze has no "similar shows", so we score genres) ----------
+const POOL_PAGES = [0, 1, 2, 3, 4, 5, 6, 7, 320, 335, 350, 360];   // early pages = the big popular series, last pages = newer ones
+let sugList = [], sugAt = 0, sugBusy = false;
+async function tvPool(progress) {
+  try { const c = JSON.parse(localStorage.mtTvPool || 'null'); if (c && Date.now() - c.at < 7 * 864e5 && c.list.length) return c.list; } catch (e) {}
+  const out = new Map();
+  for (const [i, p] of POOL_PAGES.entries()) {
+    progress(i, POOL_PAGES.length);
+    try {
+      for (const j of await tvGet('/shows?page=' + p)) {
+        const r = (j.rating || {}).average || 0, w = j.weight || 0;
+        if (r >= 7 && w >= (p > 100 ? 60 : 80) && j.image && !['News', 'Talk Show', 'Sports', 'Game Show'].includes(j.type))
+          out.set(j.id, [j.id, j.name, j.genres || [], r, w, (j.premiered || '').slice(0, 4), j.status || '', j.image.medium, j.language || '', j.type || '', (j.network || j.webChannel || {}).name || '', j.averageRuntime || j.runtime || 0]);
+      }
+    } catch (e) { /* skip a page */ }
+    await new Promise(ok => setTimeout(ok, 300));
+  }
+  const list = [...out.values()];
+  try { localStorage.mtTvPool = JSON.stringify({ at: Date.now(), list }); } catch (e) {}
+  return list;
+}
+function sugFor() {   // whose taste: the filter chip, or the person on this phone (+ what you watch together)
+  const me = $('person').value;
+  return showFilter === 'together' ? { who: '', label: 'you both', test: d => !d.who }
+    : showFilter !== 'all' ? { who: showFilter, label: showFilter, test: d => d.who === showFilter }
+    : { who: me, label: me, test: d => !d.who || d.who === me };
+}
+async function suggestNew() {
+  if (sugBusy) return; sugBusy = true;
+  const box = $('tvPick'), f = sugFor();
+  try {
+    const mine = of('show').filter(it => f.test(it.data) && it.data.tvmaze);
+    if (!mine.length) { box.innerHTML = '<div class="hint">Add a few series you like first: the suggestions come from them.</div>'; return; }
+    for (const it of mine.filter(it => !('genres' in it.data))) {   // older ones: get their genres once
+      box.innerHTML = '<div class="hint">💡 Learning what you like…</div>';
+      try { const fresh = await tvFetch(it.data.tvmaze); const { name, ...rest } = fresh; await saveItem('show', { ...getItem(it.id).data, ...rest }, it.id); } catch (e) {}
+    }
+    const pool = await tvPool((i, n) => { box.innerHTML = `<div class="hint">💡 Looking through TVmaze… ${Math.round(i / n * 100)}%</div>`; });
+    // taste: each genre counts by how much you watched it; dropped series count against
+    const taste = {}, langs = new Set(), types = new Set(), have = new Set(of('show').map(it => Number(it.data.tvmaze)));
+    let nope = []; try { nope = JSON.parse(localStorage.mtTvNope || '[]'); } catch (e) {}
+    for (const it of of('show').filter(it => f.test(it.data))) {
+      const d = getItem(it.id).data, g = showGroup(d, showInfo(d));
+      const w = g === 'stopped' ? -1.5 : 1 + Math.min(watchedEps(d), 40) / 10 + (g === 'done' || g === 'caught' ? 1 : 0);
+      for (const x of d.genres || []) taste[x] = (taste[x] || 0) + w;
+      if (d.language) langs.add(d.language); if (d.type) types.add(d.type);
+    }
+    if (!langs.size) langs.add('English');
+    const top = Object.entries(taste).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]), max = top.length ? top[0][1] : 1;
+    sugList = pool.filter(c => !have.has(c[0]) && !nope.includes(c[0]) && langs.has(c[8]) && (!types.size || types.has(c[9]) || c[9] === 'Scripted'))
+      .map(c => {
+        const gs = c[2], match = gs.reduce((a, g) => a + Math.max(taste[g] || 0, 0) / max, 0) / Math.sqrt(Math.max(gs.length, 1));
+        const bad = gs.some(g => (taste[g] || 0) < 0) ? .6 : 1;
+        return { c, score: (match + .15) * bad * Math.pow(c[3] / 10, 3) * (.75 + c[4] / 400) };
+      })
+      .filter(x => x.score > 0).sort((a, b) => b.score - a.score).slice(0, 30);
+    // a little variety: shuffle within the best ones so "More" brings something different each time
+    for (let i = sugList.length - 1; i > 0; i--) { const j = Math.max(0, i - 3 - Math.floor(Math.random() * 4)); [sugList[i], sugList[j]] = [sugList[j], sugList[i]]; }
+    sugAt = 0; drawSug();
+  } catch (e) { box.innerHTML = '<div class="hint red">Could not reach TVmaze. Check the internet.</div>'; }
+  finally { sugBusy = false; }
+}
+function sugWhy(c) {   // "Drama & Crime, like Tulsa King"
+  const f = sugFor(), mine = of('show').filter(it => f.test(it.data) && (it.data.genres || []).length);
+  let best = null, n = 0;
+  for (const it of mine) { const k = it.data.genres.filter(g => c[2].includes(g)).length; if (k > n) { n = k; best = it; } }
+  const gs = best ? best.data.genres.filter(g => c[2].includes(g)).slice(0, 2) : c[2].slice(0, 2);
+  return gs.length ? `${gs.join(' & ')}${best ? ', like ' + best.data.name : ''}` : 'Very well rated';
+}
+function drawSug() {
+  const f = sugFor(), box = $('tvPick');
+  if (!sugList.length) { box.innerHTML = '<div class="hint">Nothing new found for this taste. Try another filter chip.</div>'; return; }
+  const page = sugList.slice(sugAt, sugAt + 3).length ? sugList.slice(sugAt, sugAt + 3) : (sugAt = 0, sugList.slice(0, 3));
+  box.innerHTML = `<div class="hint" style="margin:0 0 6px">💡 For <b>${esc(f.label)}</b>, based on what ${f.who === '' ? 'you watch together' : esc(f.label) + ' watches'}:</div>`
+    + page.map(({ c }) => `<div class="show sug"><div class="poster"><img src="${esc(c[7])}" alt="" loading="lazy"></div>
+      <div class="t"><b>${esc(c[1])}</b><small>${esc(c[5] || '?')} · ⭐ ${c[3]} · ${esc(c[10] || '')}${c[6] === 'Ended' ? ' · ended' : ''}</small>
+        <small class="why">${esc(sugWhy(c))}</small>
+        <div class="sugbtns"><button class="btn-s" onclick="sugAdd(${c[0]})">＋ Watchlist</button><button class="btn-s ghost" onclick="sugNope(${c[0]})">✕ Not for us</button></div></div></div>`).join('')
+    + `<div class="tools" style="margin-top:8px"><button onclick="sugAt+=3;drawSug()">🔄 Show me others</button><button onclick="pickTonight()">🎲 Pick from ours</button></div>`;
+}
+async function sugAdd(id) {
+  const c = sugList.find(x => x.c[0] === id)?.c; if (!c) return;
+  let data;
+  try { data = await tvFetch(id); } catch (e) { data = { tvmaze: id, name: c[1], image: c[7], status: c[6], genres: c[2], language: c[8], type: c[9], network: c[10] }; }
+  data = { ...data, who: sugFor().who, state: 'plan', season: 1, episode: 0 }; data.known = showInfo(data).latest;
+  itemSave('show', data, null, `📌 ${c[1]} is on the Watchlist`);
+  sugList = sugList.filter(x => x.c[0] !== id); setTimeout(drawSug, 50);
+}
+function sugNope(id) {
+  let nope = []; try { nope = JSON.parse(localStorage.mtTvNope || '[]'); } catch (e) {}
+  localStorage.mtTvNope = JSON.stringify([id, ...nope].slice(0, 300));
+  sugList = sugList.filter(x => x.c[0] !== id); drawSug();
 }
 function quickEp() {   // bottom bar: tick an episode without looking for the series
   const me = $('person').value;
