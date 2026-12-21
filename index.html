@@ -114,6 +114,10 @@
   .goal { padding:12px 0; border-bottom:1px solid var(--line); } .goal:last-of-type { border-bottom:0; }
   .goal .top { display:flex; justify-content:space-between; gap:8px; cursor:pointer; } .goal .top small { color:var(--muted); }
   .goal .sub { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:8px; } .goal .sub small { color:var(--muted); }
+  .mwhat { display:flex; gap:6px; align-items:center; margin-top:8px; } .mwhat input { flex:1; margin:0; }
+  .rbook { background:var(--field); border:1px solid var(--line); border-radius:10px; font-size:18px; padding:8px 10px; color:var(--text); }
+  .rbook.sm { font-size:13px; padding:1px 6px; border-radius:8px; vertical-align:1px; }
+  .rsug { margin-top:8px; } .rsug .chip { font-size:14px; padding:6px 10px; }
   .mrow { font-size:14px; margin-top:3px; } .mrow .tm { color:var(--muted); display:inline-block; min-width:92px; font-variant-numeric:tabular-nums; }
   .mcount { display:flex; align-items:center; gap:12px; margin-bottom:12px; } .mcount span { flex:1; color:var(--muted); }
   .mcount b { min-width:24px; text-align:center; font-size:18px; }
@@ -149,22 +153,23 @@
   #tabs button { font-size:11.5px; }
 
   /* bottom tabs */
-  #tabs { position:fixed; left:0; right:0; bottom:0; background:#141a21ee; backdrop-filter:blur(10px);
+  #tabs { position:fixed; left:0; right:0; bottom:0; background:#141a21;
           border-top:1px solid var(--line); z-index:5; padding:6px 10px calc(6px + env(safe-area-inset-bottom)); }
   #tabs .wrap { display:flex; gap:6px; }
   #tabs button { flex:1; background:none; border:0; color:var(--muted); font-size:12px; padding:6px 0 5px;
                  border-radius:14px; position:relative; }
-  #tabs button span { display:block; font-size:22px; line-height:1.15; filter:grayscale(.6); opacity:.8; }
+  #tabs button span { display:block; font-size:22px; line-height:1.15; opacity:.7; }
+  #tabs button, button, .chip, .irow, .tile { touch-action:manipulation; -webkit-tap-highlight-color:transparent; }
   #tabs button.on { color:var(--text); background:var(--raise); font-weight:600; }
-  #tabs button.on span { filter:none; opacity:1; }
+  #tabs button.on span { opacity:1; }
   #tabs b { position:absolute; top:2px; left:calc(50% + 6px); background:var(--red); color:#fff; font-size:11px;
             border-radius:10px; padding:1px 6px; min-width:18px; }
   #tabs b.blue { background:var(--accent); }
 
   #toast { position:fixed; left:14px; right:14px; bottom:calc(84px + env(safe-area-inset-bottom)); max-width:var(--w);
            margin:0 auto; padding:13px 14px; border-radius:14px; text-align:center; font-weight:600;
-           transform:translateY(200%); transition:transform .25s; z-index:9; }
-  #toast.show { transform:none; }
+           transform:translateY(calc(100% + 140px)); visibility:hidden; transition:transform .25s, visibility 0s .25s; z-index:9; }
+  #toast.show { transform:none; visibility:visible; transition:transform .25s; }
   #toast.ok { background:#14532d; color:#dcfce7; } #toast.err { background:#7f1d1d; color:#fee2e2; }
   #toast .undo { background:#dcfce7; color:#14532d; border:0; border-radius:8px; padding:6px 12px; margin-left:10px; font-weight:700; font-size:14px; }
   #offline { color:var(--orange); font-size:13px; text-align:center; margin:-6px 0 10px; }
@@ -422,10 +427,10 @@ function toast(msg, ok = true, undo = null) {
   const t = $('toast');
   t.innerHTML = esc(msg) + (undo ? ' <button class="undo" onclick="runUndo()">Undo</button>' : '');
   t.className = 'show ' + (ok ? 'ok' : 'err');
-  clearTimeout(t._h); t._h = setTimeout(() => t.className = '', undo ? 5000 : 2600);
+  clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), undo ? 5000 : 2600);
 }
 async function runUndo() {
-  const fn = undoFn; undoFn = null; $('toast').className = '';
+  const fn = undoFn; undoFn = null; $('toast').classList.remove('show');
   if (fn) { try { await fn(); load(); } catch (e) { toast(e.message, false); } }
 }
 const fail = e => { if (e.message !== 'PIN') toast(e.message, false); };
@@ -724,13 +729,14 @@ async function saveTx() {
   if (!(parseFloat(body.amount.replace(/\./g, '').replace(',', '.')) > 0)) { toast('Type the amount', false); $('mAmount').focus(); return; }
   body.amount = body.amount.replace(/\.(?=\d{3}\b)/g, '');   // "1.250,50" -> "1250,50"
   try {
-    if (txEdit.mode === 'new') {
-      const r = await api('/api/add', body);
-      closeMSheet(); addedToast(r);
+    const mode = txEdit.mode, r0 = txEdit.r;
+    closeMSheet();   // no waiting on the sheet
+    if (mode === 'new') {
+      const cat = META.categories.find(c => c.id === body.category_id) || {};
+      addedToast(await send('/api/add', body), { amount: N(body.amount.replace(',', '.')), currency: DATA.summary.currency, category: cat.name, kind: cat.kind, date: body.date });
     } else {
-      const r0 = txEdit.r;
+      toast('✓ Saved', true, () => api('/api/update', txBack(r0)));
       await api('/api/update', Object.assign({ id: r0.id }, body));
-      closeMSheet(); toast('✓ Saved', true, () => api('/api/update', txBack(r0)));
     }
     load();
   } catch (e) { fail(e); }
@@ -969,6 +975,7 @@ async function toggleTask(id) {
   if (t.pending) return toast('This one is still waiting to be sent', false);
   const before = snapshot(t);
   t.done = !t.done; renderTasks();   // feels instant
+  if (navigator.vibrate) navigator.vibrate(8);   // a small tick under the finger
   try {
     const r = await api('/api/task_toggle', { id: t.id, done: !before.done });
     const msg = r.moved_to ? '✓ Done · back ' + niceDay(r.moved_to).toLowerCase() : before.done ? 'Unticked'
@@ -1011,21 +1018,18 @@ function closeSheet() { $('sheet').classList.add('hidden'); editing = null; }
 async function saveTask() {
   if (!editing) return;
   const title = $('eTitle').value.trim(); if (!title) return toast('Write what needs doing', false);
-  const before = snapshot(editing);
-  try {
-    await api('/api/task_save', { id: editing.id, title, person: $('eWho').value, due: $('eDue').value || null,
-                                  repeat: $('eRepeat').value, note: $('eNote').value, list: editing.list });
-    closeSheet(); toast('✓ Saved', true, () => api('/api/task_save', before)); load();
-  } catch (e) { fail(e); }
+  const before = snapshot(editing), t = editing;
+  const body = { id: t.id, title, person: $('eWho').value, due: $('eDue').value || null, repeat: $('eRepeat').value, note: $('eNote').value, list: t.list };
+  Object.assign(t, body); closeSheet(); renderTasks();
+  toast('✓ Saved', true, () => api('/api/task_save', before));
+  try { await api('/api/task_save', body); load(); } catch (e) { fail(e); lastJSON = ''; load(); }
 }
 async function deleteTask() {
   if (!editing) return;
   const t = editing;
-  try {
-    await api('/api/task_delete', { id: t.id }); closeSheet();
-    toast('Deleted', true, () => api('/api/task_save', recreate(t)));
-    load();
-  } catch (e) { fail(e); }
+  closeSheet(); TASKS = TASKS.filter(x => x !== t); renderTasks();
+  toast('Deleted', true, () => api('/api/task_save', recreate(t)));
+  try { await api('/api/task_delete', { id: t.id }); load(); } catch (e) { fail(e); lastJSON = ''; load(); }
 }
 
 // =============================== MORE: bills, meals, goals, meters, car, birthdays, pantry ===============================
@@ -1139,19 +1143,35 @@ function findCat(names, ...words) {
 }
 
 // ---------- saving ----------
-const saveItem = (kind, data, id) => api('/api/item_save', id ? { id, kind, data } : { kind, data });
-const putBack = it => () => api('/api/item_save', { id: it.id, kind: it.kind, data: it.data });
-const removeNew = r => () => api('/api/item_delete', { id: r.item.id });
-async function itemSave(kind, data, it, msg) {
-  try {
-    const r = await saveItem(kind, data, it && it.id);
-    toast(msg || '✓ Saved', true, it ? putBack(it) : removeNew(r));
-    load();
-    return r.item;
-  } catch (e) { fail(e); }
+// Changes show on screen straight away; the PC/cloud gets them in the background (no waiting).
+const newId = () => Date.now().toString(16) + [...crypto.getRandomValues(new Uint8Array(10))].map(b => b.toString(16).padStart(2, '0')).join('');
+function redrawSoon() {
+  cancelAnimationFrame(redrawSoon.h);
+  redrawSoon.h = requestAnimationFrame(() => { renderMore(); if (!$('view-money').classList.contains('hidden')) renderBudget(); });
 }
-async function itemDelete(it) {
-  try { await api('/api/item_delete', { id: it.id }); toast('Deleted', true, putBack(it)); load(); } catch (e) { fail(e); }
+function localPut(kind, data, id) {
+  if (!DATA) return;
+  const items = DATA.items = DATA.items || [], i = items.findIndex(x => String(x.id) === String(id));
+  const it = { id, kind, data, created_at: i >= 0 ? items[i].created_at : new Date().toISOString() };
+  if (i >= 0) items[i] = it; else items.push(it);
+  redrawSoon();
+}
+function localDel(id) { if (DATA && DATA.items) { DATA.items = DATA.items.filter(x => String(x.id) !== String(id)); redrawSoon(); } }
+const saveItem = (kind, data, id) => { id = id || newId(); localPut(kind, data, id); return api('/api/item_save', { id, kind, data }); };
+const delItem = it => { localDel(it.id); return api('/api/item_delete', { id: it.id }); };
+const putBack = it => () => saveItem(it.kind, it.data, it.id);
+const removeNew = r => () => delItem(r.item);
+// on error the screen goes back to what the PC/cloud really has
+const behind = p => p.then(() => load()).catch(e => { fail(e); lastJSON = ''; load(); });
+function itemSave(kind, data, it, msg) {
+  const id = (it && it.id) || newId();
+  behind(saveItem(kind, data, id));
+  toast(msg || '✓ Saved', true, it ? putBack(it) : () => delItem({ id }));
+  return { id, kind, data };
+}
+function itemDelete(it) {
+  behind(delItem(it));
+  toast('Deleted', true, putBack(it));
 }
 
 // ---------- one form for everything: fields = [key, label, type, extra] ----------
@@ -1345,7 +1365,8 @@ function secMeals() {
   let days = '';
   for (let i = 0; i < 7; i++) {
     const iso = addDays(TODAY, i), ms = dayMeals(iso, who);
-    const parts = ms.map(m => `<div class="mrow"><span class="tm">${esc(span(m.data))}</span><b>${esc(m.data.slot || 'Meal')}</b>${m.data.title ? ' · ' + esc(m.data.title) : ''}</div>`).join('');
+    const parts = ms.map(m => { const r = dishes(m.data.title).map(recipeByName).find(Boolean);
+      return `<div class="mrow"><span class="tm">${esc(span(m.data))}</span><b>${esc(m.data.slot || 'Meal')}</b>${m.data.title ? ' · ' + withIcons(m.data.title) : ''}${r ? ` <button class="rbook sm" onclick="event.stopPropagation();editRecipe('${esc(r.id)}')" title="Open the recipe">📖</button>` : ''}</div>`; }).join('');
     days += `<div class="irow" onclick="editDay('${iso}')"><div class="t">${i === 0 ? '<b>Today</b>' : esc(niceDay(iso))}${ms.length ? ` <small style="display:inline">· ${ms.length} meal${ms.length > 1 ? 's' : ''}</small>` : ''}
       ${parts || '<small>Tap to plan</small>'}</div><span class="go">›</span></div>`;
   }
@@ -1408,9 +1429,36 @@ function dayRowsHtml() {
   <div class="mcount"><span>Meals this day</span><button class="qty" onclick="setMealCount(-1)">−</button><b>${dayRows.length}</b><button class="qty" onclick="setMealCount(1)">+</button></div>`
     + dayRows.map((r, i) => `<div class="mslot"><div class="mhead"><input id="ms_name_${i}" value="${esc(r[0])}" placeholder="Meal ${i + 1}" oninput="dayRows[${i}][0]=this.value">
       <input id="ms_from_${i}" class="tm" inputmode="numeric" placeholder="07:30" value="${esc(r[1])}" oninput="dayRows[${i}][1]=this.value" onblur="this.value=hm(this.value)||this.value;dayRows[${i}][1]=this.value"><span>–</span><input id="ms_to_${i}" class="tm" inputmode="numeric" placeholder="08:00" value="${esc(r[2])}" oninput="dayRows[${i}][2]=this.value" onblur="this.value=hm(this.value)||this.value;dayRows[${i}][2]=this.value"></div>
-      <input id="ms_title_${i}" list="dl_recipes" value="${esc(r[3])}" placeholder="What (optional)" oninput="dayRows[${i}][3]=this.value" autocomplete="off"></div>`).join('')
+      <div class="mwhat"><input id="ms_title_${i}" value="${esc(r[3])}" placeholder="What: type, or 📖 pick a recipe" autocomplete="off"
+        onfocus="recSug(${i})" oninput="dayRows[${i}][3]=this.value;recSug(${i})" onblur="setTimeout(()=>hideSug(${i}),200)">
+        ${of('recipe').length ? `<button class="rbook" onpointerdown="event.preventDefault()" onclick="recSug(${i},true)" title="Pick a recipe">📖</button>` : ''}</div>
+      <div class="chips rsug hidden" id="rs_${i}"></div></div>`).join('')
     + `<label>Repeat this plan</label><select onchange="dayRepeat=this.value">${Object.entries(REPEAT_PLAN).map(([k, l]) => `<option value="${k}" ${k === dayRepeat ? 'selected' : ''}>${l}</option>`).join('')}</select>`
-    + `<datalist id="dl_recipes">${of('recipe').map(r => `<option value="${esc(r.data.name)}">`).join('')}</datalist>`;
+    ;
+}
+// ---------- recipe suggestions under a meal's "What" box ----------
+const dishes = t => String(t || '').split('+').map(x => x.trim()).filter(Boolean);
+const recipeByName = name => of('recipe').find(r => fold(r.data.name || '') === fold(name));
+const withIcons = t => dishes(t).map(d => { const r = recipeByName(d); return esc(r ? (r.data.icon || '🍽') + ' ' + d : d); }).join(' + ');
+function recSug(i, all) {
+  const box = $('rs_' + i); if (!box) return;
+  const q = fold((dayRows[i][3] || '').split('+').pop().trim());
+  const recs = of('recipe').filter(r => r.data.name).sort((a, b) => !!b.data.fav - !!a.data.fav || fold(a.data.name).localeCompare(fold(b.data.name)));
+  let list = all ? recs : recs.filter(r => !q || fold(r.data.name).includes(q));
+  if (!all && list.length === 1 && fold(list[0].data.name) === q) list = [];   // already picked
+  if (!all) list = list.slice(0, 8);
+  box.innerHTML = list.map(r => `<button class="chip" onpointerdown="event.preventDefault()" onclick="pickRec(${i},'${esc(r.id)}')">${esc(r.data.icon || '🍽')} ${esc(r.data.name)}${r.data.fav ? ' ⭐' : ''}</button>`).join('');
+  box.classList.toggle('hidden', !list.length);
+  if (all) $('ms_title_' + i).focus();
+}
+function hideSug(i) { const b = $('rs_' + i); if (b) b.classList.add('hidden'); }
+function pickRec(i, id) {
+  const r = getItem(id); if (!r) return;
+  const cur = (dayRows[i][3] || '').trim();
+  // "Soup +" or "Soup + sa" -> "Soup + Salad"; otherwise the box gets the recipe
+  dayRows[i][3] = cur.includes('+') ? cur.replace(/\+[^+]*$/, '').trim() + ' + ' + r.data.name : r.data.name;
+  $('ms_title_' + i).value = dayRows[i][3];
+  hideSug(i);
 }
 function setMealCount(step) {
   if (step < 0 && dayRows.length) dayRows.pop();
@@ -1424,7 +1472,7 @@ function editDay(iso) {
                       : mealTemplate(iso, who).map(t => [t[0], t[1], t[2], '']);
   openSheet({
     title: 'Meals · ' + niceDay(iso) + ' · ' + whoName(who), fields: [],
-    note: (ex.length ? '' : 'Times are copied from your nearest planned day. ') + 'Write a recipe name and 🛒 Shop for this week adds its ingredients.',
+    note: (ex.length ? '' : 'Times are copied from your nearest planned day. ') + 'Tap 📖 to pick a recipe (Soup + Salad works too). 🛒 Shop for this week adds their ingredients.',
     onSave: async () => {
       const rows = dayRows.map(r => [r[0].trim(), hm(r[1]), hm(r[2]), r[3].trim()]);
       const wrong = dayRows.findIndex(r => (r[1].trim() && !hm(r[1])) || (r[2].trim() && !hm(r[2])));
@@ -1436,13 +1484,14 @@ function editDay(iso) {
       if (theirs.length && !confirm(`${whoName(to)} already has a plan for this day. Replace it?`)) return false;
       try {
         const jobs = [], undo = [];
-        for (const m of theirs) jobs.push(api('/api/item_delete', { id: m.id }).then(() => undo.push(putBack(m))));
+        closeISheet();   // the plan shows at once; saving continues in the background
+        for (const m of theirs) jobs.push(delItem(m).then(() => undo.push(putBack(m))));
         rows.forEach((r, i) => {
           const m = ex[i], data = { date: iso, person: to, n: i + 1, slot: r[0] || 'Meal ' + (i + 1), from: r[1], to: r[2], title: r[3] };
           if (m && JSON.stringify(m.data) === JSON.stringify(data)) return;
           jobs.push(saveItem('meal', data, m && m.id).then(res => undo.push(m ? putBack(m) : removeNew(res))));
         });
-        for (const m of ex.slice(rows.length)) jobs.push(api('/api/item_delete', { id: m.id }).then(() => undo.push(putBack(m))));
+        for (const m of ex.slice(rows.length)) jobs.push(delItem(m).then(() => undo.push(putBack(m))));
         let copied = 0;
         const targets = dayRepeat === 'daily' ? [1, 2, 3, 4, 5, 6].map(k => addDays(iso, k)) : dayRepeat === 'weekly' ? [7, 14, 21, 28].map(k => addDays(iso, k)) : [];
         for (const d of targets) {
@@ -1477,7 +1526,7 @@ function shopWeek() {
   const recipes = {}; for (const r of of('recipe')) recipes[fold(r.data.name || '')] = r;
   const names = [];
   for (const m of of('meal')) {
-    if (m.data.date >= TODAY && m.data.date <= addDays(TODAY, 7)) { const r = recipes[fold(m.data.title || '')]; if (r) names.push(...ingr(r.data.ingredients)); }
+    if (m.data.date >= TODAY && m.data.date <= addDays(TODAY, 7)) for (const d of dishes(m.data.title)) { const r = recipes[fold(d)]; if (r) names.push(...ingr(r.data.ingredients)); }
   }
   if (!names.length) return toast('Plan meals using your recipe names first', false);
   addShopItems(names);
@@ -1590,7 +1639,7 @@ function editCar(id) {
       ['last_service_km', 'Last service at (km)', 'num'], ['last_service_date', 'Last service date', 'date']],
     note: 'RCA, ITP and rovinietă go in 📅 Bills & renewals, so they get reminders too.',
     onSave: async out => {
-      const item = await itemSave('car', { ...vals, ...out, name: out.name || 'Car' }, it);
+      const item = itemSave('car', { ...vals, ...out, name: out.name || 'Car' }, it);
       if (item) { carId = item.id; localStorage.mtCar = carId; }
     },
     onDelete: it ? () => itemDelete(it) : null,
