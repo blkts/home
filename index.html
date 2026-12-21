@@ -226,6 +226,14 @@
   .wk { display:grid; grid-template-columns:auto repeat(7, 1fr); gap:4px 3px; align-items:center; text-align:center; } .wk small { color:var(--muted); font-size:11px; }
   .wkc { background:var(--raise); border-radius:8px; padding:4px 0; font-size:16px; line-height:18px; } .wkc small { display:block; font-size:10px; }
   .wwd > small { display:block; color:var(--muted); font-size:12px; margin:4px 0 2px; }
+  .hatiles { display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-bottom:8px; }
+  .hat { display:flex; gap:8px; align-items:center; background:var(--raise); border-radius:12px; padding:8px 10px; }
+  .hat span { font-size:20px; } .hat small { display:block; color:var(--muted); font-size:11.5px; line-height:14px; } .hat b { font-size:15px; }
+  .hat.on { box-shadow:inset 0 0 0 1px rgba(251,191,36,.5); }
+  .habtns { display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-bottom:6px; }
+  .habtns button { display:flex; flex-direction:column; align-items:center; gap:2px; padding:10px 6px; background:var(--raise); color:var(--text); border:1px solid var(--line); border-radius:12px; font-size:13.5px; font-weight:600; }
+  .habtns button span { font-size:20px; } .habtns button.on { border-color:rgba(251,191,36,.6); }
+  .habtns button.arm { background:var(--accent); border-color:var(--accent); color:#fff; } .habtns button small { font-size:11px; font-weight:500; }
   .shopseg { margin:0 0 12px; } .shopseg button { font-weight:600; }
   #homeQ { margin-bottom:6px; } .lowdot { font-style:normal; font-size:11px; background:rgba(251,191,36,.2); color:#fde68a; border-radius:8px; padding:1px 6px; margin-left:3px; } .onlist { flex:none; font-size:12px; color:var(--green); width:40px; text-align:center; } .qty.tolist { font-size:16px; }
   .tvres { margin-top:10px; max-height:52vh; overflow-y:auto; }
@@ -2679,6 +2687,7 @@ function renderToday() {
   <div class="qacts"><button onclick="quickAdd('money')">💸<span>Expense</span></button><button onclick="quickAdd('todo')">✅<span>Task</span></button>
     <button onclick="quickAdd('shop')">🛒<span>Shopping</span></button><button onclick="editDay(TODAY)">🍽<span>Meals</span></button></div>
   ${whoWhereCard()}
+  ${haCard()}
   ${useSoonCard()}
   <div class="card"><label>🍽 Meals today${meals.length ? '' : ''}</label>${mealHtml || `<div class="empty">Nothing planned. <a href="#" onclick="showTab('more');openSec('meals');return false">Plan today</a></div>`}</div>
   ${due.length ? `<div class="card"><label>🔔 Needs attention</label>${due.map(e => `<div class="trow"><span style="font-size:20px">${e.icon}</span><div class="t">${esc(e.text)}<small class="${e.late ? 'red' : ''}">${esc(niceDay(e.date))}</small></div>
@@ -3087,6 +3096,36 @@ function renderTaskLinked() {   // Tasks: what Home care & Health need in the ne
     ${xs.map(({ it, nx, kind }) => `<div class="trow"><span style="font-size:20px">${it.data.icon || (kind === 'care' ? '🔧' : '🩺')}</span><div class="t">${esc(it.data.name)}${it.data.who ? ` <span class="who" style="--pc:${personColor(it.data.who)}">${esc(it.data.who)}</span>` : ''}
       <small class="${nx < TODAY ? 'red' : ''}">${nx <= TODAY ? (nx < TODAY ? 'late since ' + esc(niceDay(nx, false).toLowerCase()) : 'today') : esc(niceDay(nx))}</small></div>
       ${kind === 'care' ? `<button class="btn-s" onclick="careDone('${esc(it.id)}')">✓ Done</button>` : `<button class="btn-s" onclick="bookCheck('${esc(it.id)}')">📅 Book</button>`}</div>`).join('')}</div>` : '';
+}
+// ---------- 🏠 smart home: what you picked in Home Assistant (on the PC) ----------
+let haArm = '';
+function haCard() {
+  const it = of('ha')[0]; if (!it) return '';
+  const d = it.data, st = d.states || {}, bs = d.buttons || [], ss = d.status || [];
+  if (!bs.length && !ss.length) return '';
+  const age = d.updated ? (Date.now() - new Date(d.updated).getTime()) / 60000 : 1e9;
+  const foot = age > 15 ? `<small class="orange">⚠️ The PC seems to be off: ${d.updated ? 'values from ' + esc(niceDay(d.updated.slice(0, 10), false).toLowerCase()) + ' ' + esc(d.updated.slice(11, 16)) : 'no values yet'}. Buttons run when it is back.</small>`
+    : d.ok === false ? `<small class="red">⚠️ ${esc(d.msg || 'Home Assistant does not answer')}</small>` : `<small class="muted">Updated ${age < 1.5 ? 'just now' : Math.round(age) + ' min ago'}${d.last ? ` · last: ${esc((bs.find(b => b.id === d.last.id) || {}).name || '')}${d.last.by ? ' by ' + esc(d.last.by) : ''}` : ''}</small>`;
+  return `<div class="card"><label>🏠 Smart home</label>
+    ${ss.length ? `<div class="hatiles">${ss.map(x => { const v = st[x.id] || {};
+      return `<div class="hat ${v.on ? 'on' : ''}"><span>${esc(x.icon || '📟')}</span><div><small>${esc(x.name)}</small><b>${esc(v.s ?? '…')}</b></div></div>`; }).join('')}</div>` : ''}
+    ${bs.length ? `<div class="habtns">${bs.map(x => { const v = st[x.id] || {};
+      return `<button class="${haArm === x.id ? 'arm' : ''} ${v.on ? 'on' : ''}" onclick="haPress('${esc(x.id)}')"><span>${esc(x.icon || '▶️')}</span>${esc(x.name)}${haArm === x.id ? '<small>tap again to run</small>' : ''}</button>`; }).join('')}</div>` : ''}
+    ${foot}</div>`;
+}
+async function haPress(id) {   // two taps, so a pocket tap never turns the heating on
+  const it = of('ha')[0], b = it && (it.data.buttons || []).find(x => x.id === id); if (!b) return;
+  clearTimeout(haPress.t);
+  if (haArm !== id) { haArm = id; renderToday(); haPress.t = setTimeout(() => { haArm = ''; renderToday(); }, 3500); return; }
+  haArm = ''; buzz(); renderToday();
+  if (!IS_CLOUD) {   // at home: the PC runs it now
+    try { await api('/api/ha_run', { entity: id, person: $('person').value }); toast('✓ ' + b.name, true); lastJSON = ''; load(); }
+    catch (e) { fail(e); }
+    return;
+  }
+  behind(saveItem('harun', { entity: id, by: $('person').value, at: Date.now() }));
+  toast(`📨 ${b.name}: sent home, it runs in a few seconds`, true);
+  setTimeout(() => { lastJSON = ''; load(); }, 7000);
 }
 function useSoonCard() {   // pantry food that goes off in the next 3 days, and what you could cook with it
   const soon = of('pantry').filter(p => p.data.expires && N(p.data.qty) > 0 && daysTo(p.data.expires) <= 3).sort((a, b) => a.data.expires.localeCompare(b.data.expires));
