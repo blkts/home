@@ -139,6 +139,20 @@
   .mslot input { margin-bottom:0; } .mslot > input { margin-top:8px; }
   .mhead { display:flex; align-items:center; gap:6px; } .mhead input:first-child { flex:1; min-width:0; }
   .selchips { margin:0 0 12px; gap:7px; } .selchips .chip { padding:8px 13px; font-size:14.5px; }
+  .meter .mtop { display:flex; align-items:center; gap:12px; } .meter .mtop .t { flex:1; min-width:0; cursor:pointer; }
+  .meter .mtop .t b { font-size:17px; } .meter .mtop .t small { display:block; color:var(--muted); font-size:13px; }
+  .mic, .bic { flex:none; width:42px; height:42px; border-radius:13px; display:flex; align-items:center; justify-content:center; font-size:22px;
+               background:color-mix(in srgb, var(--mc, #4f8cff) 16%, transparent); border:1px solid color-mix(in srgb, var(--mc, #4f8cff) 30%, transparent); }
+  .bic { width:36px; height:36px; font-size:18px; border-radius:11px; --mc:#64748b; }
+  .muse { margin-top:12px; font-size:14px; color:var(--muted); } .muse b { color:var(--text); }
+  .mbars { display:flex; align-items:flex-end; gap:6px; height:70px; margin-top:10px; }
+  .mbars .mb { flex:1; height:100%; display:flex; flex-direction:column; justify-content:flex-end; align-items:center; gap:3px; }
+  .mbars .mb span { width:100%; max-width:34px; border-radius:6px 6px 3px 3px; background:color-mix(in srgb, var(--mc) 35%, #1b2430); }
+  .mbars .mb.last span { background:linear-gradient(180deg, var(--mc), color-mix(in srgb, var(--mc) 50%, #000)); box-shadow:0 0 12px -4px var(--mc); }
+  .mbars .mb small { font-size:10.5px; color:var(--muted); }
+  .mdue { margin-top:10px; font-size:13.5px; color:var(--muted); } .mdue.orange { color:var(--orange); } .mdue.green { color:var(--green); }
+  .billsum { display:grid; grid-template-columns:1fr 1fr; gap:10px; } .billsum > div { background:rgba(255,255,255,.03); border-radius:12px; padding:10px 12px; }
+  .billsum small { display:block; color:var(--muted); font-size:12px; } .billsum b { display:block; font-size:19px; margin:2px 0; }
   .mdel { flex:none; width:36px; height:38px; background:rgba(248,113,113,.12); border:1px solid rgba(248,113,113,.25);
           border-radius:10px; font-size:15px; font-weight:800; color:var(--red); padding:0; margin-left:2px; }
   .mdel:active { background:rgba(248,113,113,.3); }
@@ -1253,7 +1267,17 @@ const LOGT = { fuel: '⛽ Fuel', service: '🔧 Service', repair: '🛠 Repair',
 const BILL_PRESETS = [['Rent', 'monthly'], ['Electricity', 'monthly'], ['Gas', 'monthly'], ['Water', 'monthly'], ['Internet / TV', 'monthly'],
   ['Phone', 'monthly'], ['Car insurance (RCA)', 'yearly'], ['Car inspection (ITP)', 'yearly'], ['Rovinieta', 'yearly'],
   ['Home insurance (PAD)', 'yearly'], ['ID card expires', ''], ['Passport expires', ''], ['Driving licence expires', '']];
-const METER_PRESETS = [['Water', 'm³'], ['Gas', 'm³'], ['Electricity', 'kWh']];
+const METER_PRESETS = [['Water', 'm³'], ['Hot water', 'm³'], ['Gas', 'm³'], ['Electricity', 'kWh'], ['Heating', 'Gcal']];
+const ICON_RULES = [[/electric|curent|energie|lumina|enel|kwh/, '⚡'], [/apa calda|hot water|caldura|heat|termo|incalzire|gcal|radiator/, '♨️'],
+  [/water|\bapa\b|canal/, '💧'], [/\bgas\b|\bgaz/, '🔥'], [/internet|wifi|\bdigi\b|\brcs\b|\btv\b|cablu/, '🌐'], [/phone|telefon|mobil/, '📱'],
+  [/rent|chirie|\brata\b|mortgage|ipotec|intretinere|admin/, '🏠'], [/\brca\b|casco|asigur|insurance/, '🛡️'], [/\bitp\b|rovinieta|\bcar\b|masina|service|auto/, '🚗'],
+  [/\bid\b|buletin|pasaport|passport|permis|licen/, '🪪'], [/netflix|spotify|hbo|disney|youtube|prime|subscri|abonament/, '📺'], [/gym|\bsala\b|fitness/, '🏋️'],
+  [/school|scoala|gradinita|daycare/, '🎒'], [/bank|credit|loan|imprumut/, '🏦'], [/\btax|impozit|\btaxa/, '🧾'], [/fridge|frigider/, '🧊'],
+  [/freezer|congelator/, '❄️'], [/pantry|camara|dulap/, '🥫'], [/bathroom|baie/, '🧴']];
+const guessIcon = (name, fb = '') => { const f = fold(name || ''); for (const [re, ic] of ICON_RULES) if (re.test(f)) return ic; return fb; };
+const METER_ICONS = ['⚡', '💧', '♨️', '🔥', '🚿', '🔢'];
+const METER_TINT = { '⚡': '#facc15', '💧': '#38bdf8', '♨️': '#ef4444', '🔥': '#f97316', '🚿': '#22d3ee' };
+const meterIcon = d => d.icon || guessIcon(d.name + ' ' + (d.unit || ''), '🔢');
 const SECTIONS = [['plan', '💼', 'Money planner', 'Planner'], ['bills', '📅', 'Bills & renewals', 'Bills'], ['meals', '🍽', 'Meals & recipes', 'Meals'],
   ['goals', '🎯', 'Savings goals', 'Goals'], ['pantry', '🥫', 'Pantry', 'Pantry'], ['car', '🚗', 'Car', 'Car'],
   ['meters', '🔢', 'Meter readings', 'Meters'], ['birthdays', '🎂', 'Birthdays', 'Birthdays'], ['notes', '📝', 'Notes for Claude', 'Notes']];
@@ -1504,9 +1528,15 @@ function tileInfo(k) {
 // ---------- 📅 bills & renewals ----------
 function secBills() {
   const bills = of('bill').sort((a, b) => (!!a.data.done - !!b.data.done) || String(a.data.due || '9').localeCompare(String(b.data.due || '9')));
-  return `<div class="card">${bills.length ? bills.map(b => {
+  const ym = TODAY.slice(0, 7), endM = addDays(addMonths(ym + '-01', 1), -1);
+  const toPay = bills.filter(b => !b.data.done && b.data.due && b.data.due <= endM && N(b.data.amount));
+  const paid = bills.filter(b => String(b.data.paid || '').slice(0, 7) === ym && N(b.data.amount));
+  const sum = l => l.reduce((t, b) => t + N(b.data.amount), 0);
+  const head = bills.length ? `<div class="card billsum"><div><small>Still to pay this month</small><b class="${toPay.length ? '' : 'green'}">${money(sum(toPay), cur())}</b><small>${toPay.length} bill${toPay.length === 1 ? '' : 's'}${toPay.some(b => daysTo(b.data.due) < 0) ? ' · <span class="red">some late</span>' : ''}</small></div>
+    <div><small>Paid this month</small><b>${money(sum(paid), cur())}</b><small>${paid.length} bill${paid.length === 1 ? '' : 's'}</small></div></div>` : '';
+  return `${head}<div class="card">${bills.length ? bills.map(b => {
     const d = b.data, n = d.due ? daysTo(d.due) : null, late = !d.done && n !== null && n < 0, soon = !d.done && n !== null && n <= N(d.remind, 7);
-    return `<div class="irow ${d.done ? 'done' : ''}"><div class="t" onclick="editBill('${esc(b.id)}')">${esc(d.name)}
+    return `<div class="irow ${d.done ? 'done' : ''}"><span class="bic">${d.icon || guessIcon(d.name, '🧾')}</span><div class="t" onclick="editBill('${esc(b.id)}')">${esc(d.name)}
       <small class="${late ? 'red' : soon ? 'orange' : ''}">${d.done ? '✓ done' + (d.paid ? ' · paid ' + esc(niceDay(d.paid, false).toLowerCase()) : '') : (d.due ? esc(niceDay(d.due)) : '')}${d.repeat ? ' · ' + BILL_REP[d.repeat].toLowerCase() : ''}</small></div>
       <div class="r">${N(d.amount) ? money(N(d.amount), cur()) : ''}</div>${d.done ? '' : `<button class="btn-s" onclick="payBill('${esc(b.id)}')">✓ Paid</button>`}</div>`;
   }).join('') : '<div class="empty">Add your bills and things that expire (RCA, ITP, ID…). They show in Coming up before they are due.</div>'}</div>
@@ -1792,25 +1822,32 @@ function goalMoney(id) {
 
 // ---------- 🔢 meter readings ----------
 function secMeters() {
-  return `<div class="card"><span class="lbl">Add a meter</span><div class="chips">${METER_PRESETS.map(([n], i) => `<button class="chip" onclick="editMeter(null,${i})">＋ ${n}</button>`).join('')}
+  return `<div class="card"><span class="lbl">Add a meter</span><div class="chips">${METER_PRESETS.map(([n, u], i) => `<button class="chip" onclick="editMeter(null,${i})">${guessIcon(n + ' ' + u, '🔢')} ${n}</button>`).join('')}
     <button class="chip" onclick="editMeter(null,-1)">＋ Other</button></div></div>
-  <div class="card">${of('meter').map(m => {
-    const d = m.data, st = meterStats(d), u = esc(d.unit || ''), due = meterDue(d);
-    return `<div class="irow"><div class="t" onclick="editMeter('${esc(m.id)}')">${esc(d.name)}
-      <small>${st.last ? `${fmtN(st.last.value)} ${u} · ${esc(niceDay(st.last.date, false).toLowerCase())}` : 'no readings yet'}${st.use != null ? ` · used ${fmtN(st.use)} ${u}` : ''}${st.high ? ' · <b class="red">⚠ high</b>' : ''}
-      <br><span class="${due && daysTo(due) <= 3 ? 'orange' : ''}">${due ? 'send by ' + esc(niceDay(due, false).toLowerCase()) : '✓ read this month'}</span></small></div>
-      <button class="btn-s" onclick="addReading('${esc(m.id)}')">＋ Reading</button></div>`;
-  }).join('') || '<div class="empty">Add your water, gas and electricity meters. You get a reminder before the day you send readings.</div>'}</div>`;
+  ${of('meter').map(m => {
+    const d = m.data, st = meterStats(d), u = esc(d.unit || ''), due = meterDue(d), ic = meterIcon(d), tint = METER_TINT[ic] || '#4f8cff';
+    const uses = []; for (let i = 1; i < st.rd.length; i++) uses.push([st.rd[i].date, N(st.rd[i].value) - N(st.rd[i - 1].value)]);
+    const lastSix = uses.slice(-6), max = Math.max(...lastSix.map(x => x[1]), 1), price = N(d.price);
+    const bars = lastSix.length >= 2 ? `<div class="mbars">${lastSix.map(([dt, v], i) => `<div class="mb ${i === lastSix.length - 1 ? 'last' : ''}" title="${fmtN(v)} ${u}"><span style="height:${Math.max(6, Math.round(v / max * 100))}%"></span><small>${MON[+dt.slice(5, 7) - 1]}</small></div>`).join('')}</div>` : '';
+    const dueTxt = due ? (daysTo(due) < 0 ? 'late: send it now' : daysTo(due) === 0 ? 'send it today' : 'send by ' + niceDay(due, false).toLowerCase()) : '✓ read this month';
+    return `<div class="card meter" style="--mc:${tint}"><div class="mtop"><span class="mic">${ic}</span>
+      <div class="t" onclick="editMeter('${esc(m.id)}')"><b>${esc(d.name)}</b><small>${st.last ? `${fmtN(st.last.value)} ${u} · ${esc(niceDay(st.last.date, false).toLowerCase())}` : 'no readings yet'}</small></div>
+      <button class="btn-s" onclick="addReading('${esc(m.id)}')">＋ Reading</button></div>
+      ${st.use != null ? `<div class="muse"><b>${fmtN(st.use)} ${u}</b> used last time${price ? ` · ≈ ${money(st.use * price, cur())}` : ''}${st.avg ? ` · usual ${fmtN(Math.round(st.avg * 10) / 10)}` : ''}${st.high ? ' <b class="red">⚠ high</b>' : ''}</div>` : ''}
+      ${bars}<div class="mdue ${due && daysTo(due) <= 3 ? 'orange' : due ? '' : 'green'}">${due ? '📅 ' : ''}${esc(dueTxt)}${d.note ? ` · <span class="muted">${esc(d.note)}</span>` : ''}</div></div>`;
+  }).join('') || '<div class="card"><div class="empty">Add your water, gas and electricity meters. You get a reminder before the day you send readings.</div></div>'}`;
 }
 function editMeter(id, pi) {
   const it = id ? getItem(id) : null;
   const vals = it ? { ...it.data } : (pi >= 0 ? { name: METER_PRESETS[pi][0], unit: METER_PRESETS[pi][1], day: 25 } : { day: 25 });
   openSheet({
     title: it ? 'Edit meter' : 'New meter', values: vals,
-    fields: [['name', 'Name', 'text'], ['unit', 'Unit', 'combo', ['m³', 'kWh', 'Gcal']], ['day', 'Send the reading on day (of the month)', 'num'], ['note', 'Note (client code, how to send it…)', 'text']],
+    fields: [['name', 'Name', 'text'], ['icon', 'Picture', 'emoji', [meterIcon(vals)].concat(METER_ICONS.filter(x => x !== meterIcon(vals)))], ['unit', 'Unit', 'combo', ['m³', 'kWh', 'Gcal']],
+      ['day', 'Send the reading on day (of the month)', 'num'], ['price', 'Price per unit (optional, shows the cost)', 'num'], ['note', 'Note (client code, how to send it…)', 'text']],
     onSave: out => {
       if (!out.name) return toast('Give it a name', false), false;
       out.day = Math.min(Math.max(Math.round(N(out.day, 25)) || 25, 1), 31);
+      if (out.price === '' || out.price == null) delete out.price;
       return itemSave('meter', { ...vals, ...out }, it);
     },
     onDelete: it ? () => itemDelete(it) : null,
@@ -1934,7 +1971,7 @@ function secPantry() {
   let html = '', place = null;
   for (const p of items) {
     const d = p.data, low = N(d.qty) <= N(d.min), n = d.expires ? daysTo(d.expires) : null;
-    if (d.place !== place) { place = d.place; html += `<div class="group">${esc((place || 'Other').toUpperCase())}</div>`; }
+    if (d.place !== place) { place = d.place; html += `<div class="group">${guessIcon(place || '', '📦')} ${esc((place || 'Other').toUpperCase())}</div>`; }
     const state = [n !== null ? `<span class="${n < 0 ? 'red' : n <= 3 ? 'orange' : ''}">${n < 0 ? 'expired' : 'expires ' + esc(niceDay(d.expires, false).toLowerCase())}</span>` : '',
       low ? '<span class="orange">running low</span>' : ''].filter(Boolean).join(' · ');
     html += `<div class="irow"><div class="t" onclick="editPantry('${esc(p.id)}')">${esc(d.name)}${state ? `<small>${state}</small>` : ''}</div>
