@@ -138,6 +138,10 @@
   .mslot { border:1px solid var(--line); border-radius:14px; padding:10px; margin-bottom:10px; }
   .mslot input { margin-bottom:0; } .mslot > input { margin-top:8px; }
   .mhead { display:flex; align-items:center; gap:6px; } .mhead input:first-child { flex:1; min-width:0; }
+  .mdel { flex:none; background:none; border:0; font-size:17px; padding:6px 2px 6px 4px; opacity:.75; }
+  .mrow .x { background:none; border:0; color:var(--muted); font-size:15px; padding:0 4px; float:right; }
+  .trow .who { display:inline-block; font-size:11.5px; font-weight:700; padding:1px 8px; border-radius:10px; margin-left:6px;
+               background:rgba(255,255,255,.07); color:var(--muted); vertical-align:1px; } .trow .who.me { background:rgba(79,140,255,.2); color:#9cc0ff; }
   .mhead input.tm { width:72px; padding:10px 6px; text-align:center; font-variant-numeric:tabular-nums; } .mhead span { color:var(--muted); }
   .rgrid { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:4px; }
   .rcard { background:var(--field); border:1px solid var(--line); border-radius:16px; padding:12px; display:flex; flex-direction:column; gap:3px; cursor:pointer; }
@@ -1347,7 +1351,7 @@ function openSheet({ title, fields, values = {}, onSave, onDelete, note }) {
     return `<label>${esc(label)}</label>${w}`;
   }).join('');
   $('iNote').textContent = note || '';
-  $('iDel').classList.toggle('hidden', !onDelete);
+  $('iDel').classList.toggle('hidden', !onDelete); $('iDel').textContent = 'Delete';
   $('iSheet').classList.remove('hidden');
   const first = $('iBody').querySelector('input:not([type=checkbox]),textarea');
   if (first && !values[fields[0][0]]) setTimeout(() => first.focus(), 60);
@@ -1521,7 +1525,7 @@ function secMeals() {
   for (let i = 0; i < 7; i++) {
     const iso = addDays(TODAY, i), ms = dayMeals(iso, who);
     const parts = ms.map(m => { const r = dishes(m.data.title).map(recipeByName).find(Boolean);
-      return `<div class="mrow"><span class="tm">${esc(span(m.data))}</span><b>${esc(m.data.slot || 'Meal')}</b>${m.data.title ? ' · ' + withIcons(m.data.title) : ''}${r ? ` <button class="rbook sm" onclick="event.stopPropagation();openCook('${esc(r.id)}')" title="Open the recipe">📖</button>` : ''}</div>`; }).join('');
+      return `<div class="mrow"><span class="tm">${esc(span(m.data))}</span><b>${esc(m.data.slot || 'Meal')}</b>${m.data.title ? ' · ' + withIcons(m.data.title) : ''}${r ? ` <button class="rbook sm" onclick="event.stopPropagation();openCook('${esc(r.id)}')" title="Open the recipe">📖</button>` : ''}<button class="x" onclick="event.stopPropagation();delMeal('${esc(m.id)}')" title="Remove this meal">✕</button></div>`; }).join('');
     days += `<div class="irow" onclick="editDay('${iso}')"><div class="t">${i === 0 ? '<b>Today</b>' : esc(niceDay(iso))}${ms.length ? ` <small style="display:inline">· ${ms.length} meal${ms.length > 1 ? 's' : ''}</small>` : ''}
       ${parts || '<small>Tap to plan</small>'}</div><span class="go">›</span></div>`;
   }
@@ -1587,7 +1591,7 @@ function dayRowsHtml() {
   return `<label>Whose plan</label><select onchange="dayWho=this.value">${opts.map(p => `<option value="${esc(p)}" ${p === dayWho ? 'selected' : ''}>${esc(whoName(p))}</option>`).join('')}</select>
   <div class="mcount"><span>Meals this day</span><button class="qty" onclick="setMealCount(-1)">−</button><b>${dayRows.length}</b><button class="qty" onclick="setMealCount(1)">+</button></div>`
     + dayRows.map((r, i) => `<div class="mslot"><div class="mhead"><input id="ms_name_${i}" value="${esc(r[0])}" placeholder="Meal ${i + 1}" oninput="dayRows[${i}][0]=this.value">
-      <input id="ms_from_${i}" class="tm" inputmode="numeric" placeholder="07:30" value="${esc(r[1])}" oninput="dayRows[${i}][1]=this.value" onblur="this.value=hm(this.value)||this.value;dayRows[${i}][1]=this.value"><span>–</span><input id="ms_to_${i}" class="tm" inputmode="numeric" placeholder="08:00" value="${esc(r[2])}" oninput="dayRows[${i}][2]=this.value" onblur="this.value=hm(this.value)||this.value;dayRows[${i}][2]=this.value"></div>
+      <input id="ms_from_${i}" class="tm" inputmode="numeric" placeholder="07:30" value="${esc(r[1])}" oninput="dayRows[${i}][1]=this.value" onblur="this.value=hm(this.value)||this.value;dayRows[${i}][1]=this.value"><span>–</span><input id="ms_to_${i}" class="tm" inputmode="numeric" placeholder="08:00" value="${esc(r[2])}" oninput="dayRows[${i}][2]=this.value" onblur="this.value=hm(this.value)||this.value;dayRows[${i}][2]=this.value"><button type="button" class="mdel" onclick="delMealRow(${i})" title="Remove this meal">🗑</button></div>
       <div class="mwhat"><input id="ms_title_${i}" value="${esc(r[3])}" placeholder="What: type, or 📖 pick a recipe" autocomplete="off"
         onfocus="recSug(${i})" oninput="dayRows[${i}][3]=this.value;recSug(${i})" onblur="setTimeout(()=>hideSug(${i}),200)">
         ${of('recipe').length ? `<button class="rbook" onpointerdown="event.preventDefault()" onclick="recSug(${i},true)" title="Pick a recipe">📖</button>` : ''}</div>
@@ -1619,6 +1623,13 @@ function pickRec(i, id) {
   $('ms_title_' + i).value = dayRows[i][3];
   hideSug(i);
 }
+function deleteMeals(list, msg) {   // instant on screen, Undo brings them back
+  DATA.items = DATA.items.filter(x => !list.includes(x)); renderMore(); renderToday();
+  behind(Promise.all(list.map(m => delItem(m))));
+  toast(msg, true, () => Promise.all(list.map(m => putBack(m)())));
+}
+function delMeal(id) { const m = getItem(id); if (m) deleteMeals([m], '🗑 Meal removed'); }
+function delMealRow(i) { dayRows.splice(i, 1); $('iBody').innerHTML = dayRowsHtml(); }
 function setMealCount(step) {
   if (step < 0 && dayRows.length) dayRows.pop();
   if (step > 0 && dayRows.length < 12) dayRows.push(['Meal ' + (dayRows.length + 1), '', '', '']);
@@ -1666,8 +1677,10 @@ function editDay(iso) {
         load();
       } catch (e) { fail(e); load(); }
     },
+    onDelete: ex.length ? () => deleteMeals(ex, `🗑 ${niceDay(iso)} cleared`) : null,
   });
   $('iBody').innerHTML = dayRowsHtml();
+  $('iDel').textContent = '🗑 Clear day';
 }
 const RECIPE_ICONS = ['🍽', '🥣', '🥗', '🍝', '🍲', '🍛', '🥘', '🍗', '🥩', '🐟', '🍳', '🥞', '🍕', '🍔', '🌮', '🥪', '🍰', '🥤'];
 function editRecipe(id) {
@@ -1918,11 +1931,13 @@ function renderToday() {
   $('badgeToday').textContent = n; $('badgeToday').classList.toggle('hidden', !n);
   renderAppBar();
   if ($('view-today').classList.contains('hidden')) return;
-  const meals = [...dayMeals(TODAY, me).map(m => [m, '']), ...dayMeals(TODAY, '').map(m => [m, 'Together'])]
-    .sort((a, b) => String(a[0].data.from || '99').localeCompare(String(b[0].data.from || '99')));
+  const order = [me, ''].concat(META.people.filter(p => p !== me));
+  const meals = of('meal').filter(m => m.data.date === TODAY).map(m => [m, m.data.person || ''])
+    .sort((a, b) => String(a[0].data.from || '99').localeCompare(String(b[0].data.from || '99'))
+      || (order.indexOf(a[1]) + 99) % 99 - (order.indexOf(b[1]) + 99) % 99 || N(a[0].data.n) - N(b[0].data.n));
   const mealHtml = meals.map(([m, tag]) => {
     const d = m.data, on = d.from && d.from <= now && (!d.to || now < d.to), r = dishes(d.title).map(recipeByName).find(Boolean);
-    return `<div class="trow ${on ? 'now' : ''}"><span class="tm">${esc(span(d) || '—')}</span><div class="t"><b>${esc(d.slot || 'Meal')}</b>${d.title ? ' · ' + withIcons(d.title) : ''}${tag ? `<small>${tag}</small>` : ''}</div>
+    return `<div class="trow ${on ? 'now' : ''}"><span class="tm">${esc(span(d) || '—')}</span><div class="t"><b>${esc(d.slot || 'Meal')}</b><span class="who ${tag === me ? 'me' : ''}">${tag ? (tag === me ? '👤 ' : '') + esc(tag) : '👥 Together'}</span>${d.title ? '<br>' + withIcons(d.title) : ''}</div>
       ${r ? `<button class="btn-s" onclick="openCook('${esc(r.id)}')">👩‍🍳 Cook</button>` : ''}</div>`;
   }).join('');
   const s = DATA.summary, c = s.currency, it = getItem(BUDGET_ID), b = it ? N(it.data.amount) : 0;
