@@ -202,7 +202,7 @@
   .wxdays { margin-top:6px; } .wxdays div { display:grid; grid-template-columns:auto auto auto auto; align-items:center; justify-content:center; gap:5px; padding:6px; }
   .wxdays div small:last-child { font-size:12px; }
   .shopseg { margin:0 0 12px; } .shopseg button { font-weight:600; }
-  #homeQ { margin-bottom:6px; } .onlist { flex:none; font-size:12px; color:var(--green); width:40px; text-align:center; } .qty.tolist { font-size:16px; }
+  #homeQ { margin-bottom:6px; } .lowdot { font-style:normal; font-size:11px; background:rgba(251,191,36,.2); color:#fde68a; border-radius:8px; padding:1px 6px; margin-left:3px; } .onlist { flex:none; font-size:12px; color:var(--green); width:40px; text-align:center; } .qty.tolist { font-size:16px; }
   .tvres { margin-top:10px; max-height:52vh; overflow-y:auto; }
   .tvhit { display:flex; align-items:center; gap:12px; padding:8px 0; border-bottom:1px solid var(--line); cursor:pointer; }
   .tvhit .t { flex:1; min-width:0; } .tvhit small { display:block; color:var(--muted); font-size:12.5px; }
@@ -307,7 +307,7 @@
   #tabs button.qa em { color:#c3ccd6; }
   #tabs button:active span { background:#ffffff14; }
   /* top bar: every part of the app, one tap away (scrolls sideways) */
-  #appbar { position:sticky; top:0; z-index:6; display:grid; grid-template-columns:repeat(8, 1fr); gap:4px;
+  #appbar { position:sticky; top:0; z-index:6; display:grid; grid-template-columns:repeat(7, 1fr); gap:5px;
             margin:0 -14px 10px; padding:calc(8px + env(safe-area-inset-top)) 10px 8px; background:var(--bg); border-bottom:1px solid var(--line); }
   #appbar button { position:relative; display:flex; flex-direction:column; align-items:center; gap:1px; min-width:0;
                    background:var(--card); border:1px solid var(--line); border-radius:12px; padding:5px 1px 4px; color:var(--muted);
@@ -385,7 +385,6 @@
   #appbar button { --c:#4f8cff; background:linear-gradient(180deg, rgba(255,255,255,.045), rgba(255,255,255,.02));
                    border-color:rgba(255,255,255,.06); transition:background .15s, transform .1s; }
   #appbar button { color:#b4c0cc; font-size:10px; font-weight:500; letter-spacing:-.3px; }
-  #appbar button:last-child { grid-column:span 2; }   /* 15 buttons: Report takes the 16th place */
   #appbar button span { filter:none; }
   #appbar button.on { background:linear-gradient(160deg, var(--c), color-mix(in srgb, var(--c) 55%, #000));
                       border-color:transparent; box-shadow:0 6px 16px -8px var(--c); }
@@ -778,7 +777,7 @@ function showTab(t) {
   if (!['today', 'money', 'todo', 'shop', 'more'].includes(t)) t = 'money';
   localStorage.mtTab = t;
   ['today', 'money', 'todo', 'shop', 'more'].forEach(k => { $('view-' + k).classList.toggle('hidden', k !== t); $('tab-' + k)?.classList.toggle('on', k === t); });
-  $('pageTitle').textContent = { today: '☀️ Today', money: '💰 Expenses', todo: '✅ Tasks', shop: '🛒 Shopping', more: '' }[t];
+  $('pageTitle').textContent = { today: '☀️ Today', money: '💰 Expenses', todo: '✅ Tasks', shop: '🛒 Shopping & pantry', more: '' }[t];
   if (t === 'more' && !moreSec) { moreSec = 'plan'; localStorage.mtMoreSec = 'plan'; }
   renderMore();
   if (t === 'today') renderToday();
@@ -797,7 +796,7 @@ function renderAppBar(scroll) {
   const btn = (key, icon, label, click, b = '') => `<button class="${key === cur ? 'on' : ''}" style="--c:${APP_COLORS[key.replace('sec:', '')] || '#4f8cff'}" onclick="goScreen('${key}', () => ${click})"><span>${icon}</span>${label}${b}</button>`;
   const html = btn('today', '☀️', 'Today', "showTab('today')", badge('badgeToday'))
     + btn('money', '💰', 'Expenses', "showTab('money')") + btn('todo', '✅', 'Tasks', "showTab('todo')", badge('badgeTodo'))
-    + btn('shop', '🛒', 'Shop', "showTab('shop')", badge('badgeShop', 'blue'))
+    + btn('shop', '🛒', 'Shopping', "showTab('shop')", badge('badgeShop', 'blue'))
     + SECTIONS.map(([k, i, , short]) => btn('sec:' + k, i, short, `openSec('${k}')`,
         k === 'notes' && (answered || openNotes) ? `<i class="${answered ? '' : 'blue'}">${answered || openNotes}</i>`
         : k === 'series' && newShows() ? `<i>${newShows()}</i>` : '')).join('')
@@ -1153,8 +1152,8 @@ function renderTasks() {
   const toBuy = keys.length > 1
     ? `<div class="group">TO BUY · ${open.length} · sorted by store section</div>` + keys.map(i => `<div class="group" style="color:var(--text);margin-top:12px">${AISLES[i][0]}</div>` + secs[i].map(t => taskRow(t, true)).join('')).join('')
     : `<div class="group">TO BUY · ${open.length}</div>` + open.map(t => taskRow(t, true)).join('');
-  const nHome = of('pantry').length;
-  $('shopSeg').innerHTML = `<button class="${shopView !== 'home' ? 'on' : ''}" onclick="setShopView('buy')">🛒 To buy · ${open.length}</button><button class="${shopView === 'home' ? 'on' : ''}" onclick="setShopView('home')">🏠 At home · ${nHome}</button>`;
+  const nHome = of('pantry').length, nLow = of('pantry').filter(p => N(p.data.qty) <= N(p.data.min)).length;
+  $('shopSeg').innerHTML = `<button class="${shopView !== 'home' ? 'on' : ''}" onclick="setShopView('buy')">🛒 To buy · ${open.length}</button><button class="${shopView === 'home' ? 'on' : ''}" onclick="setShopView('home')">🏠 At home · ${nHome}${nLow ? ` <i class="lowdot">${nLow} low</i>` : ''}</button>`;
   if (shopView === 'home') { renderHome(open); renderAgain(open); } else
   $('shopList').innerHTML = (open.length ? toBuy : '<div class="empty">The list is empty 🛒</div>')
     + (got.length ? `<div class="group">IN THE BASKET · ${got.length}</div>` + got.map(t => taskRow(t, true)).join('')
@@ -1395,8 +1394,8 @@ const METER_ICONS = ['⚡', '💧', '♨️', '🔥', '🚿', '🔢'];
 const METER_TINT = { '⚡': '#facc15', '💧': '#38bdf8', '♨️': '#ef4444', '🔥': '#f97316', '🚿': '#22d3ee' };
 const meterIcon = d => d.icon || guessIcon(d.name + ' ' + (d.unit || ''), '🔢');
 const SECTIONS = [['plan', '💼', 'Money planner', 'Planner'], ['bills', '📅', 'Bills & renewals', 'Bills'], ['meals', '🍽', 'Meals & recipes', 'Meals'],
-  ['goals', '🎯', 'Savings goals', 'Goals'], ['pantry', '🥫', 'Pantry', 'Pantry'], ['car', '🚗', 'Car', 'Car'],
-  ['meters', '🔢', 'Meter readings', 'Meters'], ['birthdays', '🎂', 'Birthdays', 'B-days'], ['series', '📺', 'TV series', 'Series'], ['notes', '📝', 'Notes for Claude', 'Notes']];
+  ['goals', '🎯', 'Savings goals', 'Goals'], ['car', '🚗', 'Car', 'Car'],
+  ['meters', '🔢', 'Meter readings', 'Meters'], ['birthdays', '🎂', 'Birthdays', 'Birthdays'], ['series', '📺', 'TV series', 'Series'], ['notes', '📝', 'Notes for Claude', 'Notes']];
 
 function nextBirthday(md) {
   const p = String(md).split('-'), y = p.length === 3 ? +p[0] : null, mo = +p[p.length - 2], d = +p[p.length - 1];
@@ -1486,7 +1485,8 @@ function findCat(names, ...words) {
 const newId = () => Date.now().toString(16) + [...crypto.getRandomValues(new Uint8Array(10))].map(b => b.toString(16).padStart(2, '0')).join('');
 function redrawSoon() {
   cancelAnimationFrame(redrawSoon.h);
-  redrawSoon.h = requestAnimationFrame(() => { renderMore(); renderToday(); if (!$('view-money').classList.contains('hidden')) renderBudget(); });
+  redrawSoon.h = requestAnimationFrame(() => { renderMore(); renderToday(); if (!$('view-money').classList.contains('hidden')) renderBudget();
+    if (!$('view-shop').classList.contains('hidden')) renderTasks(); });
 }
 function localPut(kind, data, id) {
   if (!DATA) return;
@@ -1574,10 +1574,11 @@ async function sheetSave() {
 async function sheetDelete() { const s = iSheet; if (!s || !s.onDelete) return; closeISheet(); await s.onDelete(); }
 
 // ---------- sections (Bills, Meals, Planner…): opened from the top bar ----------
-let moreSec = localStorage.mtMoreSec || '', carId = localStorage.mtCar || '';
+let moreSec = localStorage.mtMoreSec === 'pantry' ? 'plan' : localStorage.mtMoreSec || '', carId = localStorage.mtCar || '';
 if (moreSec && !SECTIONS.some(x => x[0] === moreSec)) moreSec = '';
 function openSec(k) {
   if (!k) k = 'plan';
+  if (k === 'pantry') { shopView = 'home'; localStorage.mtShopView = 'home'; closeMenu(); showTab('shop'); renderTasks(); return window.scrollTo(0, 0); }   // the pantry lives in Shopping
   moreSec = k; localStorage.mtMoreSec = k; closeMenu();
   if ($('view-more').classList.contains('hidden')) showTab('more'); else renderMore();
   window.scrollTo(0, 0);
