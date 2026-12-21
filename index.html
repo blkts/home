@@ -166,6 +166,7 @@
   .sbar span { display:block; height:100%; background:linear-gradient(90deg, #e11d48, #f97316); border-radius:4px; }
   .epbtn { flex:none; width:52px; height:52px; border-radius:16px; border:0; color:#fff; font-size:17px; font-weight:800; line-height:1;
            background:linear-gradient(160deg, #e11d48, #9f1239); box-shadow:0 6px 16px rgba(225,29,72,.35); display:flex; flex-direction:column; align-items:center; justify-content:center; }
+  .epbtn.next { background:linear-gradient(160deg, #22c55e, #15803d); box-shadow:0 6px 16px rgba(34,197,94,.35); font-size:15px; }
   .epbtn small { font-size:10px; font-weight:600; opacity:.85; } .epbtn:active { transform:scale(.93); }
   .sgrid { display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; margin-bottom:12px; }
   .stile { --c:#64748b; text-align:left; border:1px solid color-mix(in srgb, var(--c) 35%, transparent); border-radius:14px; padding:9px 10px; color:var(--text);
@@ -2228,9 +2229,10 @@ function quickEp() {   // bottom bar: tick an episode without looking for the se
   const draw = () => { $('iBody').innerHTML = list.map(it => { const d = getItem(it.id)?.data || it.data, inf = showInfo(d);
     return `<div class="show"><div class="poster">${d.image ? `<img src="${esc(d.image)}" alt="">` : '📺'}</div><div class="t"><b>${esc(d.name)}</b>
       <small>${nInt(d.episode) ? `S${nInt(d.season) || 1} · E${nInt(d.episode)}${inf.of ? ' of ' + inf.of : ''}` : 'Not started'}</small></div>
-      <button class="epbtn" data-id="${esc(it.id)}">+1<small>ep</small></button></div>`; }).join(''); };
+      ${seasonDone(d) ? `<button class="epbtn next" data-next="${esc(it.id)}">S${nInt(d.season) + 1}<small>start</small></button>` : `<button class="epbtn" data-id="${esc(it.id)}">+1<small>ep</small></button>`}</div>`; }).join(''); };
   draw();
-  $('iBody').onclick = e => { const b = e.target.closest('[data-id]'); if (b) { showStep(b.dataset.id, 1); setTimeout(draw, 50); } };
+  $('iBody').onclick = e => { const b = e.target.closest('[data-id],[data-next]'); if (!b) return;
+    if (b.dataset.next) nextSeason(b.dataset.next); else showStep(b.dataset.id, 1); setTimeout(draw, 50); };
   $('iDel').classList.add('hidden');
 }
 function showRow(it, inf, group) {
@@ -2249,6 +2251,7 @@ function showRow(it, inf, group) {
       ${inf.of && group !== 'plan' ? `<div class="sbar"><span style="width:${pct * 100}%"></span></div>` : ''}
       ${news ? `<small>${news}</small>` : ''}</div>
     ${inf.isNew ? `<button class="btn-s" onclick="startSeason('${id}')">▶ Start S${inf.latest}</button>`
+      : seasonDone(d) && group !== 'stopped' ? `<button class="epbtn next" onclick="nextSeason('${id}')" aria-label="Go to the next season">S${s + 1}<small>start</small></button>`
       : group === 'watching' || group === 'plan' ? `<button class="epbtn" onclick="showStep('${id}',1)" aria-label="Watched one more episode">+1<small>ep</small></button>` : ''}
   </div>`;
 }
@@ -2265,6 +2268,13 @@ function showStep(id, n) {
   if (n > 0 && (!d.state || d.state === 'plan')) d.state = 'watching';
   if (n > 0 && d.status === 'Ended' && s >= inf.latest && mx && d.episode >= mx) { d.state = 'done'; msg = `🎉 Finished ${d.name}`; }
   buzz(); itemSave('show', d, it, msg);
+}
+// finished every episode of this season and the next one is already out → one tap to go to it
+function seasonDone(d) { const s = nInt(d.season) || 1, mx = showAired(d, s); return nInt(d.episode) > 0 && mx > 0 && nInt(d.episode) >= mx && s < showInfo(d).latest; }
+function nextSeason(id) {
+  const it = getItem(id); if (!it || !seasonDone(it.data)) return;
+  const s = (nInt(it.data.season) || 1) + 1;
+  buzz(); itemSave('show', { ...it.data, season: s, episode: 0, known: Math.max(nInt(it.data.known), s), state: 'watching' }, it, `▶ ${it.data.name}: season ${s}, ${showAired(it.data, s) || '?'} episodes`);
 }
 function startSeason(id) {
   const it = getItem(id); if (!it) return;
