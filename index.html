@@ -215,6 +215,17 @@
   .show.sug { align-items:flex-start; } .show.sug .poster { width:64px; height:92px; } .show .why { color:#fda4af !important; }
   .sugbtns { display:flex; gap:6px; margin-top:7px; } .btn-s.ghost { background:none; border:1px solid var(--line); color:var(--muted); }
   .chip.duechip { border-color:rgba(34,197,94,.55); background:rgba(34,197,94,.12); } .chip small { color:var(--muted); font-size:11.5px; }
+  .cal { padding:10px 8px; } .calhead { display:flex; align-items:center; gap:8px; margin-bottom:8px; } .calhead b { flex:1; text-align:center; font-size:17px; }
+  .cgrid { display:grid; grid-template-columns:repeat(7, 1fr); gap:3px; } .cgrid > small { text-align:center; color:var(--muted); font-size:11px; padding-bottom:2px; }
+  .cd { display:flex; flex-direction:column; align-items:center; gap:1px; min-height:58px; padding:4px 1px 3px; background:var(--raise); border:1px solid transparent; border-radius:10px; color:var(--text); }
+  .cd b { font-size:13px; font-weight:600; } .cd.dim { opacity:.35; } .cd.today b { color:var(--accent); font-weight:800; } .cd.sel { border-color:var(--accent); background:rgba(79,140,255,.15); }
+  .cd .sps { display:flex; flex-wrap:wrap; justify-content:center; gap:1px; } .sp { font-style:normal; font-size:12px; line-height:15px; padding:0 2px; border-radius:5px; background:color-mix(in srgb, var(--pc) 40%, transparent); }
+  .sp.off { opacity:.55; } .cd .dots { display:flex; gap:2px; margin-top:auto; } .cd .dots i { width:5px; height:5px; border-radius:3px; }
+  .legend { display:flex; flex-wrap:wrap; gap:4px 10px; margin-top:8px; font-size:11px; color:var(--muted); } .legend i { display:inline-block; width:8px; height:8px; border-radius:4px; margin-right:4px; }
+  .paint { border:1px solid var(--accent); padding:10px; } .paint .chips { gap:5px; } .paint .chip { padding:5px 9px; font-size:13px; } .paint .chip small { font-size:10.5px; } .trow.late .t { color:#fca5a5; }
+  .wk { display:grid; grid-template-columns:auto repeat(7, 1fr); gap:4px 3px; align-items:center; text-align:center; } .wk small { color:var(--muted); font-size:11px; }
+  .wkc { background:var(--raise); border-radius:8px; padding:4px 0; font-size:16px; line-height:18px; } .wkc small { display:block; font-size:10px; }
+  .wwd > small { display:block; color:var(--muted); font-size:12px; margin:4px 0 2px; }
   .shopseg { margin:0 0 12px; } .shopseg button { font-weight:600; }
   #homeQ { margin-bottom:6px; } .lowdot { font-style:normal; font-size:11px; background:rgba(251,191,36,.2); color:#fde68a; border-radius:8px; padding:1px 6px; margin-left:3px; } .onlist { flex:none; font-size:12px; color:var(--green); width:40px; text-align:center; } .qty.tolist { font-size:16px; }
   .tvres { margin-top:10px; max-height:52vh; overflow-y:auto; }
@@ -321,7 +332,7 @@
   #tabs button.qa em { color:#c3ccd6; }
   #tabs button:active span { background:#ffffff14; }
   /* top bar: every part of the app, one tap away (scrolls sideways) */
-  #appbar { position:sticky; top:0; z-index:6; display:grid; grid-template-columns:repeat(7, 1fr); gap:5px;
+  #appbar { position:sticky; top:0; z-index:6; display:grid; grid-template-columns:repeat(6, 1fr); gap:5px;
             margin:0 -14px 10px; padding:calc(8px + env(safe-area-inset-top)) 10px 8px; background:var(--bg); border-bottom:1px solid var(--line); }
   #appbar button { position:relative; display:flex; flex-direction:column; align-items:center; gap:1px; min-width:0;
                    background:var(--card); border:1px solid var(--line); border-radius:12px; padding:5px 1px 4px; color:var(--muted);
@@ -487,6 +498,7 @@
   <!-- ===================== TASKS ===================== -->
   <section id="view-todo" class="hidden">
     <div id="taskSum" class="sumline"></div>
+    <div id="taskLinked"></div>
     <div class="card">
       <div class="row">
         <input id="taskText" placeholder="pay rent friday" autocomplete="off" enterkeyhint="send">
@@ -797,12 +809,13 @@ function showTab(t) {
   if (t === 'more' && !moreSec) { moreSec = 'plan'; localStorage.mtMoreSec = 'plan'; }
   renderMore();
   if (t === 'today') renderToday();
+  if (t === 'todo' && DATA) try { renderTaskLinked(); } catch (e) {}
   if (t === 'money' && moneyStale) renderMoney();
   renderAppBar(true);
   window.scrollTo(0, 0);
 }
 // the top bar: main tabs, then every section, then the report
-const APP_COLORS = { today: '#f59e0b', money: '#22c55e', todo: '#3b82f6', shop: '#06b6d4', plan: '#a16207', bills: '#6366f1', meals: '#f97316',
+const APP_COLORS = { cal: '#8b5cf6', care: '#0ea5e9', health: '#ef4444', today: '#f59e0b', money: '#22c55e', todo: '#3b82f6', shop: '#06b6d4', plan: '#a16207', bills: '#6366f1', meals: '#f97316',
   goals: '#ef4444', pantry: '#d97706', car: '#0ea5e9', meters: '#14b8a6', birthdays: '#ec4899', series: '#e11d48', notes: '#8b5cf6', report: '#64748b' };
 let appBarHTML = '';
 function renderAppBar(scroll) {
@@ -1161,6 +1174,7 @@ function taskRow(t, shop) {
 }
 function renderTasks() {
   if (!META) return;
+  try { renderTaskLinked(); } catch (e) {}
   if (!$('whenChips').innerHTML) renderTaskChips();
   const me = $('person').value;
   $('fMine').classList.toggle('on', taskFilter === 'mine'); $('fAll').classList.toggle('on', taskFilter !== 'mine');
@@ -1442,9 +1456,9 @@ const guessIcon = (name, fb = '') => { const f = fold(name || ''); for (const [r
 const METER_ICONS = ['⚡', '💧', '♨️', '🔥', '🚿', '🔢'];
 const METER_TINT = { '⚡': '#facc15', '💧': '#38bdf8', '♨️': '#ef4444', '🔥': '#f97316', '🚿': '#22d3ee' };
 const meterIcon = d => d.icon || guessIcon(d.name + ' ' + (d.unit || ''), '🔢');
-const SECTIONS = [['plan', '💼', 'Money planner', 'Planner'], ['bills', '📅', 'Bills & renewals', 'Bills'], ['meals', '🍽', 'Meals & recipes', 'Meals'],
+const SECTIONS = [['cal', '📆', 'Calendar', 'Calendar'], ['plan', '💼', 'Money planner', 'Planner'], ['bills', '📅', 'Bills & renewals', 'Bills'], ['meals', '🍽', 'Meals & recipes', 'Meals'],
   ['goals', '🎯', 'Savings goals', 'Goals'], ['car', '🚗', 'Car', 'Car'],
-  ['meters', '🔢', 'Meter readings', 'Meters'], ['birthdays', '🎂', 'Birthdays', 'Birthdays'], ['series', '📺', 'TV series', 'Series'], ['notes', '📝', 'Notes for Claude', 'Notes']];
+  ['meters', '🔢', 'Meter readings', 'Meters'], ['care', '🔧', 'Home care', 'Home care'], ['health', '🩺', 'Health', 'Health'], ['birthdays', '🎂', 'Birthdays', 'Birthdays'], ['series', '📺', 'TV series', 'Series'], ['notes', '📝', 'Notes for Claude', 'Notes']];
 
 function nextBirthday(md) {
   const p = String(md).split('-'), y = p.length === 3 ? +p[0] : null, mo = +p[p.length - 2], d = +p[p.length - 1];
@@ -1515,6 +1529,14 @@ function comingUp() {
           add(TODAY, `${d.name || 'Car'}: service due at ${kmf(st.nextKm)} km (now ${kmf(st.km)})`, '🚗', it, st.km >= st.nextKm);
       } else if (it.kind === 'show') {
         if (!d.who || d.who === $('person').value) for (const [x, text] of showEvents(d)) add(x, text, '📺', it);
+      } else if (it.kind === 'care') {
+        const nx = careNext(d);
+        if ((!d.who || d.who === $('person').value) && daysTo(nx) <= 3) add(nx < TODAY ? TODAY : nx, d.name + (nx < TODAY ? ` (due since ${niceDay(nx, false).toLowerCase()})` : ''), d.icon || '🔧', it, nx < TODAY);
+      } else if (it.kind === 'health') {
+        const me = $('person').value;
+        if (d.type === 'visit' && d.date && d.date >= TODAY && daysTo(d.date) <= 2) add(d.date, `${d.who ? d.who + ': ' : ''}${d.name}${d.time ? ' at ' + d.time : ''}`, '🩺', it);
+        else if (d.type === 'checkup' && (!d.who || d.who === me) && !futureVisit(d)) { const nx = checkNext(d); if (daysTo(nx) <= 14) add(nx < TODAY ? TODAY : nx, `${d.name}: time to book it`, d.icon || '🩺', it, nx < TODAY); }
+        else if (d.type === 'med' && d.expires && daysTo(d.expires) <= 14) add(d.expires, `${d.name} ${d.expires < TODAY ? 'has expired' : 'expires soon'}`, '💊', it);
       } else if (it.kind === 'pantry' && d.expires && daysTo(d.expires) <= 3) {
         add(d.expires, `${d.name} ${d.expires < TODAY ? 'expired' : 'expires soon'}`, '🏠', it);
       }
@@ -1535,7 +1557,7 @@ const newId = () => Date.now().toString(16) + [...crypto.getRandomValues(new Uin
 function redrawSoon() {
   cancelAnimationFrame(redrawSoon.h);
   redrawSoon.h = requestAnimationFrame(() => { renderMore(); renderToday(); if (!$('view-money').classList.contains('hidden')) renderBudget();
-    if (!$('view-shop').classList.contains('hidden')) renderTasks(); });
+    if (!$('view-shop').classList.contains('hidden')) renderTasks(); if (!$('view-todo').classList.contains('hidden')) try { renderTaskLinked(); } catch (e) {} });
 }
 function localPut(kind, data, id) {
   if (!DATA) return;
@@ -1601,6 +1623,8 @@ function openSheet({ title, fields, values = {}, onSave, onDelete, note }) {
     if (type === 'check') return `<label class="chk"><input id="${id}" type="checkbox" ${v !== false ? 'checked' : ''}> ${esc(extra)}</label>`;
     let w;
     if (type === 'multi') w = `<textarea id="${id}" rows="4">${esc(v)}</textarea>`;
+    else if (type === 'days') w = `<div class="chips" id="${id}">${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d, i) => `<button type="button" class="chip ${(v || []).includes(i) ? 'on' : ''}" data-i="${i}" onclick="this.classList.toggle('on')">${d}</button>`).join('')}</div>`;
+    else if (type === 'time') w = `<input id="${id}" type="time" value="${esc(v)}">`;
     else if (type === 'emoji') w = `<input id="${id}" type="hidden" value="${esc(v || extra[0])}"><div class="chips emo">${extra.map(e => `<button type="button" class="chip ${e === (v || extra[0]) ? 'on' : ''}" onclick="$('${id}').value='${e}';[...this.parentNode.children].forEach(c=>c.classList.toggle('on',c===this))">${e}</button>`).join('')}</div>`;
     else if (type === 'tags') {
       const on = String(v).split(',').map(t => t.trim()).filter(Boolean), all = [...new Set([...extra, ...on, 'Breakfast', 'Lunch', 'Dinner', 'Snack', 'Quick', 'Healthy'])];
@@ -1629,7 +1653,9 @@ async function sheetSave() {
   if (!iSheet) return;
   const out = {};
   for (const [k, label, type] of iSheet.fields) {
-    const el = $('f_' + k), v = type === 'check' ? el.checked : el.value.trim();
+    const el = $('f_' + k);
+    if (type === 'days') { out[k] = [...el.querySelectorAll('.chip.on')].map(c => +c.dataset.i); continue; }
+    const v = type === 'check' ? el.checked : el.value.trim();
     if (type === 'tags') {
       const t = [...document.querySelectorAll('#f_' + k + '_chips .chip.on')].map(c => c.dataset.t).concat(v.split(',').map(x => x.trim()).filter(Boolean));
       out[k] = [...new Set(t)].join(', ');
@@ -1672,13 +1698,13 @@ function renderMore() {
   const [k, i, t] = sec;
   $('pageTitle').textContent = i + ' ' + t;
   renderAppBar(true);
-  $('secBody').innerHTML = { notes: secNotes, plan: secPlan, bills: secBills, meals: secMeals, goals: secGoals, meters: secMeters, car: secCar, birthdays: secBirthdays, pantry: secPantry, series: secSeries }[k]();
+  $('secBody').innerHTML = { notes: secNotes, plan: secPlan, bills: secBills, meals: secMeals, goals: secGoals, meters: secMeters, car: secCar, birthdays: secBirthdays, pantry: secPantry, series: secSeries, cal: secCal, care: secCare, health: secHealth }[k]();
   if (k === 'series') checkShows();
 }
 function jumpTo(id) {
   const it = getItem(id); if (!it) return;
   if (it.kind === 'car') { carId = it.id; localStorage.mtCar = carId; }
-  openSec({ bill: 'bills', birthday: 'birthdays', meter: 'meters', car: 'car', pantry: 'pantry', show: 'series' }[it.kind] || '');
+  openSec({ bill: 'bills', birthday: 'birthdays', meter: 'meters', car: 'car', pantry: 'pantry', show: 'series', care: 'care', health: 'health', event: 'cal' }[it.kind] || '');
 }
 function tileInfo(k) {
   switch (k) {
@@ -2652,10 +2678,12 @@ function renderToday() {
   </div>${alert ? `<div class="ins" style="margin-top:10px">🔺 <b>${esc(alert.category)}</b> is ${alert.pct}% higher than usual this month</div>` : ''}</div>
   <div class="qacts"><button onclick="quickAdd('money')">💸<span>Expense</span></button><button onclick="quickAdd('todo')">✅<span>Task</span></button>
     <button onclick="quickAdd('shop')">🛒<span>Shopping</span></button><button onclick="editDay(TODAY)">🍽<span>Meals</span></button></div>
+  ${whoWhereCard()}
   ${useSoonCard()}
   <div class="card"><label>🍽 Meals today${meals.length ? '' : ''}</label>${mealHtml || `<div class="empty">Nothing planned. <a href="#" onclick="showTab('more');openSec('meals');return false">Plan today</a></div>`}</div>
   ${due.length ? `<div class="card"><label>🔔 Needs attention</label>${due.map(e => `<div class="trow"><span style="font-size:20px">${e.icon}</span><div class="t">${esc(e.text)}<small class="${e.late ? 'red' : ''}">${esc(niceDay(e.date))}</small></div>
-    ${e.it.kind === 'bill' ? `<button class="btn-s" onclick="payBill('${esc(e.it.id)}')">✓ Paid</button>` : `<button class="btn-s" onclick="showTab('more');jumpTo('${esc(e.it.id)}')">Open</button>`}</div>`).join('')}</div>` : ''}
+    ${e.it.kind === 'bill' ? `<button class="btn-s" onclick="payBill('${esc(e.it.id)}')">✓ Paid</button>` : e.it.kind === 'care' ? `<button class="btn-s" onclick="careDone('${esc(e.it.id)}')">✓ Done</button>`
+      : e.it.kind === 'health' && e.it.data.type === 'checkup' ? `<button class="btn-s" onclick="bookCheck('${esc(e.it.id)}')">📅 Book</button>` : `<button class="btn-s" onclick="showTab('more');jumpTo('${esc(e.it.id)}')">Open</button>`}</div>`).join('')}</div>` : ''}
   <div class="card"><label>✅ To do today</label>${late.map(t => `<div class="trow"><button class="tick" onclick="toggleTask('${esc(t.id)}')" aria-label="Done"></button>
     <div class="t" onclick="openTask('${esc(t.id)}')">${esc(t.title)}<small class="${t.due < TODAY ? 'red' : ''}">${t.due < TODAY ? 'late · ' + esc(niceDay(t.due)) : 'today'}${t.person ? ' · ' + esc(t.person) : ''}</small></div></div>`).join('')
     || '<div class="empty">Nothing due today 🎉</div>'}</div>
@@ -2742,6 +2770,324 @@ function wxMenu() {
 }
 setInterval(() => { if ($('wx') && !$('view-today').classList.contains('hidden')) wxLoad(); }, 30 * 60000);
 
+// ---------- 📆 calendar: shifts, gym & co, and everything else that has a date ----------
+const DEF_SHIFTS = { m: ['☀️', 'Morning', '07:00', '15:00'], a: ['🌆', 'Afternoon', '15:00', '23:00'], n: ['🌙', 'Night', '23:00', '07:00'],
+  d: ['🕖', 'Day 12h', '07:00', '19:00'], z: ['🌃', 'Night 12h', '19:00', '07:00'], o: ['🏖', 'Day off', '', ''] };
+const EV_ICONS = ['📌', '🏋️', '🏃', '⚽', '🧘', '👥', '🎉', '✈️', '💇', '🐶', '🎓', '🛠'];
+const EV_GUESS = { gym: '🏋️', sala: '🏋️', fitness: '🏋️', run: '🏃', alerg: '🏃', football: '⚽', fotbal: '⚽', yoga: '🧘', pilates: '🧘', meeting: '👥', party: '🎉', petrecere: '🎉',
+  trip: '✈️', flight: '✈️', zbor: '✈️', hair: '💇', frizer: '💇', vet: '🐶', school: '🎓', course: '🎓', curs: '🎓' };
+let calDay = '', calMonth = '', calWho = localStorage.mtCalWho || 'all', paint = null;
+const wdMon = iso => (fromISO(iso).getDay() + 6) % 7;
+const monday = iso => addDays(iso, -wdMon(iso));
+const shiftsOf = who => of('event').find(it => it.data.type === 'shifts' && it.data.who === who);
+const shiftKinds = it => (it && it.data.kinds) || DEF_SHIFTS;
+function evOccurs(d, iso) {
+  if (!d.date || iso < d.date || (d.until && iso > d.until) || (d.skip || []).includes(iso)) return false;
+  if (!d.repeat) return iso === d.date;
+  if (d.repeat === 'monthly') return iso.slice(8) === d.date.slice(8);
+  const days = d.days && d.days.length ? d.days : [wdMon(d.date)];
+  if (!days.includes(wdMon(iso))) return false;
+  return d.repeat !== '2weeks' || Math.round((daysTo(monday(iso)) - daysTo(monday(d.date))) / 7) % 2 === 0;
+}
+function taskOn(t, iso) {
+  if (!t.due) return false;
+  if (t.due === iso) return true;
+  if (!t.repeat || iso < t.due) return false;
+  return t.repeat === 'daily' || (t.repeat === 'weekly' && (daysTo(iso) - daysTo(t.due)) % 7 === 0)
+    || (t.repeat === 'monthly' && iso.slice(8) === t.due.slice(8)) || (t.repeat === 'yearly' && iso.slice(5) === t.due.slice(5));
+}
+const calPass = who => calWho === 'all' || (calWho === 'together' ? !who : !who || who === calWho);
+function dayEntries(iso, all) {
+  const out = [], add = o => out.push(o);
+  for (const it of of('event')) {
+    const d = it.data;
+    if (d.type === 'shifts') { const k = (d.days || {})[iso], s = k && shiftKinds(it)[k];
+      if (s) add({ t: s[2] || '', icon: s[0], text: s[1] + (s[2] ? ` · ${s[2]}–${s[3]}` : ''), who: d.who, kind: 'shift', it, off: !s[2] }); }
+    else if (evOccurs(d, iso)) add({ t: d.from || '', icon: d.icon || '📌', text: (d.title || 'Event') + (d.from ? ' · ' + span(d) : ''), who: d.who || '', kind: 'event', it });
+  }
+  for (const t of TASKS) if (t.list === 'todo' && !t.done && !t.pending && taskOn(t, iso)) add({ icon: '✅', text: t.title, who: t.person || '', kind: 'task', task: t });
+  for (const it of ITEMS()) {
+    const d = it.data || {};
+    try {
+      if (it.kind === 'bill' && !d.done && d.due === iso) add({ icon: '📅', text: (d.name || 'Bill') + (N(d.amount) ? ' · ' + money(N(d.amount), cur()) : ''), who: '', kind: 'bill', it });
+      else if (it.kind === 'birthday' && d.date && String(d.date).slice(-5) === iso.slice(5)) add({ icon: '🎂', text: d.name + "'s birthday", who: '', kind: 'bday', it });
+      else if (it.kind === 'care') { const nx = careNext(d); if (nx === iso || (iso === TODAY && nx < TODAY)) add({ icon: d.icon || '🔧', text: d.name, who: d.who || '', kind: 'care', it, late: nx < TODAY }); }
+      else if (it.kind === 'health') {
+        if (d.type === 'visit' && d.date === iso) add({ t: d.time || '', icon: '🩺', text: d.name + (d.time ? ' · ' + d.time : '') + (d.place ? ' · ' + d.place : ''), who: d.who || '', kind: 'visit', it });
+        else if (d.type === 'checkup' && !futureVisit(d)) { const nx = checkNext(d); if (nx === iso || (iso === TODAY && nx < TODAY)) add({ icon: d.icon || '🩺', text: d.name + ': book it', who: d.who || '', kind: 'checkup', it }); }
+        else if (d.type === 'med' && d.expires === iso) add({ icon: '💊', text: d.name + ' expires', who: d.who || '', kind: 'med', it });
+      }
+      else if (it.kind === 'show') for (const [x, text] of showEvents(d)) if (x === iso) add({ icon: '📺', text, who: d.who || '', kind: 'show', it });
+    } catch (e) { /* skip a broken item */ }
+  }
+  // a plan during someone's shift: flag it (shared plans clash with anybody's shift)
+  const mins = t => +t.slice(0, 2) * 60 + +t.slice(3, 5);
+  for (const e of out) if ((e.kind === 'event' || e.kind === 'visit') && e.t) {
+    const at = mins(e.t);
+    const sh = out.find(x => x.kind === 'shift' && !x.off && (!e.who || x.who === e.who) && (() => { const s = shiftKinds(x.it)[x.it.data.days[iso]];
+      const a = mins(s[2]), b = mins(s[3]); return b > a ? at >= a && at < b : at >= a || at < b; })());
+    if (sh) e.clash = sh.who;
+  }
+  return out.filter(e => all || calPass(e.who)).sort((a, b) => (a.kind === 'shift' ? 0 : 1) - (b.kind === 'shift' ? 0 : 1) || (a.t || '99').localeCompare(b.t || '99'));
+}
+const KIND_DOT = { event: '#8b5cf6', task: '#3b82f6', bill: '#6366f1', bday: '#ec4899', care: '#0ea5e9', visit: '#ef4444', checkup: '#ef4444', med: '#ef4444', show: '#f43f5e' };
+function secCal() {
+  if (!calDay) calDay = TODAY;
+  if (!calMonth) calMonth = calDay.slice(0, 7);
+  const first = calMonth + '-01', dim = new Date(+calMonth.slice(0, 4), +calMonth.slice(5, 7), 0).getDate();
+  const start = monday(first), weeks = Math.ceil((wdMon(first) + dim) / 7);
+  const chips = [['all', 'Everyone'], ...META.people.map(p => [p, p]), ['together', '👥 Together']]
+    .map(([k, l]) => `<button class="chip ${calWho === k ? 'on' : ''}" onclick="calWho='${esc(k)}';localStorage.mtCalWho=calWho;renderMore()">${esc(l)}</button>`).join('');
+  let cells = '';
+  for (let i = 0; i < weeks * 7; i++) {
+    const iso = addDays(start, i), es = dayEntries(iso);
+    const sh = es.filter(e => e.kind === 'shift'), dots = es.filter(e => e.kind !== 'shift').slice(0, 4);
+    cells += `<button class="cd ${iso.slice(0, 7) !== calMonth ? 'dim' : ''} ${iso === TODAY ? 'today' : ''} ${iso === calDay ? 'sel' : ''}" onclick="calTap('${iso}')">
+      <b>${+iso.slice(8)}</b><span class="sps">${sh.map(e => `<i class="sp ${e.off ? 'off' : ''}" style="--pc:${personColor(e.who)}">${e.icon}</i>`).join('')}</span>
+      <span class="dots">${dots.map(e => `<i style="background:${KIND_DOT[e.kind] || '#64748b'}"></i>`).join('')}</span></button>`;
+  }
+  const mName = fromISO(first).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+  return `<div class="chips" style="margin-bottom:10px">${chips}</div>
+  ${paint ? paintBar() : ''}
+  <div class="card cal"><div class="calhead"><button class="btn-s" onclick="calGo(-1)">‹</button><b>${esc(mName)}</b>
+    ${calMonth !== TODAY.slice(0, 7) ? `<button class="btn-s" onclick="calDay=TODAY;calMonth='';renderMore()">Today</button>` : ''}<button class="btn-s" onclick="calGo(1)">›</button></div>
+    <div class="cgrid">${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(d => `<small>${d}</small>`).join('')}${cells}</div>
+    <div class="legend">${META.people.map(p => `<span><i style="background:${personColor(p)}"></i>${esc(p)}'s shift</span>`).join('')}<span><i style="background:#8b5cf6"></i>plans</span><span><i style="background:#3b82f6"></i>tasks</span><span><i style="background:#0ea5e9"></i>home</span><span><i style="background:#ef4444"></i>health</span></div></div>
+  ${paint ? '' : dayCard(calDay)}
+  <div class="tools"><button onclick="editEvent()">＋ Plan</button><button onclick="calTask()">＋ Task</button><button onclick="startPaint()">🗓 Shifts</button></div>
+  ${weekCard()}`;
+}
+function calGo(n) { calMonth = addMonths((calMonth || TODAY.slice(0, 7)) + '-01', n).slice(0, 7); calDay = calMonth === TODAY.slice(0, 7) ? TODAY : calMonth + '-01'; renderMore(); }
+function calTap(iso) {
+  if (paint) return paintDay(iso);
+  calDay = iso; if (iso.slice(0, 7) !== calMonth) calMonth = iso.slice(0, 7);
+  renderMore(); buzz();
+}
+function entryRow(e, iso) {
+  const id = e.it ? esc(e.it.id) : '', who = `<span class="who" style="--pc:${e.who ? personColor(e.who) : '#64748b'}">${e.who ? esc(e.who) : '👥'}</span>`;
+  const btn = e.kind === 'task' ? `<button class="tick" onclick="event.stopPropagation();toggleTask('${esc(e.task.id)}')" aria-label="Done"></button>`
+    : e.kind === 'care' ? `<button class="btn-s" onclick="event.stopPropagation();careDone('${id}')">✓ Done</button>`
+    : e.kind === 'checkup' ? `<button class="btn-s" onclick="event.stopPropagation();bookCheck('${id}')">📅 Book</button>`
+    : e.kind === 'bill' ? `<button class="btn-s" onclick="event.stopPropagation();payBill('${id}')">✓ Paid</button>`
+    : e.kind === 'event' && e.it.data.repeat ? `<button class="btn-s ghost" onclick="event.stopPropagation();skipEvent('${id}','${iso}')">Not this time</button>` : '';
+  const open = e.kind === 'event' ? `editEvent('${id}')` : e.kind === 'shift' ? `shiftDay('${esc(e.who)}','${iso}')` : e.kind === 'task' ? `showTab('todo')` : `jumpTo('${id}')`;
+  return `<div class="trow ${e.late ? 'late' : ''}" onclick="${open}"><span style="font-size:20px">${e.icon}</span><div class="t">${esc(e.text)} ${who}${e.clash ? `<small class="orange">⚠️ ${esc(e.clash)} is at work then</small>` : ''}</div>${btn}</div>`;
+}
+function dayCard(iso) {
+  const es = dayEntries(iso);
+  return `<div class="card"><label>${esc(niceDay(iso))}${iso !== TODAY && Math.abs(daysTo(iso)) < 60 ? ` · ${daysTo(iso) > 0 ? 'in ' + daysTo(iso) + ' days' : -daysTo(iso) + ' days ago'}` : ''}</label>
+    ${es.map(e => entryRow(e, iso)).join('') || '<div class="empty">Nothing on this day.</div>'}</div>`;
+}
+function weekCard() {   // the next 7 days, everybody's shifts side by side
+  const ppl = calWho === 'all' ? META.people : calWho === 'together' ? [] : [calWho];
+  if (!ppl.some(p => shiftsOf(p))) return '';
+  const days = [...Array(7)].map((_, i) => addDays(TODAY, i));
+  return `<div class="card"><label>👥 Who works when · next 7 days</label><div class="wk">
+    <div></div>${days.map(d => `<small>${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][wdMon(d)]}<br>${+d.slice(8)}</small>`).join('')}
+    ${ppl.filter(p => shiftsOf(p)).map(p => { const it = shiftsOf(p), k = shiftKinds(it);
+      return `<span class="who" style="--pc:${personColor(p)}">${esc(p)}</span>` + days.map(d => { const s = k[(it.data.days || {})[d]];
+        return `<div class="wkc" title="${s ? esc(s[1]) : ''}">${s ? s[0] + `<small>${esc(s[2] ? s[2].replace(':00', '') : '')}</small>` : '·'}</div>`; }).join(''); }).join('')}
+  </div></div>`;
+}
+function whoWhereCard() {   // Today: shifts and plans of everybody, today and tomorrow
+  const line = (iso, word) => { const es = dayEntries(iso, true).filter(e => e.kind === 'shift' || e.kind === 'event' || e.kind === 'visit');
+    return es.length ? `<div class="wwd"><small>${word}</small>${es.map(e => `<div class="trow" onclick="openSec('cal')"><span style="font-size:19px">${e.icon}</span><div class="t">${esc(e.text)} <span class="who" style="--pc:${e.who ? personColor(e.who) : '#64748b'}">${e.who ? esc(e.who) : '👥'}</span>${e.clash ? `<small class="orange">⚠️ ${esc(e.clash)} is at work then</small>` : ''}</div></div>`).join('')}</div>` : ''; };
+  const html = line(TODAY, 'Today') + line(addDays(TODAY, 1), 'Tomorrow');
+  return html ? `<div class="card"><label>📆 Who's where</label>${html}</div>` : '';
+}
+// ----- shifts: pick a shift, then tap the days in the calendar
+function startPaint(who) { paint = { who: who || (calWho !== 'all' && calWho !== 'together' ? calWho : META.people[1] || META.people[0]), key: 'm' }; renderMore(); }
+function paintBar() {
+  const it = shiftsOf(paint.who), k = shiftKinds(it);
+  return `<div class="card paint"><label>🗓 Shifts · pick, then tap the days</label>
+    <div class="chips">${META.people.map(p => `<button class="chip ${p === paint.who ? 'on' : ''}" onclick="paint.who='${esc(p)}';renderMore()">${esc(p)}</button>`).join('')}</div>
+    <div class="chips" style="margin-top:8px">${Object.entries(k).map(([key, s]) => `<button class="chip ${paint.key === key ? 'on' : ''}" onclick="paint.key='${key}';renderMore()">${s[0]} ${esc(s[1])}${s[2] ? `<small> ${s[2]}–${s[3]}</small>` : ''}</button>`).join('')}
+      <button class="chip ${paint.key === '' ? 'on' : ''}" onclick="paint.key='';renderMore()">🧽 Erase</button></div>
+    <div class="tools" style="margin-top:8px"><button onclick="shiftPattern()">🔁 Rota</button><button onclick="shiftTypes()">✎ Types</button><button class="b-main" onclick="paint=null;renderMore()">✓ Done</button></div></div>`;
+}
+function shiftSave(who, change) {
+  const it = shiftsOf(who), d = it ? { ...it.data, days: { ...(it.data.days || {}) } } : { type: 'shifts', who, kinds: DEF_SHIFTS, days: {} };
+  change(d);
+  const old = addDays(TODAY, -120); for (const x of Object.keys(d.days)) if (x < old) delete d.days[x];   // keep it small
+  return saveItem('event', d, it ? it.id : null);
+}
+function paintDay(iso) {
+  const it = shiftsOf(paint.who), was = it && (it.data.days || {})[iso];
+  behind(shiftSave(paint.who, d => { if (!paint.key || was === paint.key) delete d.days[iso]; else d.days[iso] = paint.key; }));
+  buzz(); redrawSoon();
+}
+function shiftDay(who, iso) { calDay = iso; startPaint(who); toast('Tap a shift type, then the days to change', true); }
+function shiftPattern() {
+  const k = shiftKinds(shiftsOf(paint.who));
+  openSheet({ title: `🔁 Rota for ${paint.who}`, values: { from: monday(TODAY), weeks: 8 },
+    fields: [['pat', 'The rota, one letter per day', 'text', 'e.g. m m a a n n o o'], ['from', 'First day of the rota', 'date'], ['weeks', 'Fill how many weeks', 'num']],
+    note: Object.entries(k).map(([key, s]) => `${key.toUpperCase()} = ${s[0]} ${s[1]}`).join(' · ') + ' · - = nothing',
+    onSave: out => {
+      const pat = out.pat.toLowerCase().replace(/[^a-z-]/g, '').split('').filter(c => c === '-' || k[c]);
+      if (!pat.length) return toast('Write letters like: m m n n o o', false), false;
+      const n = Math.min(Math.max(Math.round(N(out.weeks, 8)), 1), 52) * 7, from = out.from || TODAY;
+      behind(shiftSave(paint.who, d => { for (let i = 0; i < n; i++) { const x = addDays(from, i), c = pat[i % pat.length]; if (c === '-') delete d.days[x]; else d.days[x] = c; } }));
+      toast(`✓ ${paint.who}: ${n / 7} weeks filled`, true); redrawSoon();
+    } });
+}
+function shiftTypes() {
+  const it = shiftsOf(paint.who), k = shiftKinds(it), keys = Object.keys(DEF_SHIFTS);
+  const vals = Object.fromEntries(keys.map(key => [key, k[key] ? `${k[key][0]} ${k[key][1]}${k[key][2] ? ' ' + k[key][2] + '-' + k[key][3] : ''}` : '']));
+  openSheet({ title: `✎ ${paint.who}'s shift types`, values: vals, note: 'Like: 🌙 Night 19:00-07:00. Leave a line empty to hide it.',
+    fields: keys.map(key => [key, key.toUpperCase(), 'text']),
+    onSave: out => {
+      const kinds = {};
+      for (const key of keys) {
+        const t = out[key]; if (!t) continue;
+        const m = t.match(/(\d{1,2})[:.](\d{2})\s*[-–]\s*(\d{1,2})[:.](\d{2})/), tm = m ? [m[1].padStart(2, '0') + ':' + m[2], m[3].padStart(2, '0') + ':' + m[4]] : ['', ''];
+        let rest = t.replace(m ? m[0] : '', '').trim(), icon = (k[key] || DEF_SHIFTS[key])[0];
+        const first = rest.split(/\s+/)[0]; if (first && !/[a-z0-9]/i.test(first)) { icon = first; rest = rest.slice(first.length).trim(); }
+        kinds[key] = [icon, rest || 'Shift', ...tm];
+      }
+      behind(shiftSave(paint.who, d => { d.kinds = kinds; })); toast('✓ Shift types saved', true); redrawSoon();
+    } });
+}
+// ----- plans: gym, meetings, anything (once, every week on some days, every 2 weeks, every month)
+function editEvent(id) {
+  const it = id ? getItem(id) : null, vals = it ? { ...it.data } : { date: calDay || TODAY, who: $('person').value, repeat: '', icon: '📌' };
+  openSheet({ title: it ? 'Edit plan' : 'New plan', values: vals,
+    fields: [['title', 'What', 'combo', ['Gym', 'Running', 'Football', 'Yoga', 'Meeting', 'Party', 'Trip', 'Haircut', 'Course']], ['icon', 'Icon', 'emoji', EV_ICONS],
+      ['who', 'Who', 'choice', { '': '👥 Together', ...Object.fromEntries(META.people.map(p => [p, p])) }],
+      ['date', 'Date (first time)', 'date'], ['from', 'From', 'time'], ['to', 'Until', 'time'],
+      ['repeat', 'Repeats', 'choice', { '': 'Just once', weekly: 'Every week', '2weeks': 'Every 2 weeks', monthly: 'Every month' }],
+      ['days', 'On these days (for weekly)', 'days'], ['until', 'Stop repeating on (optional)', 'date'], ['note', 'Note', 'text']],
+    onSave: out => {
+      if (!out.title) return toast('What is it?', false), false;
+      if (!out.date) return toast('Pick a date', false), false;
+      if (out.icon === '📌') { const g = Object.keys(EV_GUESS).find(w => fold(out.title).includes(w)); if (g) out.icon = EV_GUESS[g]; }
+      if (out.repeat && out.repeat !== 'monthly' && !out.days.length) out.days = [wdMon(out.date)];
+      return itemSave('event', { ...vals, ...out, type: 'event' }, it, `✓ ${out.title}` + (out.repeat ? ' · repeats' : ' · ' + niceDay(out.date).toLowerCase()));
+    },
+    onDelete: it ? () => itemDelete(it) : null });
+}
+function skipEvent(id, iso) {
+  const it = getItem(id); if (!it) return;
+  itemSave('event', { ...it.data, skip: [...(it.data.skip || []), iso].slice(-60) }, it, `✓ No ${it.data.title} on ${niceDay(iso, false).toLowerCase()}`);
+}
+function calTask() {
+  openSheet({ title: 'New task · ' + niceDay(calDay || TODAY), values: { who: $('person').value },
+    fields: [['title', 'What needs doing', 'text'], ['who', 'Who', 'choice', { '': '👥 Both', ...Object.fromEntries(META.people.map(p => [p, p])) }]],
+    onSave: async out => {
+      if (!out.title) return false;
+      try { const r = await send('/api/task_save', { title: out.title, due: calDay || TODAY, person: out.who, list: 'todo' });
+        toast('✓ ' + out.title + ' · ' + niceDay(calDay || TODAY).toLowerCase(), true, r.task ? () => api('/api/task_delete', { id: r.task.id }).then(load) : null); load(); }
+      catch (e) { fail(e); return false; }
+    } });
+}
+
+// ---------- 🔧 home care: things to do every few weeks/months ----------
+const CARE_TPL = [['🔥', 'Boiler service', 12, 'm'], ['❄️', 'Clean the AC filters', 3, 'm'], ['💧', 'Change the water filter', 2, 'm'],
+  ['☕', 'Descale the coffee machine', 2, 'm'], ['🌀', 'Clean the cooker hood filter', 3, 'm'], ['🧺', 'Clean the washing machine', 1, 'm'],
+  ['🍽', 'Clean the dishwasher filter', 1, 'm'], ['🚨', 'Test the smoke detector', 6, 'm'], ['🛏', 'Turn the mattress', 6, 'm'],
+  ['🧊', 'Defrost the freezer', 12, 'm'], ['🪟', 'Wash the windows', 6, 'm'], ['🚿', 'Clean the drains', 1, 'm'], ['🌱', 'Fertilise the plants', 1, 'm'], ['🧹', 'Deep clean', 3, 'm']];
+const CARE_U = { w: 'week', m: 'month', y: 'year' };
+function careNext(d) {
+  const n = Math.max(Math.round(N(d.every, 1)), 1), u = d.unit || 'm';
+  if (!d.last) return d.start || TODAY;
+  return u === 'w' ? addDays(d.last, n * 7) : addMonths(d.last, u === 'y' ? n * 12 : n);
+}
+const careEveryText = d => { const n = Math.max(Math.round(N(d.every, 1)), 1), u = CARE_U[d.unit || 'm']; return n === 1 ? 'every ' + u : `every ${n} ${u}s`; };
+function secCare() {
+  const rows = of('care').map(it => ({ it, nx: careNext(it.data) })).sort((a, b) => a.nx.localeCompare(b.nx));
+  const grp = [['⚠️ Due now', r => r.nx <= TODAY], ['🔜 Next 30 days', r => r.nx > TODAY && daysTo(r.nx) <= 30], ['🗓 Later', r => daysTo(r.nx) > 30]];
+  const row = ({ it, nx }) => { const d = it.data, n = daysTo(nx);
+    return `<div class="irow" onclick="editCare('${esc(it.id)}')"><span class="ic">${d.icon || '🔧'}</span><div class="t">${esc(d.name)}${d.who ? ` <span class="who" style="--pc:${personColor(d.who)}">${esc(d.who)}</span>` : ''}
+      <small class="${n < 0 ? 'red' : n <= 3 ? 'orange' : ''}">${careEveryText(d)} · ${d.last ? 'last ' + esc(niceDay(d.last, false).toLowerCase()) : 'never done'} · ${n < 0 ? 'late ' + -n + ' days' : n === 0 ? 'today' : 'next ' + esc(niceDay(nx, false).toLowerCase())}</small></div>
+      <button class="btn-s" onclick="event.stopPropagation();careDone('${esc(it.id)}')">✓ Done</button></div>`; };
+  const have = new Set(of('care').map(it => fold(it.data.name)));
+  const tpl = CARE_TPL.filter(t => !have.has(fold(t[1])));
+  return (rows.length ? grp.map(([t, f]) => { const xs = rows.filter(f); return xs.length ? `<div class="card"><label>${t}</label>${xs.map(row).join('')}</div>` : ''; }).join('')
+      : '<div class="card"><div class="empty">Things the house needs every few weeks or months. Tick ✓ Done and the next date sets itself. They show on Today and in the Calendar when due.</div></div>')
+    + `<div class="tools"><button onclick="editCare()">＋ Something else</button></div>`
+    + (tpl.length ? `<div class="card"><label>💡 Ideas · tap to add</label><div class="chips">${tpl.map(t => `<button class="chip" onclick="editCare(null, ${CARE_TPL.indexOf(t)})">${t[0]} ${esc(t[1])}<small> · ${careEveryText({ every: t[2], unit: t[3] })}</small></button>`).join('')}</div></div>` : '');
+}
+function editCare(id, tpl) {
+  const it = id ? getItem(id) : null, t = tpl != null ? CARE_TPL[tpl] : null;
+  const vals = it ? { ...it.data } : { icon: t ? t[0] : '🔧', name: t ? t[1] : '', every: t ? t[2] : 1, unit: t ? t[3] : 'm', who: '' };
+  openSheet({ title: it ? 'Edit' : 'New home care', values: vals,
+    note: it ? (it.data.log || []).length ? 'Done on: ' + it.data.log.slice(-6).reverse().map(x => niceDay(x, false)).join(', ') : '' : 'Don\'t know when it was done last? Leave it empty: it will be due today.',
+    fields: [['name', 'What', 'text'], ['icon', 'Icon', 'emoji', ['🔧', ...new Set(CARE_TPL.map(x => x[0]))]], ['every', 'Every', 'num'], ['unit', '', 'choice', { w: 'weeks', m: 'months', y: 'years' }],
+      ['last', 'Last done', 'date'], ['who', 'Whose job', 'choice', { '': '👥 Either of us', ...Object.fromEntries(META.people.map(p => [p, p])) }], ['note', 'Note (model, filter type…)', 'text']],
+    onSave: out => out.name ? itemSave('care', { ...vals, ...out }, it, `✓ ${out.name} · next ${niceDay(careNext({ ...vals, ...out }), false).toLowerCase()}`) : (toast('What needs doing?', false), false),
+    onDelete: it ? () => itemDelete(it) : null });
+}
+function careDone(id) {
+  const it = getItem(id); if (!it) return;
+  const d = { ...it.data, last: TODAY, log: [...(it.data.log || []).filter(x => x !== TODAY), TODAY].slice(-20) };
+  itemSave('care', d, it, `✓ ${d.name} · next ${niceDay(careNext(d), false).toLowerCase()}`); buzz();
+}
+
+// ---------- 🩺 health: appointments, check-ups, medicine ----------
+const CHECK_TPL = [['🦷', 'Dentist', 6], ['👁', 'Eye test', 24], ['🩸', 'Blood tests', 12], ['🩺', 'Family doctor', 12], ['🔬', 'Skin check', 12], ['🌸', 'Gynecologist', 12], ['💉', 'Flu vaccine', 12]];
+let healthWho = localStorage.mtHealthWho || 'all';
+const sameCheck = (c, v) => (c.who || '') === (v.who || '') && fold(v.name || '').includes(fold(String(c.name || '').split(/\s+/)[0]));
+function checkLast(d) {   // a past appointment with the same name counts as the last check-up
+  return of('health').filter(v => v.data.type === 'visit' && v.data.date && v.data.date <= TODAY && sameCheck(d, v.data))
+    .reduce((a, v) => v.data.date > a ? v.data.date : a, d.last || '');
+}
+function checkNext(d) { const l = checkLast(d); return l ? addMonths(l, Math.max(Math.round(N(d.every, 12)), 1)) : TODAY; }
+const futureVisit = d => of('health').find(v => v.data.type === 'visit' && v.data.date >= TODAY && sameCheck(d, v.data));
+function secHealth() {
+  const pass = d => healthWho === 'all' || (d.who || '') === (healthWho === 'shared' ? '' : healthWho);
+  const all = of('health').filter(it => pass(it.data)), who = d => d.who ? ` <span class="who" style="--pc:${personColor(d.who)}">${esc(d.who)}</span>` : '';
+  const visits = all.filter(it => it.data.type === 'visit').sort((a, b) => String(a.data.date).localeCompare(String(b.data.date)) || String(a.data.time).localeCompare(String(b.data.time)));
+  const next = visits.filter(v => v.data.date >= TODAY), past = visits.filter(v => v.data.date < TODAY).reverse().slice(0, 4);
+  const checks = all.filter(it => it.data.type === 'checkup').map(it => ({ it, nx: checkNext(it.data), fv: futureVisit(it.data) })).sort((a, b) => a.nx.localeCompare(b.nx));
+  const meds = all.filter(it => it.data.type === 'med').sort((a, b) => String(a.data.expires || '9').localeCompare(String(b.data.expires || '9')));
+  const chips = [['all', 'Everyone'], ...META.people.map(p => [p, p]), ['shared', '👥 Shared']]
+    .map(([k, l]) => `<button class="chip ${healthWho === k ? 'on' : ''}" onclick="healthWho='${esc(k)}';localStorage.mtHealthWho=healthWho;renderMore()">${esc(l)}</button>`).join('');
+  const vrow = it => { const d = it.data, n = daysTo(d.date);
+    return `<div class="irow" onclick="editHealth('visit','${esc(it.id)}')"><span class="ic">${d.icon || '🩺'}</span><div class="t">${esc(d.name)}${who(d)}
+      <small class="${n === 0 ? 'red' : n > 0 && n <= 2 ? 'orange' : ''}">${esc(niceDay(d.date))}${d.time ? ' · ' + esc(d.time) : ''}${d.place ? ' · ' + esc(d.place) : ''}${n > 2 ? ' · in ' + n + ' days' : ''}</small>${d.note ? `<small>${esc(d.note)}</small>` : ''}</div><span class="go">›</span></div>`; };
+  const tpl = CHECK_TPL.filter(t => !of('health').some(it => it.data.type === 'checkup' && fold(it.data.name).includes(fold(t[1]))));
+  return `<div class="chips" style="margin-bottom:10px">${chips}</div>
+  <div class="card"><label>📅 Appointments</label>${next.map(vrow).join('') || '<div class="empty">No appointments coming up.</div>'}
+    ${past.length ? `<details><summary class="muted">Past (${past.length})</summary>${past.map(vrow).join('')}</details>` : ''}
+    <div class="tools"><button onclick="editHealth('visit')">＋ Appointment</button></div></div>
+  <div class="card"><label>🔁 Regular check-ups</label>${checks.map(({ it, nx, fv }) => { const d = it.data, n = daysTo(nx);
+      return `<div class="irow" onclick="editHealth('checkup','${esc(it.id)}')"><span class="ic">${d.icon || '🩺'}</span><div class="t">${esc(d.name)}${who(d)}
+        <small class="${fv ? 'green' : n < 0 ? 'red' : n <= 30 ? 'orange' : ''}">every ${Math.round(N(d.every, 12))} months · ${checkLast(d) ? 'last ' + esc(niceDay(checkLast(d), false).toLowerCase()) : 'never noted'} · ${fv ? '✓ booked ' + esc(niceDay(fv.data.date, false).toLowerCase()) : n <= 0 ? 'due now' : 'due ' + esc(niceDay(nx, false).toLowerCase())}</small></div>
+        ${fv ? '' : `<button class="btn-s" onclick="event.stopPropagation();bookCheck('${esc(it.id)}')">📅 Book</button>`}</div>`; }).join('') || '<div class="empty">Dentist every 6 months, eye test every 2 years… When one is due it shows on Today.</div>'}
+    ${tpl.length ? `<div class="chips" style="margin-top:8px">${tpl.map(t => `<button class="chip" onclick="editHealth('checkup', null, ${CHECK_TPL.indexOf(t)})">${t[0]} ${esc(t[1])}<small> · ${t[2]} mo</small></button>`).join('')}</div>` : ''}
+    <div class="tools"><button onclick="editHealth('checkup')">＋ Check-up</button></div></div>
+  <div class="card"><label>💊 Medicine cabinet</label>${meds.map(it => { const d = it.data, n = d.expires ? daysTo(d.expires) : null;
+      return `<div class="irow" onclick="editHealth('med','${esc(it.id)}')"><span class="ic">💊</span><div class="t">${esc(d.name)}${who(d)}
+        <small class="${n != null && n < 0 ? 'red' : n != null && n <= 30 ? 'orange' : ''}">${n == null ? 'no expiry date' : n < 0 ? 'expired ' + esc(niceDay(d.expires, false).toLowerCase()) : 'expires ' + esc(niceDay(d.expires, false).toLowerCase())}${d.qty ? ' · ' + esc(d.qty) : ''}${d.note ? ' · ' + esc(d.note) : ''}</small></div><span class="go">›</span></div>`; }).join('') || '<div class="empty">Write down the medicine at home: you get a reminder before it expires.</div>'}
+    <div class="tools"><button onclick="editHealth('med')">＋ Medicine</button></div></div>`;
+}
+function editHealth(type, id, tpl, pre) {
+  const it = id ? getItem(id) : null, t = tpl != null ? CHECK_TPL[tpl] : null;
+  const me = healthWho !== 'all' && healthWho !== 'shared' ? healthWho : $('person').value;
+  const vals = it ? { ...it.data } : { type, who: type === 'med' ? '' : me, icon: t ? t[0] : '🩺', name: t ? t[1] : '', every: t ? t[2] : 12, date: TODAY, ...(pre || {}) };
+  const whoF = ['who', 'For', 'choice', { '': '👥 Shared', ...Object.fromEntries(META.people.map(p => [p, p])) }];
+  const f = type === 'visit' ? [['name', 'Doctor / what', 'combo', CHECK_TPL.map(x => x[1])], whoF, ['date', 'Date', 'date'], ['time', 'Time', 'time'], ['place', 'Where', 'text'], ['note', 'Note (bring the results…)', 'text']]
+    : type === 'checkup' ? [['name', 'Check-up', 'text'], ['icon', 'Icon', 'emoji', CHECK_TPL.map(x => x[0])], whoF, ['every', 'Every (months)', 'num'], ['last', 'Last time (optional)', 'date']]
+    : [['name', 'Medicine', 'text'], whoF, ['expires', 'Expires', 'date'], ['qty', 'How much is left', 'text', 'e.g. 1 box'], ['note', 'What it is for', 'text']];
+  openSheet({ title: (it ? 'Edit ' : 'New ') + { visit: 'appointment', checkup: 'check-up', med: 'medicine' }[type], values: vals, fields: f,
+    note: type === 'checkup' ? 'Appointments with the same name count as the last check-up by themselves.' : '',
+    onSave: out => out.name ? itemSave('health', { ...vals, ...out, type }, it, '✓ ' + out.name + (type === 'visit' && out.date ? ' · ' + niceDay(out.date).toLowerCase() : '')) : (toast('Write a name', false), false),
+    onDelete: it ? () => itemDelete(it) : null });
+}
+function bookCheck(id) {
+  const it = getItem(id); if (!it) return;
+  editHealth('visit', null, null, { name: it.data.name, who: it.data.who || '', icon: it.data.icon || '🩺', date: addDays(TODAY, 7) });
+}
+function renderTaskLinked() {   // Tasks: what Home care & Health need in the next 7 days
+  const me = $('person').value;
+  const xs = [];
+  for (const it of of('care')) { const nx = careNext(it.data); if (daysTo(nx) <= 7 && (!it.data.who || it.data.who === me || taskFilter !== 'mine')) xs.push({ it, nx, kind: 'care' }); }
+  for (const it of of('health')) if (it.data.type === 'checkup' && !futureVisit(it.data)) { const nx = checkNext(it.data); if (daysTo(nx) <= 7 && (!it.data.who || it.data.who === me || taskFilter !== 'mine')) xs.push({ it, nx, kind: 'checkup' }); }
+  xs.sort((a, b) => a.nx.localeCompare(b.nx));
+  $('taskLinked').innerHTML = xs.length ? `<div class="card"><label>🔧 From Home care & Health · this week <a href="#" style="float:right" onclick="openSec('cal');return false">📆 Calendar</a></label>
+    ${xs.map(({ it, nx, kind }) => `<div class="trow"><span style="font-size:20px">${it.data.icon || (kind === 'care' ? '🔧' : '🩺')}</span><div class="t">${esc(it.data.name)}${it.data.who ? ` <span class="who" style="--pc:${personColor(it.data.who)}">${esc(it.data.who)}</span>` : ''}
+      <small class="${nx < TODAY ? 'red' : ''}">${nx <= TODAY ? (nx < TODAY ? 'late since ' + esc(niceDay(nx, false).toLowerCase()) : 'today') : esc(niceDay(nx))}</small></div>
+      ${kind === 'care' ? `<button class="btn-s" onclick="careDone('${esc(it.id)}')">✓ Done</button>` : `<button class="btn-s" onclick="bookCheck('${esc(it.id)}')">📅 Book</button>`}</div>`).join('')}</div>` : '';
+}
 function useSoonCard() {   // pantry food that goes off in the next 3 days, and what you could cook with it
   const soon = of('pantry').filter(p => p.data.expires && N(p.data.qty) > 0 && daysTo(p.data.expires) <= 3).sort((a, b) => a.data.expires.localeCompare(b.data.expires));
   if (!soon.length) return '';
