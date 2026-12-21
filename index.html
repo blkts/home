@@ -98,6 +98,17 @@
   textarea { width:100%; background:var(--field); color:var(--text); border:1px solid var(--line); border-radius:12px;
              padding:12px 14px; font:16px/1.4 inherit; font-family:inherit; outline:none; resize:vertical; margin-bottom:10px; }
   textarea:focus { border-color:var(--accent); }
+  .secchips { display:flex; gap:8px; overflow-x:auto; margin:0 -14px 12px; padding:0 14px 2px; scrollbar-width:none; }
+  .secchips::-webkit-scrollbar { display:none; }
+  .secchips .chip { flex:none; font-size:14px; padding:7px 12px; } .secchips .chip.on { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .plan .prow { display:flex; justify-content:space-between; gap:10px; padding:7px 0; font-size:15px; }
+  .plan .prow { align-items:center; } .plan .prow > :last-child { white-space:nowrap; text-align:right; }
+  .plan .prow.sub { font-size:13.5px; color:var(--muted); padding:3px 0 3px 14px; }
+  .plan .prow.tot { border-top:1px solid var(--line); margin-top:4px; padding-top:10px; font-weight:700; font-size:17px; }
+  .plan .big { font-size:28px; font-weight:800; margin:2px 0; }
+  .menu { width:100%; max-width:var(--w); border-radius:22px 22px 0 0; padding:8px 14px calc(18px + env(safe-area-inset-bottom)); margin:0; }
+  .mgrab { width:40px; height:5px; border-radius:3px; background:var(--line); margin:0 auto 12px; }
+  .menu .tile { padding:12px; } .menu .tile.on { border-color:var(--accent); }
   .tiles { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:12px; }
   .tile { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:14px; text-align:left; color:var(--text); }
   .tile span { font-size:26px; display:block; } .tile b { display:block; font-size:15px; margin-top:4px; }
@@ -162,6 +173,9 @@
   .tick { width:26px; height:26px; border-radius:50%; border:2px solid var(--muted); background:none; flex:none; padding:0; }
   .tstats { display:grid; grid-template-columns:1fr 1fr; gap:10px; } .tstats div { background:var(--field); border-radius:12px; padding:10px; }
   .tstats b { display:block; font-size:18px; } .tstats small { color:var(--muted); }
+  .qacts { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin-bottom:12px; }
+  .qacts button { background:var(--card); border:1px solid var(--line); color:var(--text); border-radius:14px; padding:10px 0 8px; font-size:22px; }
+  .qacts button span { display:block; font-size:12px; color:var(--muted); margin-top:2px; }
   /* insights */
   .ins { font-size:14px; padding:6px 0; } .ins b { font-weight:600; }
   /* cooking mode */
@@ -176,17 +190,21 @@
   .cook .acts { display:grid; gap:10px; margin-top:16px; }
 
   /* bottom tabs */
-  #tabs { position:fixed; left:0; right:0; bottom:0; background:#141a21;
-          border-top:1px solid var(--line); z-index:5; padding:6px 10px calc(6px + env(safe-area-inset-bottom)); }
-  #tabs .wrap { display:flex; gap:6px; }
-  #tabs button { flex:1; background:none; border:0; color:var(--muted); font-size:12px; padding:6px 0 5px;
-                 border-radius:14px; position:relative; }
-  #tabs button span { display:block; font-size:22px; line-height:1.15; opacity:.7; }
+  #tabs { position:fixed; left:0; right:0; bottom:0; background:#10151b; border-top:1px solid var(--line); z-index:5;
+          padding:5px 4px calc(5px + env(safe-area-inset-bottom)); }
+  #tabs .wrap { display:flex; gap:0; }
+  #tabs button { flex:1; min-width:0; background:none; border:0; color:var(--muted); font-size:11px; padding:2px 0 1px;
+                 position:relative; display:flex; flex-direction:column; align-items:center; gap:3px; }
+  #tabs button span { display:block; width:52px; height:30px; line-height:30px; border-radius:15px; font-size:19px;
+                      text-align:center; transition:background .15s; }
+  #tabs button em { font-style:normal; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%; }
+  #tabs button.on { color:var(--text); font-weight:700; }
+  #tabs button.on span { background:#3b82f633; }
+  #tabs button:active span { background:#ffffff14; }
+  #menuIcon { color:var(--text); font-size:20px !important; }
   #tabs button, button, .chip, .irow, .tile { touch-action:manipulation; -webkit-tap-highlight-color:transparent; }
-  #tabs button.on { color:var(--text); background:var(--raise); font-weight:600; }
-  #tabs button.on span { opacity:1; }
-  #tabs b { position:absolute; top:2px; left:calc(50% + 6px); background:var(--red); color:#fff; font-size:11px;
-            border-radius:10px; padding:1px 6px; min-width:18px; }
+  #tabs b { position:absolute; top:-3px; left:calc(50% + 9px); background:var(--red); color:#fff; font-size:10.5px; font-style:normal;
+            border-radius:10px; padding:1px 5px; min-width:17px; line-height:15px; border:2px solid #10151b; }
   #tabs b.blue { background:var(--accent); }
 
   #toast { position:fixed; left:14px; right:14px; bottom:calc(84px + env(safe-area-inset-bottom)); max-width:var(--w);
@@ -250,6 +268,7 @@
         <div><small>Income</small><b id="sIncome" class="inc">–</b></div>
       </div>
       <div id="pace" class="hint"></div>
+      <div id="planBox"></div>
       <div id="budgetBox"></div>
       <div id="insBox"></div>
       <div id="catBars" style="margin-top:8px"></div>
@@ -326,23 +345,19 @@
 
   <!-- ===================== MORE ===================== -->
   <section id="view-more" class="hidden">
-    <div id="moreHome">
-      <div class="card"><label>🔔 Coming up</label><div id="upList"></div></div>
-      <div class="tiles" id="tiles"></div>
-    </div>
-    <div id="moreSec" class="hidden">
-      <button class="more" style="padding:0 0 10px" onclick="openSec('')">← All sections</button>
+    <div id="moreSec">
+      <div class="secchips" id="secChips"></div>
       <div id="secBody"></div>
     </div>
   </section>
 </div>
 
 <nav id="tabs" class="hidden"><div class="wrap">
-  <button id="tab-today" onclick="showTab('today')"><span>☀️</span>Today<b id="badgeToday" class="hidden"></b></button>
-  <button id="tab-money" onclick="showTab('money')"><span>💰</span>Money</button>
-  <button id="tab-todo" onclick="showTab('todo')"><span>✅</span>Tasks<b id="badgeTodo" class="hidden"></b></button>
-  <button id="tab-shop" onclick="showTab('shop')"><span>🛒</span>Shopping<b id="badgeShop" class="blue hidden"></b></button>
-  <button id="tab-more" onclick="if (localStorage.mtTab === 'more') openSec(''); showTab('more')"><span>🏠</span>More<b id="badgeMore" class="hidden"></b></button>
+  <button id="tab-today" onclick="showTab('today')"><span>☀️</span><em>Today</em><b id="badgeToday" class="hidden"></b></button>
+  <button id="tab-money" onclick="showTab('money')"><span>💰</span><em>Money</em></button>
+  <button id="tab-todo" onclick="showTab('todo')"><span>✅</span><em>Tasks</em><b id="badgeTodo" class="hidden"></b></button>
+  <button id="tab-shop" onclick="showTab('shop')"><span>🛒</span><em>Shopping</em><b id="badgeShop" class="blue hidden"></b></button>
+  <button id="tab-more" onclick="openMenu()"><span id="menuIcon">☰</span><em id="menuLabel">Menu</em></button>
 </div></nav>
 
 <div id="sheet" class="sheet hidden" onclick="if (event.target === this) closeSheet()">
@@ -375,6 +390,8 @@
   </div>
 </div>
 
+<div id="menuSheet" class="sheet hidden" onclick="if (event.target === this) closeMenu()"><div class="card menu">
+  <div class="mgrab"></div><div class="tiles" id="menuTiles"></div></div></div>
 <div id="cook" class="cook hidden"><div class="wrap" id="cookBody"></div></div>
 <div id="iSheet" class="sheet hidden" onclick="if (event.target === this) closeISheet()">
   <div class="card">
@@ -564,8 +581,9 @@ function showTab(t) {
   if (!['today', 'money', 'todo', 'shop', 'more'].includes(t)) t = 'money';
   localStorage.mtTab = t;
   ['today', 'money', 'todo', 'shop', 'more'].forEach(k => { $('view-' + k).classList.toggle('hidden', k !== t); $('tab-' + k).classList.toggle('on', k === t); });
-  $('pageTitle').textContent = { today: '☀️ Today', money: '💰 Money', todo: '✅ Tasks', shop: '🛒 Shopping', more: '🏠 More' }[t];
-  if (t === 'more') renderMore();
+  $('pageTitle').textContent = { today: '☀️ Today', money: '💰 Money', todo: '✅ Tasks', shop: '🛒 Shopping', more: '' }[t];
+  if (t === 'more' && !moreSec) { moreSec = 'plan'; localStorage.mtMoreSec = 'plan'; }
+  renderMore();
   if (t === 'today') renderToday();
   window.scrollTo(0, 0);
 }
@@ -648,7 +666,7 @@ function renderMoney() {
   $('catMore').classList.toggle('hidden', rows.length <= 4);
   $('catMore').textContent = showAllCats ? 'Show less' : `Show all ${rows.length} categories`;
   if (!$('chips').innerHTML) renderChips();
-  renderBudget(); renderInsights();
+  renderPlanBox(); renderBudget(); renderInsights();
   // pace for the month and comparison with the same days last month
   const td = fromISO(TODAY), day = td.getDate(), dim = new Date(td.getFullYear(), td.getMonth() + 1, 0).getDate();
   const bits = [];
@@ -1085,8 +1103,9 @@ const BILL_PRESETS = [['Rent', 'monthly'], ['Electricity', 'monthly'], ['Gas', '
   ['Phone', 'monthly'], ['Car insurance (RCA)', 'yearly'], ['Car inspection (ITP)', 'yearly'], ['Rovinieta', 'yearly'],
   ['Home insurance (PAD)', 'yearly'], ['ID card expires', ''], ['Passport expires', ''], ['Driving licence expires', '']];
 const METER_PRESETS = [['Water', 'm³'], ['Gas', 'm³'], ['Electricity', 'kWh']];
-const SECTIONS = [['bills', '📅', 'Bills & renewals'], ['meals', '🍽', 'Meals & recipes'], ['goals', '🎯', 'Savings goals'],
-  ['meters', '🔢', 'Meter readings'], ['car', '🚗', 'Car'], ['birthdays', '🎂', 'Birthdays'], ['pantry', '🏠', 'Pantry']];
+const SECTIONS = [['plan', '💼', 'Money planner', 'Planner'], ['bills', '📅', 'Bills & renewals', 'Bills'], ['meals', '🍽', 'Meals & recipes', 'Meals'],
+  ['goals', '🎯', 'Savings goals', 'Goals'], ['pantry', '🥫', 'Pantry', 'Pantry'], ['car', '🚗', 'Car', 'Car'],
+  ['meters', '🔢', 'Meter readings', 'Meters'], ['birthdays', '🎂', 'Birthdays', 'Birthdays']];
 
 function nextBirthday(md) {
   const p = String(md).split('-'), y = p.length === 3 ? +p[0] : null, mo = +p[p.length - 2], d = +p[p.length - 1];
@@ -1191,9 +1210,9 @@ const removeNew = r => () => delItem(r.item);
 // on error the screen goes back to what the PC/cloud really has
 const behind = p => p.then(() => load()).catch(e => { fail(e); lastJSON = ''; load(); });
 function itemSave(kind, data, it, msg) {
-  const id = (it && it.id) || newId();
+  const id = (it && it.id) || newId(), fresh = !it || it.isNewPlan;
   behind(saveItem(kind, data, id));
-  toast(msg || '✓ Saved', true, it ? putBack(it) : () => delItem({ id }));
+  toast(msg || '✓ Saved', true, fresh ? () => delItem({ id }) : putBack(it));
   return { id, kind, data };
 }
 function itemDelete(it) {
@@ -1261,26 +1280,31 @@ async function sheetSave() {
 }
 async function sheetDelete() { const s = iSheet; if (!s || !s.onDelete) return; closeISheet(); await s.onDelete(); }
 
-// ---------- the More tab ----------
+// ---------- sections (Bills, Meals, Planner…): opened from the ☰ Menu, switched with the chips on top ----------
 let moreSec = localStorage.mtMoreSec || '', carId = localStorage.mtCar || '';
-function openSec(k) { moreSec = k; localStorage.mtMoreSec = k; renderMore(); window.scrollTo(0, 0); }
+if (moreSec && !SECTIONS.some(x => x[0] === moreSec)) moreSec = '';
+function openSec(k) {
+  if (!k) return openMenu();
+  moreSec = k; localStorage.mtMoreSec = k; closeMenu();
+  if ($('view-more').classList.contains('hidden')) showTab('more'); else renderMore();
+  window.scrollTo(0, 0);
+}
+function openMenu() {
+  $('menuTiles').innerHTML = SECTIONS.map(([k, i, t]) => `<button class="tile ${k === moreSec && localStorage.mtTab === 'more' ? 'on' : ''}" onclick="openSec('${k}')"><span>${i}</span><b>${t}</b><small>${tileInfo(k)}</small></button>`).join('')
+    + `<button class="tile" onclick="closeMenu();openReport()"><span>📊</span><b>Monthly report</b><small>Where the money went</small></button>`;
+  $('menuSheet').classList.remove('hidden');
+}
+function closeMenu() { $('menuSheet').classList.add('hidden'); }
 function renderMore() {
   if (!DATA) return;
-  const up = comingUp(), alerts = up.filter(e => e.days <= 3).length;
-  $('badgeMore').textContent = alerts; $('badgeMore').classList.toggle('hidden', !alerts);
-  if ($('view-more').classList.contains('hidden')) return;
-  $('moreHome').classList.toggle('hidden', !!moreSec); $('moreSec').classList.toggle('hidden', !moreSec);
-  if (!moreSec) {
-    $('pageTitle').textContent = '🏠 More';
-    $('upList').innerHTML = up.length ? up.map(e => `<div class="irow" onclick="jumpTo('${esc(e.it.id)}')"><span class="ic">${e.icon}</span>
-      <div class="t">${esc(e.text)}<small class="${e.late ? 'red' : e.days <= 2 ? 'orange' : ''}">${e.it.kind === 'car' && e.days === 0 ? 'Now' : esc(niceDay(e.date))}</small></div>${e.it.kind === 'bill' ? `<button class="btn-s" onclick="event.stopPropagation();payBill('${esc(e.it.id)}')">✓ Paid</button>` : '<span class="go">›</span>'}</div>`).join('')
-      : '<div class="empty">Nothing needs attention in the next days 👍</div>';
-    $('tiles').innerHTML = SECTIONS.map(([k, i, t]) => `<button class="tile" onclick="openSec('${k}')"><span>${i}</span><b>${t}</b><small>${tileInfo(k)}</small></button>`).join('');
-    return;
-  }
-  const [k, i, t] = SECTIONS.find(s => s[0] === moreSec) || SECTIONS[0];
+  const sec = SECTIONS.find(x => x[0] === moreSec);
+  $('menuIcon').textContent = sec && localStorage.mtTab === 'more' ? sec[1] : '☰';
+  $('menuLabel').textContent = sec && localStorage.mtTab === 'more' ? sec[3] : 'Menu';
+  if ($('view-more').classList.contains('hidden') || !sec) return;
+  const [k, i, t] = sec;
   $('pageTitle').textContent = i + ' ' + t;
-  $('secBody').innerHTML = { bills: secBills, meals: secMeals, goals: secGoals, meters: secMeters, car: secCar, birthdays: secBirthdays, pantry: secPantry }[k]();
+  $('secChips').innerHTML = SECTIONS.map(([k2, i2, , short]) => `<button class="chip ${k2 === k ? 'on' : ''}" onclick="openSec('${k2}')">${i2} ${short}</button>`).join('');
+  $('secBody').innerHTML = { plan: secPlan, bills: secBills, meals: secMeals, goals: secGoals, meters: secMeters, car: secCar, birthdays: secBirthdays, pantry: secPantry }[k]();
 }
 function jumpTo(id) {
   const it = getItem(id); if (!it) return;
@@ -1289,6 +1313,10 @@ function jumpTo(id) {
 }
 function tileInfo(k) {
   switch (k) {
+    case 'plan': {
+      const st = planStats();
+      return st ? `Left: <span class="${st.left < 0 ? 'red' : 'green'}" style="font-weight:600">${money(st.left, cur())}</span>` : 'Income − fixed costs = left';
+    }
     case 'bills': {
       const open = of('bill').filter(b => !b.data.done), due = open.filter(b => b.data.due && daysTo(b.data.due) <= N(b.data.remind, 7)).length;
       return due ? `<b class="orange">${due} due soon</b>` : open.length ? open.length + ' tracked' : 'Rent, internet, RCA, ITP…';
@@ -1333,9 +1361,10 @@ function secBills() {
     <button class="chip" onclick="editBill(null,-1)">＋ Other</button></div></div>`;
 }
 const catChoices = () => Object.fromEntries([['', 'Automatic']].concat(META.categories.filter(c => c.kind === 'expense').map(c => [c.name, c.name])));
-function editBill(id, pi) {
+function editBill(id, pi, pre) {
   const it = id ? getItem(id) : null;
-  const vals = it ? { ...it.data } : (pi >= 0 ? { name: BILL_PRESETS[pi][0], repeat: BILL_PRESETS[pi][1], remind: 7 } : { remind: 7 });
+  const vals = it ? { ...it.data } : pi === 'fixed' ? { repeat: 'monthly', remind: 3, ...(pre || {}) }
+    : (pi >= 0 ? { name: BILL_PRESETS[pi][0], repeat: BILL_PRESETS[pi][1], remind: 7 } : { remind: 7 });
   openSheet({
     title: it ? 'Edit bill' : 'New bill or renewal', values: vals,
     fields: [['name', 'Name', 'text'], ['amount', 'Amount (empty for renewals like ITP)', 'num'], ['due', 'Due / expires on', 'date'],
@@ -1800,20 +1829,31 @@ function renderToday() {
   const dim = new Date(+TODAY.slice(0, 4), +TODAY.slice(5, 7), 0).getDate(), daysLeft = dim - +TODAY.slice(8) + 1;
   const left = b - N(s.spent), shop = TASKS.filter(t => t.list === 'shop' && !t.done).length;
   const hour = new Date().getHours(), hi = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
-  const alert = ((s.insights || {}).alerts || [])[0];
+  const alert = ((s.insights || {}).alerts || [])[0], pl = planStats();
+  const soon = comingUp().filter(e => e.days > 0 && e.days <= 7);
   $('todayBody').innerHTML = `<div class="tday"><h2>${hi}${me ? ', ' + esc(me) : ''} 👋</h2><div class="sub">${n ? n + ' thing' + (n > 1 ? 's' : '') + ' to do today' : 'All clear for today ✨'}</div></div>
   <div class="card"><div class="tstats">
     <div onclick="showTab('money')"><small>Spent today</small><b>${money(s.today, c)}</b></div>
-    <div onclick="showTab('money')"><small>${b ? 'Budget left' : 'This month'}</small><b class="${b && left < 0 ? 'red' : ''}">${b ? money(left, c) : money(s.spent, c)}</b>${b && left > 0 ? `<small>${money(left / daysLeft, c)} a day</small>` : ''}</div>
+    ${pl ? `<div onclick="openSec('plan')"><small>Left this month</small><b class="${pl.left < 0 ? 'red' : 'green'}">${money(pl.left, c)}</b>${pl.left > 0 ? `<small>${money(pl.perDay, c)} a day</small>` : ''}</div>`
+      : `<div onclick="showTab('money')"><small>${b ? 'Budget left' : 'This month'}</small><b class="${b && left < 0 ? 'red' : ''}">${b ? money(left, c) : money(s.spent, c)}</b>${b && left > 0 ? `<small>${money(left / daysLeft, c)} a day</small>` : ''}</div>`}
     <div onclick="showTab('shop')"><small>Shopping list</small><b>${shop} item${shop === 1 ? '' : 's'}</b></div>
     <div onclick="showTab('todo')"><small>Tasks today</small><b class="${late.some(t => t.due < TODAY) ? 'red' : ''}">${late.length}</b></div>
   </div>${alert ? `<div class="ins" style="margin-top:10px">🔺 <b>${esc(alert.category)}</b> is ${alert.pct}% higher than usual this month</div>` : ''}</div>
+  <div class="qacts"><button onclick="quickAdd('money')">💸<span>Expense</span></button><button onclick="quickAdd('todo')">✅<span>Task</span></button>
+    <button onclick="quickAdd('shop')">🛒<span>Shopping</span></button><button onclick="editDay(TODAY)">🍽<span>Meals</span></button></div>
   <div class="card"><label>🍽 Meals today${meals.length ? '' : ''}</label>${mealHtml || `<div class="empty">Nothing planned. <a href="#" onclick="showTab('more');openSec('meals');return false">Plan today</a></div>`}</div>
   ${due.length ? `<div class="card"><label>🔔 Needs attention</label>${due.map(e => `<div class="trow"><span style="font-size:20px">${e.icon}</span><div class="t">${esc(e.text)}<small class="${e.late ? 'red' : ''}">${esc(niceDay(e.date))}</small></div>
     ${e.it.kind === 'bill' ? `<button class="btn-s" onclick="payBill('${esc(e.it.id)}')">✓ Paid</button>` : `<button class="btn-s" onclick="showTab('more');jumpTo('${esc(e.it.id)}')">Open</button>`}</div>`).join('')}</div>` : ''}
   <div class="card"><label>✅ To do today</label>${late.map(t => `<div class="trow"><button class="tick" onclick="toggleTask('${esc(t.id)}')" aria-label="Done"></button>
     <div class="t" onclick="openTask('${esc(t.id)}')">${esc(t.title)}<small class="${t.due < TODAY ? 'red' : ''}">${t.due < TODAY ? 'late · ' + esc(niceDay(t.due)) : 'today'}${t.person ? ' · ' + esc(t.person) : ''}</small></div></div>`).join('')
-    || '<div class="empty">Nothing due today 🎉</div>'}</div>`;
+    || '<div class="empty">Nothing due today 🎉</div>'}</div>
+  ${soon.length ? `<div class="card"><label>🔔 Coming up this week</label>${soon.map(e => `<div class="trow" onclick="jumpTo('${esc(e.it.id)}')" style="cursor:pointer"><span style="font-size:20px">${e.icon}</span><div class="t">${esc(e.text)}<small class="${e.days <= 2 ? 'orange' : ''}">${esc(niceDay(e.date))}</small></div><span class="go">›</span></div>`).join('')}</div>` : ''}`;
+}
+// the quick buttons on Today: jump to the right box, ready to type
+function quickAdd(tab) {
+  showTab(tab);
+  const id = { money: 'text', todo: 'taskText', shop: 'shopText' }[tab];
+  setTimeout(() => { const el = $(id); if (el) { el.scrollIntoView({ block: 'center' }); el.focus(); } }, 60);
 }
 
 // =============================== 💡 INSIGHTS ===============================
@@ -1892,6 +1932,96 @@ async function cookedIt() {
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && cookId) keepScreenOn(); });
 
+// =============================== 💼 MONEY PLANNER ===============================
+// incomes (per person) − fixed costs (repeating bills) − saving (goals + put aside) = free to spend each month.
+// Same math as plan_numbers() in mt_report.py. Stored as the item "money_plan".
+const PLAN_ID = 'money_plan';
+function planStats() {
+  const it = getItem(PLAN_ID); if (!it || !DATA) return null;
+  const p = it.data, incomes = Object.fromEntries(Object.entries(p.incomes || {}).filter(([, v]) => N(v) > 0));
+  const income = Object.values(incomes).reduce((a, v) => a + N(v), 0); if (!income) return null;
+  const ym = TODAY.slice(0, 7), monthEnd = ym + '-31';
+  const fixed = of('bill').filter(b => !b.data.done && BILL_M[b.data.repeat] && N(b.data.amount) > 0).map(b => {
+    const d = b.data, every = BILL_M[d.repeat], paid = String(d.paid || '').startsWith(ym);
+    return { it: b, name: d.name || 'Bill', amount: N(d.amount), perMonth: N(d.amount) / every, every, paid, due: d.due || '', dueNow: !!d.due && d.due <= monthEnd && !paid };
+  }).sort((a, b) => b.perMonth - a.perMonth);
+  const fixedMonth = fixed.reduce((a, f) => a + f.perMonth, 0);
+  const goalsMonth = of('goal').map(g => goalStats(g.data)).filter(g => g.pct < 1 && g.perMonth).reduce((a, g) => a + g.perMonth, 0);
+  const save = N(p.save), saving = goalsMonth + save;
+  const dim = new Date(+TODAY.slice(0, 4), +TODAY.slice(5, 7), 0).getDate(), daysLeft = dim - +TODAY.slice(8) + 1;
+  const received = N(DATA.summary.income), spent = N(DATA.summary.spent);
+  const toPay = fixed.filter(f => f.dueNow).reduce((a, f) => a + f.amount, 0);
+  const left = Math.max(income, received) - spent - toPay - saving;
+  return { incomes, income, fixed, fixedMonth, goalsMonth, save, saving, free: income - fixedMonth - saving, received, spent, toPay, left,
+           daysLeft, perDay: left > 0 ? left / daysLeft : 0 };
+}
+function renderPlanBox() {
+  const st = planStats(), c = DATA.summary.currency;
+  if (!st) { $('planBox').innerHTML = `<button class="more" style="padding:6px 0 0" onclick="openSec('plan')">💼 Plan your month: income − fixed costs = what's left</button>`; return; }
+  const pct = Math.min(Math.max((st.spent + st.toPay + st.saving) / Math.max(st.income, st.received), 0), 1);
+  $('planBox').innerHTML = `<div class="budget" onclick="openSec('plan')"><div class="bt"><span>💼 Left this month</span><span class="${st.left < 0 ? 'red' : 'green'}" style="font-weight:700">${money(st.left, c)}</span></div>
+    <div class="track bud"><div style="width:${pct * 100}%;background:${st.left < 0 ? 'var(--red)' : pct > .85 ? 'var(--orange)' : 'var(--accent)'}"></div></div>
+    <small style="color:var(--muted)">${st.left > 0 ? `about <b>${money(st.perDay, c)}</b> a day for ${st.daysLeft} day${st.daysLeft > 1 ? 's' : ''}` : 'over the plan'}${st.toPay ? ` · ${money(st.toPay, c)} bills still to pay` : ''}</small></div>`;
+}
+function secPlan() {
+  const c = cur(), st = planStats(), people = META.people;
+  if (!st) return `<div class="card plan"><label>💼 Money planner</label>
+    <p style="margin:4px 0 12px">Write how much each of you earns in a month. The planner takes away your fixed costs (rent, utilities,
+    subscriptions, from 📅 Bills) and what you save for 🎯 goals, and shows <b>what is left to spend</b>, every month and day by day.</p>
+    <button class="b-main" style="width:100%;padding:13px;border-radius:12px" onclick="editIncomes()">＋ Set our monthly income</button></div>`;
+  const row = (l, v, cls = '', click = '') => `<div class="prow ${cls}" ${click ? `onclick="${click}" style="cursor:pointer"` : ''}><span>${l}</span><b>${v}</b></div>`;
+  const ym = TODAY.slice(0, 7), month = fromISO(TODAY).toLocaleDateString('en-GB', { month: 'long' });
+  const sug = ((DATA.summary.insights || {}).regular || []).filter(r => !of('bill').some(b => fold(b.data.name || '') === fold(r.name)));
+  return `<div class="card plan"><label>📆 ${esc(month)} so far</label>
+    <div class="big ${st.left < 0 ? 'red' : 'green'}">${money(st.left, c)}</div>
+    <div style="color:var(--muted);margin-bottom:8px">${st.left > 0 ? `left to spend · about <b style="color:var(--text)">${money(st.perDay, c)}</b> a day for ${st.daysLeft} day${st.daysLeft > 1 ? 's' : ''}` : 'over the plan this month'}</div>
+    ${row('💰 Income', money(Math.max(st.income, st.received), c))}
+    <div class="prow sub"><span>${st.received >= st.income ? 'all received ✓' : 'received so far'}</span><span>${money(st.received, c)}</span></div>
+    ${row('💸 Spent so far', '− ' + money(st.spent, c))}
+    ${row('📅 Bills still to pay', '− ' + money(st.toPay, c))}
+    ${st.fixed.filter(f => f.dueNow).map(f => `<div class="prow sub"><span>${esc(f.name)} · ${esc(niceDay(f.due))}</span><span>${money(f.amount, c)} <button class="btn-s" style="padding:3px 8px;margin-left:6px" onclick="payBill('${esc(f.it.id)}')">✓ Paid</button></span></div>`).join('')}
+    ${st.saving ? row('🎯 Put aside', '− ' + money(st.saving, c)) : ''}
+    ${row('= Left', money(st.left, c), 'tot ' + (st.left < 0 ? 'red' : ''))}
+  </div>
+  <div class="card plan"><label>💼 Every month</label>
+    ${row('💰 Income', money(st.income, c), '', 'editIncomes()')}
+    ${Object.entries(st.incomes).map(([w, v]) => `<div class="prow sub" onclick="editIncomes()" style="cursor:pointer"><span>${esc(w)}</span><span>${money(N(v), c)}</span></div>`).join('')}
+    ${row('📅 Fixed costs', '− ' + money(st.fixedMonth, c))}
+    ${st.fixed.map(f => `<div class="prow sub" onclick="editBill('${esc(f.it.id)}')" style="cursor:pointer"><span>${esc(f.name)}${f.every > 1 ? ` <small>(${money(f.amount, c)} ${f.every === 12 ? 'a year' : 'every ' + f.every + ' months'})</small>` : ''}</span><span>${f.paid ? '<span class="green">✓</span> ' : ''}${money(f.perMonth, c)}</span></div>`).join('')
+      || '<div class="prow sub"><span>Rent, utilities, internet, phone, subscriptions…</span></div>'}
+    <div class="prow sub"><button class="btn-s" onclick="editBill(null,'fixed')">＋ Fixed cost</button></div>
+    ${row('🎯 Saving', '− ' + money(st.saving, c), '', 'editIncomes()')}
+    ${st.goalsMonth ? `<div class="prow sub"><span>for goals</span><span>${money(st.goalsMonth, c)}</span></div>` : ''}
+    ${st.save ? `<div class="prow sub"><span>put aside</span><span>${money(st.save, c)}</span></div>` : ''}
+    ${row('= Free to spend', money(st.free, c), 'tot ' + (st.free < 0 ? 'red' : 'green'))}
+    <small style="color:var(--muted)">about ${money(st.free / 30, c)} a day${st.fixedMonth ? ` · fixed costs take ${Math.round(st.fixedMonth / st.income * 100)}% of the income` : ''}</small>
+    <div class="tools"><button onclick="editIncomes()">✎ Income & saving</button><button onclick="planToBudget()">💰 Use as monthly budget</button></div></div>
+  ${sug.length ? `<div class="card"><label>💡 These look like fixed costs</label>${sug.map(r => `<div class="trow"><div class="t">${esc(r.name)}<small>${esc(r.category)} · paid every month</small></div><b>${money(r.amount, c)}</b>
+    <button class="btn-s" onclick="editBill(null,'fixed',{name:${esc(JSON.stringify(r.name))},amount:${r.amount},due:'${ym}-${String(Math.min(r.day, 28)).padStart(2, '0')}'})">＋ Add</button></div>`).join('')}</div>` : ''}`;
+}
+function editIncomes() {
+  const it = getItem(PLAN_ID), d = it ? it.data : {}, inc = d.incomes || {};
+  const people = [...new Set(META.people.concat(Object.keys(inc)))];
+  const vals = Object.fromEntries(people.map((p, i) => ['inc' + i, inc[p] ?? ''])); vals.save = d.save ?? '';
+  openSheet({
+    title: '💼 Monthly income', values: vals,
+    fields: people.map((p, i) => ['inc' + i, `${p}'s income a month (after tax)`, 'num']).concat([['save', 'Put aside every month (besides goals)', 'num']]),
+    note: 'Fixed costs come from 📅 Bills: every bill that repeats (monthly, every 3 months, yearly…) counts, split per month.',
+    onSave: out => {
+      const incomes = {}; people.forEach((p, i) => { if (N(out['inc' + i]) > 0) incomes[p] = N(out['inc' + i]); });
+      if (!Object.keys(incomes).length) return toast('Write at least one income', false), false;
+      itemSave('budget', { ...d, incomes, save: N(out.save) }, it ? { ...it } : { id: PLAN_ID, kind: 'budget', data: null, isNewPlan: true }, '✓ Plan saved');
+    },
+  });
+}
+function planToBudget() {
+  const st = planStats(); if (!st) return;
+  const amount = Math.round(Math.max(st.income - st.saving, 0));   // everything you may spend, bills included
+  const it = getItem(BUDGET_ID);
+  itemSave('budget', { ...(it ? it.data : {}), amount }, it || { id: BUDGET_ID, kind: 'budget', data: null, isNewPlan: true },
+    `💰 Monthly budget: ${money(amount, cur())} (income − saving)`);
+}
+
 // ---------- 💰 monthly budget (one limit for the whole month; synced as the item "month_budget") ----------
 const BUDGET_ID = 'month_budget';
 function renderBudget() {
@@ -1963,6 +2093,12 @@ async function openReport(ym) {
         <div class="track"><div style="width:${x.spent / maxCat * 100}%;background:${esc(x.color)}"></div></div>
         <div class="track ghost"><div style="width:${x.prev / maxCat * 100}%"></div></div>
         ${x.budget ? `<small class="${x.spent > x.budget ? 'orange' : ''}">${Math.round(x.spent / x.budget * 100)}% of the ${money(x.budget, c)} budget</small>` : ''}</div>`).join('') || '<div class="empty">No expenses this month</div>'}
+    ${(() => { const pl = planStats(); if (!pl || r.month !== TODAY.slice(0, 7)) return '';
+      return `<label style="margin-top:14px">💼 Plan</label><div class="rrow"><span>Income</span><span><b>${money(pl.received, c)}</b> <small>of ${money(pl.income, c)}</small></span></div>
+      <div class="rrow"><span>Fixed costs a month</span><span><b>${money(pl.fixedMonth, c)}</b></span></div>
+      ${pl.fixed.map(f => `<div class="rrow"><span style="padding-left:12px;color:var(--muted)">${f.paid ? '✓' : f.dueNow ? '⏳' : '·'} ${esc(f.name)}</span><span>${money(f.amount, c)}</span></div>`).join('')}
+      ${pl.saving ? `<div class="rrow"><span>Saving</span><span><b>${money(pl.saving, c)}</b></span></div>` : ''}
+      <div class="rrow"><span>Left this month</span><span><b class="${pl.left < 0 ? 'red' : 'green'}">${money(pl.left, c)}</b></span></div>`; })()}
     ${r.by_person.length ? `<label style="margin-top:14px">👤 Who spent</label>${r.by_person.map(p => `<div class="rrow"><span>${esc(p.person)}</span><span><b>${money(p.spent, c)}</b>${r.spent ? ` <small>${Math.round(p.spent / r.spent * 100)}%</small>` : ''}</span></div>`).join('')}` : ''}
     ${r.top.length ? `<label style="margin-top:14px">💸 Biggest expenses</label>${r.top.map(t => `<div class="rrow"><span>${esc(t.category)}${t.note ? ' · ' + esc(t.note) : ''}<small>${dd(t.date)}${t.person ? ' · ' + esc(t.person) : ''}</small></span><b>${money(t.amount, c)}</b></div>`).join('')}` : ''}
     ${r.big_day ? `<label style="margin-top:14px">📅 Most expensive day</label><div class="rrow"><span>${esc(niceDay(r.big_day.date, false))}</span><b>${money(r.big_day.amount, c)}</b></div>` : ''}
@@ -1986,10 +2122,18 @@ const onEnter = (id, fn) => $(id).addEventListener('keydown', e => { if (e.key =
 onEnter('text', addText); onEnter('taskText', addTask); onEnter('shopText', addShop); onEnter('pin', savePin); onEnter('keyIn', saveKey);
 $('text').addEventListener('input', preview);
 $('taskText').addEventListener('input', taskPreview);
-document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeCook(); closeSheet(); closeMSheet(); closeISheet(); closeReport(); } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeMenu(); closeCook(); closeSheet(); closeMSheet(); closeISheet(); closeReport(); } });
 $('iBody').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') sheetSave(); });
 onEnter('mAmount', saveTx);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && DATA) load(); });
+(function () {   // pull to refresh
+  let y0 = null;
+  document.addEventListener('touchstart', e => { y0 = window.scrollY === 0 && !document.querySelector('.sheet:not(.hidden)') && $('cook').classList.contains('hidden') ? e.touches[0].clientY : null; }, { passive: true });
+  document.addEventListener('touchend', e => {
+    if (y0 !== null && e.changedTouches[0].clientY - y0 > 110 && DATA) { lastJSON = ''; toast('↻ Updating…'); load().then(() => toast('✓ Up to date')); }
+    y0 = null;
+  }, { passive: true });
+})();
 let tick = 0;
 setInterval(() => {   // the shopping list refreshes every 5 s while it is open (one of you in the store, the other at home)
   tick++;
