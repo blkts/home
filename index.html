@@ -153,6 +153,25 @@
   .mdue { margin-top:10px; font-size:13.5px; color:var(--muted); } .mdue.orange { color:var(--orange); } .mdue.green { color:var(--green); }
   .billsum { display:grid; grid-template-columns:1fr 1fr; gap:10px; } .billsum > div { background:rgba(255,255,255,.03); border-radius:12px; padding:10px 12px; }
   .billsum small { display:block; color:var(--muted); font-size:12px; } .billsum b { display:block; font-size:19px; margin:2px 0; }
+  .show { display:flex; align-items:center; gap:12px; padding:10px 0; border-bottom:1px solid var(--line); }
+  .show:last-child { border-bottom:0; }
+  .show .t { flex:1; min-width:0; cursor:pointer; } .show .t b { font-size:15.5px; }
+  .show .t small { display:block; color:var(--muted); font-size:12.5px; margin-top:2px; }
+  .show .who { display:inline-block; font-size:11px; font-weight:700; padding:1px 8px; border-radius:10px; margin-left:6px; vertical-align:2px;
+               background:color-mix(in srgb, var(--pc) 22%, transparent); color:color-mix(in srgb, var(--pc) 70%, #fff); border:0; }
+  .poster { flex:none; width:52px; height:74px; border-radius:9px; overflow:hidden; background:rgba(255,255,255,.06);
+            display:flex; align-items:center; justify-content:center; font-size:24px; cursor:pointer; box-shadow:0 4px 12px rgba(0,0,0,.35); }
+  .poster img { width:100%; height:100%; object-fit:cover; }
+  .sbar { height:5px; border-radius:4px; background:rgba(255,255,255,.08); margin-top:6px; overflow:hidden; max-width:180px; }
+  .sbar span { display:block; height:100%; background:linear-gradient(90deg, #e11d48, #f97316); border-radius:4px; }
+  .epbtn { flex:none; width:52px; height:52px; border-radius:16px; border:0; color:#fff; font-size:17px; font-weight:800; line-height:1;
+           background:linear-gradient(160deg, #e11d48, #9f1239); box-shadow:0 6px 16px rgba(225,29,72,.35); display:flex; flex-direction:column; align-items:center; justify-content:center; }
+  .epbtn small { font-size:10px; font-weight:600; opacity:.85; } .epbtn:active { transform:scale(.93); }
+  .tvres { margin-top:10px; max-height:52vh; overflow-y:auto; }
+  .tvhit { display:flex; align-items:center; gap:12px; padding:8px 0; border-bottom:1px solid var(--line); cursor:pointer; }
+  .tvhit .t { flex:1; min-width:0; } .tvhit small { display:block; color:var(--muted); font-size:12.5px; }
+  .tvhit .poster { width:44px; height:62px; }
+  .secchips .av.sm { width:18px; height:18px; font-size:9px; vertical-align:-4px; }
   .mcards { display:flex; gap:10px; overflow-x:auto; scroll-snap-type:x mandatory; margin:12px -16px 0; padding:2px 16px 6px; scrollbar-width:none; }
   .mcards::-webkit-scrollbar { display:none; }
   .mcard { flex:none; width:82%; scroll-snap-align:center; background:rgba(255,255,255,.03); border:1px solid rgba(255,255,255,.07);
@@ -250,7 +269,7 @@
   #tabs button.on span { background:#3b82f633; }
   #tabs button:active span { background:#ffffff14; }
   /* top bar: every part of the app, one tap away (scrolls sideways) */
-  #appbar { position:sticky; top:0; z-index:6; display:grid; grid-template-columns:repeat(7, 1fr); gap:5px;
+  #appbar { position:sticky; top:0; z-index:6; display:grid; grid-template-columns:repeat(8, 1fr); gap:4px;
             margin:0 -14px 10px; padding:calc(8px + env(safe-area-inset-top)) 10px 8px; background:var(--bg); border-bottom:1px solid var(--line); }
   #appbar button { position:relative; display:flex; flex-direction:column; align-items:center; gap:1px; min-width:0;
                    background:var(--card); border:1px solid var(--line); border-radius:12px; padding:5px 1px 4px; color:var(--muted);
@@ -327,7 +346,8 @@
             box-shadow:0 8px 20px -14px #000; }
   #appbar button { --c:#4f8cff; background:linear-gradient(180deg, rgba(255,255,255,.045), rgba(255,255,255,.02));
                    border-color:rgba(255,255,255,.06); transition:background .15s, transform .1s; }
-  #appbar button { color:#b4c0cc; font-size:10.5px; font-weight:500; }
+  #appbar button { color:#b4c0cc; font-size:10px; font-weight:500; letter-spacing:-.3px; }
+  #appbar button:last-child { grid-column:span 2; }   /* 15 buttons: Report takes the 16th place */
   #appbar button span { filter:none; }
   #appbar button.on { background:linear-gradient(160deg, var(--c), color-mix(in srgb, var(--c) 55%, #000));
                       border-color:transparent; box-shadow:0 6px 16px -8px var(--c); }
@@ -681,6 +701,7 @@ function apply(d) {
   const dt = fromISO(TODAY);
   $('dateLine').textContent = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][dt.getDay()] + ', ' + dt.getDate() + ' ' + MON[dt.getMonth()];
   renderMoney(); renderTasks(); renderMore(); renderToday();
+  if (firstTime) setTimeout(() => checkShows(), 4000);   // new seasons: once a day, in the background
 }
 
 // ---------- who is using the phone: one tap on the avatar (bottom right) switches ----------
@@ -727,7 +748,7 @@ function showTab(t) {
 }
 // the top bar: main tabs, then every section, then the report
 const APP_COLORS = { today: '#f59e0b', money: '#22c55e', todo: '#3b82f6', shop: '#06b6d4', plan: '#a16207', bills: '#6366f1', meals: '#f97316',
-  goals: '#ef4444', pantry: '#d97706', car: '#0ea5e9', meters: '#14b8a6', birthdays: '#ec4899', notes: '#8b5cf6', report: '#64748b' };
+  goals: '#ef4444', pantry: '#d97706', car: '#0ea5e9', meters: '#14b8a6', birthdays: '#ec4899', series: '#e11d48', notes: '#8b5cf6', report: '#64748b' };
 let appBarHTML = '';
 function renderAppBar(scroll) {
   const cur = localStorage.mtTab === 'more' ? 'sec:' + moreSec : localStorage.mtTab;
@@ -736,9 +757,10 @@ function renderAppBar(scroll) {
   const btn = (key, icon, label, click, b = '') => `<button class="${key === cur ? 'on' : ''}" style="--c:${APP_COLORS[key.replace('sec:', '')] || '#4f8cff'}" onclick="goScreen('${key}', () => ${click})"><span>${icon}</span>${label}${b}</button>`;
   const html = btn('today', '☀️', 'Today', "showTab('today')", badge('badgeToday'))
     + btn('money', '💰', 'Money', "showTab('money')") + btn('todo', '✅', 'Tasks', "showTab('todo')", badge('badgeTodo'))
-    + btn('shop', '🛒', 'Shopping', "showTab('shop')", badge('badgeShop', 'blue'))
+    + btn('shop', '🛒', 'Shop', "showTab('shop')", badge('badgeShop', 'blue'))
     + SECTIONS.map(([k, i, , short]) => btn('sec:' + k, i, short, `openSec('${k}')`,
-        k === 'notes' && (answered || openNotes) ? `<i class="${answered ? '' : 'blue'}">${answered || openNotes}</i>` : '')).join('')
+        k === 'notes' && (answered || openNotes) ? `<i class="${answered ? '' : 'blue'}">${answered || openNotes}</i>`
+        : k === 'series' && newShows() ? `<i>${newShows()}</i>` : '')).join('')
     + btn('report', '📊', 'Report', 'openReport()');
   if (html !== appBarHTML) { appBarHTML = html; $('appbar').innerHTML = html; }   // only touch the page when something changed
   if (scroll) centerAppBar();
@@ -1280,7 +1302,7 @@ const LOGT = { fuel: '⛽ Fuel', service: '🔧 Service', repair: '🛠 Repair',
 const BILL_PRESETS = [['Rent', 'monthly'], ['Electricity', 'monthly'], ['Gas', 'monthly'], ['Water', 'monthly'], ['Internet / TV', 'monthly'],
   ['Phone', 'monthly'], ['Car insurance (RCA)', 'yearly'], ['Car inspection (ITP)', 'yearly'], ['Rovinieta', 'yearly'],
   ['Home insurance (PAD)', 'yearly'], ['ID card expires', ''], ['Passport expires', ''], ['Driving licence expires', '']];
-const METER_PRESETS = [['Water', 'm³'], ['Hot water', 'm³'], ['Gas', 'm³'], ['Electricity', 'kWh'], ['Heating', 'Gcal']];
+const METER_PRESETS = [['Water', 'm³'], ['Gas', 'm³'], ['Electricity', 'kWh']];
 const ICON_RULES = [[/electric|curent|energie|lumina|enel|kwh/, '⚡'], [/apa calda|hot water|caldura|heat|termo|incalzire|gcal|radiator/, '♨️'],
   [/water|\bapa\b|canal/, '💧'], [/\bgas\b|\bgaz/, '🔥'], [/internet|wifi|\bdigi\b|\brcs\b|\btv\b|cablu/, '🌐'], [/phone|telefon|mobil/, '📱'],
   [/rent|chirie|\brata\b|mortgage|ipotec|intretinere|admin/, '🏠'], [/\brca\b|casco|asigur|insurance/, '🛡️'], [/\bitp\b|rovinieta|\bcar\b|masina|service|auto/, '🚗'],
@@ -1293,7 +1315,7 @@ const METER_TINT = { '⚡': '#facc15', '💧': '#38bdf8', '♨️': '#ef4444', '
 const meterIcon = d => d.icon || guessIcon(d.name + ' ' + (d.unit || ''), '🔢');
 const SECTIONS = [['plan', '💼', 'Money planner', 'Planner'], ['bills', '📅', 'Bills & renewals', 'Bills'], ['meals', '🍽', 'Meals & recipes', 'Meals'],
   ['goals', '🎯', 'Savings goals', 'Goals'], ['pantry', '🥫', 'Pantry', 'Pantry'], ['car', '🚗', 'Car', 'Car'],
-  ['meters', '🔢', 'Meter readings', 'Meters'], ['birthdays', '🎂', 'Birthdays', 'Birthdays'], ['notes', '📝', 'Notes for Claude', 'Notes']];
+  ['meters', '🔢', 'Meter readings', 'Meters'], ['birthdays', '🎂', 'Birthdays', 'B-days'], ['series', '📺', 'TV series', 'Series'], ['notes', '📝', 'Notes for Claude', 'Notes']];
 
 function nextBirthday(md) {
   const p = String(md).split('-'), y = p.length === 3 ? +p[0] : null, mo = +p[p.length - 2], d = +p[p.length - 1];
@@ -1362,6 +1384,8 @@ function comingUp() {
         if (st.nextDate && daysTo(st.nextDate) <= 30) add(st.nextDate, `${d.name || 'Car'}: service due`, '🚗', it);
         else if (st.nextKm && st.km >= st.nextKm - 1000)
           add(TODAY, `${d.name || 'Car'}: service due at ${kmf(st.nextKm)} km (now ${kmf(st.km)})`, '🚗', it, st.km >= st.nextKm);
+      } else if (it.kind === 'show') {
+        if (!d.who || d.who === $('person').value) for (const [x, text] of showEvents(d)) add(x, text, '📺', it);
       } else if (it.kind === 'pantry' && d.expires && daysTo(d.expires) <= 3) {
         add(d.expires, `${d.name} ${d.expires < TODAY ? 'expired' : 'expires soon'}`, '🏠', it);
       }
@@ -1490,12 +1514,13 @@ function renderMore() {
   const [k, i, t] = sec;
   $('pageTitle').textContent = i + ' ' + t;
   renderAppBar(true);
-  $('secBody').innerHTML = { notes: secNotes, plan: secPlan, bills: secBills, meals: secMeals, goals: secGoals, meters: secMeters, car: secCar, birthdays: secBirthdays, pantry: secPantry }[k]();
+  $('secBody').innerHTML = { notes: secNotes, plan: secPlan, bills: secBills, meals: secMeals, goals: secGoals, meters: secMeters, car: secCar, birthdays: secBirthdays, pantry: secPantry, series: secSeries }[k]();
+  if (k === 'series') checkShows();
 }
 function jumpTo(id) {
   const it = getItem(id); if (!it) return;
   if (it.kind === 'car') { carId = it.id; localStorage.mtCar = carId; }
-  openSec({ bill: 'bills', birthday: 'birthdays', meter: 'meters', car: 'car', pantry: 'pantry' }[it.kind] || '');
+  openSec({ bill: 'bills', birthday: 'birthdays', meter: 'meters', car: 'car', pantry: 'pantry', show: 'series' }[it.kind] || '');
 }
 function tileInfo(k) {
   switch (k) {
@@ -1976,6 +2001,177 @@ function editBday(id) {
     onSave: out => out.name ? itemSave('birthday', { ...vals, ...out }, it) : (toast('Whose birthday is it?', false), false),
     onDelete: it ? () => itemDelete(it) : null,
   });
+}
+
+// ---------- 📺 TV series: season info from TVmaze (free, no key). Same rules as mt_tv.py on the PC ----------
+const TVM = 'https://api.tvmaze.com';
+const SHOW_STATES = { watching: '▶️ Watching', plan: '📌 Want to watch', done: '✅ Finished', stopped: '⏸ Stopped' };
+let showFilter = localStorage.mtShowFilter || 'all', tvChecking = false, tvFound = [];
+const nInt = v => Math.trunc(N(v)) || 0;
+function showAired(d, season) {   // how many episodes of a season are out (0 = not known)
+  const ne = d.next_ep || {};
+  if (ne.s === season && nInt(ne.e) > 0) return nInt(ne.e) - 1;
+  return nInt(((d.seasons || []).find(s => s[0] === season) || [])[2]);
+}
+function showInfo(d) {
+  const seasons = d.seasons || [], latest = Math.max(0, ...seasons.filter(s => s[1] && s[1] <= TODAY).map(s => s[0]));
+  const up = seasons.filter(s => s[0] > latest).sort((a, b) => a[0] - b[0])[0];
+  const s = nInt(d.season), e = nInt(d.episode), n = showAired(d, latest);
+  return { latest, upcoming: up ? { season: up[0], date: up[1] } : null,
+    isNew: latest > Math.max(nInt(d.known), s) && d.state !== 'stopped',
+    caught: latest > 0 && (s > latest || (s === latest && n > 0 && e >= n)), of: showAired(d, s || 1) };
+}
+function showEvents(d) {
+  if (d.state === 'stopped') return [];
+  const inf = showInfo(d), name = d.name || 'Series', up = inf.upcoming, ne = d.next_ep || {};
+  if (inf.isNew) return [[TODAY, `${name}: season ${inf.latest} is out 🆕`]];
+  if (up && up.date && up.date > TODAY && daysTo(up.date) <= 7) return [[up.date, `${name}: season ${up.season} starts`]];
+  if (d.state === 'watching' && ne.date === TODAY) return [[TODAY, `${name}: new episode today (S${ne.s} E${ne.e})`]];
+  return [];
+}
+const newShows = () => of('show').filter(it => (!it.data.who || it.data.who === $('person').value) && showInfo(it.data).isNew).length;
+function tvData(j) {   // what we keep from TVmaze
+  const em = j._embedded || {}, ne = em.nextepisode, ch = j.network || j.webChannel || {};
+  return { tvmaze: j.id, name: j.name || '', image: (j.image || {}).medium || '', status: j.status || '', network: ch.name || '',
+    seasons: (em.seasons || []).filter(s => nInt(s.number) > 0).map(s => [s.number, s.premiereDate || '', s.episodeOrder || 0]),
+    next_ep: ne ? { s: ne.season, e: ne.number, date: ne.airdate || '' } : null, checked: TODAY };
+}
+async function tvGet(path, tries = 3) {
+  const r = await fetch(TVM + path);
+  if (r.status === 429 && tries) { await new Promise(ok => setTimeout(ok, 2500)); return tvGet(path, tries - 1); }
+  if (!r.ok) throw new Error('TVmaze ' + r.status);
+  return r.json();
+}
+const tvFetch = id => tvGet(`/shows/${id}?embed[]=nextepisode&embed[]=seasons`).then(tvData);
+async function checkShows(force) {   // once a day per phone (or when you tap 🔄): new seasons, next episodes
+  if (tvChecking || !DATA || (!force && localStorage.mtTvChecked === TODAY)) return;
+  const shows = of('show').filter(it => it.data.tvmaze);
+  if (!shows.length) return force && toast('Add a series first', false);
+  tvChecking = true; let changed = 0, failed = 0;
+  if (force) toast('🔄 Checking ' + shows.length + ' series…');
+  for (const it of shows) {
+    try {
+      const fresh = tvData(await tvGet(`/shows/${it.data.tvmaze}?embed[]=nextepisode&embed[]=seasons`)), now = getItem(it.id);
+      if (!now) continue;
+      const { name, ...rest } = fresh, nd = { ...now.data, ...rest }, strip = o => JSON.stringify({ ...o, checked: '' });
+      if (strip(nd) !== strip(now.data)) { changed++; await saveItem('show', nd, it.id); }
+    } catch (e) { failed++; }
+    await new Promise(ok => setTimeout(ok, 350));   // TVmaze allows ~20 requests in 10 seconds
+  }
+  tvChecking = false;
+  if (!failed) localStorage.mtTvChecked = TODAY;
+  if (force) toast(failed ? `Could not reach TVmaze for ${failed} series` : changed ? `📺 ${changed} series updated` : '📺 Checked: nothing new', !failed);
+  if (changed) { lastJSON = ''; load(); }
+}
+function secSeries() {
+  const people = META.people, me = $('person').value;
+  const shows = of('show').filter(it => showFilter === 'all' || (showFilter === 'together' ? !it.data.who : it.data.who === showFilter));
+  const groups = { new: [], watching: [], caught: [], plan: [], done: [], stopped: [] };
+  for (const it of shows) {
+    const inf = showInfo(it.data), st = it.data.state || 'watching';
+    (groups[inf.isNew ? 'new' : st === 'watching' && inf.caught ? 'caught' : st] || groups.watching).push([it, inf]);
+  }
+  const names = { new: '🆕 New season out', watching: '▶️ Watching', caught: '⏳ Waiting for new episodes', plan: '📌 Want to watch', done: '✅ Finished', stopped: '⏸ Stopped' };
+  const chip = (k, label, c) => `<button class="chip ${showFilter === k ? 'on' : ''}" ${c ? `style="--pc:${c}"` : ''} onclick="showFilter='${esc(k)}';localStorage.mtShowFilter=showFilter;renderMore()">${label}</button>`;
+  let html = `<div class="secchips">${chip('all', 'All')}${chip('together', '👥 Together')}${people.map(p => chip(p, avatar(p, 'sm') + ' ' + esc(p))).join('')}</div>`;
+  for (const [k, rows] of Object.entries(groups)) {
+    if (!rows.length) continue;
+    rows.sort((a, b) => fold(a[0].data.name || '').localeCompare(fold(b[0].data.name || '')));
+    html += `<div class="card"><label>${names[k]} · ${rows.length}</label>${rows.map(([it, inf]) => showRow(it, inf, k)).join('')}</div>`;
+  }
+  if (!shows.length) html += `<div class="card"><div class="empty">${of('show').length ? 'Nothing here with this filter.' : 'Add the series you watch: together or each on your own. You get a reminder when a new season comes out.'}</div></div>`;
+  return html + `<div class="card"><div class="tools"><button onclick="addShow()">＋ Series</button><button onclick="checkShows(true)">🔄 Check new seasons</button></div>
+    <small class="muted">Season info from TVmaze, checked once a day.</small></div>`;
+}
+function showRow(it, inf, group) {
+  const d = it.data, s = nInt(d.season), e = nInt(d.episode), up = inf.upcoming, ne = d.next_ep || {}, id = esc(it.id);
+  const pct = inf.of ? Math.min(e / inf.of, 1) : 0, who = d.who;
+  let news = '';
+  if (inf.isNew) news = `<b class="orange">🆕 Season ${inf.latest} is out!</b>`;
+  else if (ne.date && ne.s === inf.latest && group !== 'done') news = `📅 Next episode ${esc(niceDay(ne.date))}`;
+  else if (up) news = up.date ? `📅 Season ${up.season} starts ${esc(niceDay(up.date))}${daysTo(up.date) > 1 ? ' · in ' + daysTo(up.date) + ' days' : ''}` : `📣 Season ${up.season} announced`;
+  else if (d.status === 'Ended') news = 'Ended';
+  return `<div class="show">
+    <div class="poster" onclick="editShow('${id}')">${d.image ? `<img src="${esc(d.image)}" alt="" loading="lazy">` : '📺'}</div>
+    <div class="t" onclick="editShow('${id}')"><b>${esc(d.name)}</b>
+      <span class="who" style="--pc:${who ? personColor(who) : '#64748b'}">${who ? esc(who) : '👥 Together'}</span>
+      <small>${s || e ? `S${s || 1} · E${e}${inf.of ? ' of ' + inf.of : ''}` : 'Not started'}${d.network ? ' · ' + esc(d.network) : ''}</small>
+      ${inf.of && group !== 'plan' ? `<div class="sbar"><span style="width:${pct * 100}%"></span></div>` : ''}
+      ${news ? `<small>${news}</small>` : ''}</div>
+    ${inf.isNew ? `<button class="btn-s" onclick="startSeason('${id}')">▶ Start S${inf.latest}</button>`
+      : group === 'watching' || group === 'plan' ? `<button class="epbtn" onclick="showStep('${id}',1)" aria-label="Watched one more episode">+1<small>ep</small></button>` : ''}
+  </div>`;
+}
+function showStep(id, n) {
+  const it = getItem(id); if (!it) return;
+  const d = { ...it.data }, inf = showInfo(d);
+  let s = nInt(d.season) || 1, e = nInt(d.episode) + n;
+  const mx = showAired(d, s);
+  if (n > 0 && mx && e > mx) {
+    if (s < inf.latest) { s++; e = 1; } else return toast('You are up to date: no new episodes yet', false);
+  }
+  d.season = s; d.episode = Math.max(e, 0); d.known = Math.max(nInt(d.known), s);
+  let msg = `${d.name}: S${s} · E${d.episode}`;
+  if (n > 0 && (!d.state || d.state === 'plan')) d.state = 'watching';
+  if (n > 0 && d.status === 'Ended' && s >= inf.latest && mx && d.episode >= mx) { d.state = 'done'; msg = `🎉 Finished ${d.name}`; }
+  buzz(); itemSave('show', d, it, msg);
+}
+function startSeason(id) {
+  const it = getItem(id); if (!it) return;
+  const inf = showInfo(it.data);
+  itemSave('show', { ...it.data, season: inf.latest, episode: 0, known: inf.latest, state: 'watching' }, it, `▶ ${it.data.name}: season ${inf.latest}`);
+}
+function editShow(id, preset) {
+  const it = id ? getItem(id) : null, vals = it ? { ...it.data } : { ...preset };
+  if (vals.who && !META.people.includes(vals.who)) vals.who = '';
+  const who = { '': '👥 Together', ...Object.fromEntries(META.people.map(p => [p, p])) };
+  openSheet({
+    title: it ? '📺 ' + (vals.name || 'Series') : '📺 Add ' + (vals.name || 'a series'), values: vals,
+    fields: [...(vals.tvmaze ? [] : [['name', 'Name', 'text']]), ['who', 'Who watches it', 'choice', who], ['state', 'Status', 'choice', SHOW_STATES],
+      ['season', 'Season', 'num'], ['episode', 'Last episode watched (0 = not started)', 'num'], ['note', 'Note (where to watch, who recommended it…)', 'text']],
+    note: vals.tvmaze ? `${vals.status || ''}${vals.network ? ' · ' + vals.network : ''} · info from TVmaze. You get a reminder when a new season comes out.` : 'Added by hand: no new-season reminders for this one.',
+    onSave: out => {
+      const d = { ...vals, ...out };
+      if (!d.name) return (toast('What is it called?', false), false);
+      d.season = nInt(d.season) || (nInt(d.episode) ? 1 : 0); d.episode = nInt(d.episode); d.known = Math.max(nInt(d.known), d.season);
+      itemSave('show', d, it, it ? '✓ Saved' : `📺 Added ${d.name}`);
+    },
+    onDelete: it ? () => itemDelete(it) : null,
+  });
+}
+function addShow() {
+  openSheet({ title: '📺 Add a series', fields: [], onSave: () => (toast('Tap a series in the list', false), false) });
+  $('iBody').innerHTML = `<input id="tvQ" placeholder="Type the name, e.g. Severance" autocomplete="off" enterkeyhint="search">
+    <div id="tvRes" class="tvres"><div class="hint">Search by name. Posters and seasons come from TVmaze.</div></div>`;
+  let t = 0;
+  $('tvQ').oninput = () => { clearTimeout(t); t = setTimeout(tvSearch, 350); };
+  $('tvQ').onkeydown = e => { if (e.key === 'Enter') { clearTimeout(t); tvSearch(); } };
+  setTimeout(() => $('tvQ').focus(), 60);
+}
+async function tvSearch() {
+  const q = $('tvQ')?.value.trim(); if (!q) return;
+  const box = $('tvRes'), manual = `<button class="b-sec" style="width:100%;margin-top:8px" onclick="closeISheet();editShow(null,{name:$('tvQ')?.value.trim()||'',who:'',state:'watching',season:1,episode:0})">✎ Add “${esc(q)}” by hand</button>`;
+  box.innerHTML = '<div class="hint">Searching…</div>';
+  try {
+    tvFound = (await tvGet('/search/shows?q=' + encodeURIComponent(q))).map(x => x.show).slice(0, 10);
+    if ($('tvQ')?.value.trim() !== q) return;   // you kept typing
+    const have = new Set(of('show').map(it => String(it.data.tvmaze)));
+    box.innerHTML = tvFound.map((j, i) => `<div class="tvhit" onclick="pickShow(${i})"><div class="poster">${j.image ? `<img src="${esc(j.image.medium)}" alt="" loading="lazy">` : '📺'}</div>
+      <div class="t"><b>${esc(j.name)}</b><small>${esc((j.premiered || '').slice(0, 4) || '?')} · ${esc((j.network || j.webChannel || {}).name || '')} · ${esc(j.status || '')}</small>
+      ${have.has(String(j.id)) ? '<small class="green">✓ already in your list</small>' : ''}</div><span class="go">＋</span></div>`).join('')
+      + (tvFound.length ? '' : '<div class="hint">Nothing found.</div>') + manual;
+  } catch (e) { box.innerHTML = `<div class="hint red">Could not reach TVmaze. Check the internet.</div>` + manual; }
+}
+async function pickShow(i) {
+  const j = tvFound[i]; if (!j) return;
+  const dup = of('show').find(it => String(it.data.tvmaze) === String(j.id));
+  if (dup) { closeISheet(); return editShow(dup.id); }
+  $('tvRes').innerHTML = '<div class="hint">Getting the seasons…</div>';
+  let data;
+  try { data = await tvFetch(j.id); } catch (e) { data = { tvmaze: j.id, name: j.name, image: (j.image || {}).medium || '', status: j.status || '' }; }
+  data = { ...data, who: '', state: 'watching', season: 1, episode: 0 };
+  data.known = showInfo(data).latest;
+  closeISheet(); editShow(null, data);
 }
 
 // ---------- 🏠 pantry ----------
