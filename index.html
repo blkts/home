@@ -22,6 +22,8 @@
 
   header { display:flex; justify-content:space-between; align-items:center; margin:4px 2px 14px; }
   header h1 { font-size:22px; margin:0; }
+  .notebtn { background:var(--card); border:1px solid var(--line); border-radius:12px; font-size:18px; width:42px; height:40px; padding:0; }
+  .note .t b { font-weight:600; } .note.done .t > b, .note.done .t > small, .note.done .ic { opacity:.5; } .note .reply { color:var(--green); font-size:13.5px; margin-top:4px; }
   header small { color:var(--muted); font-size:13px; }
   .who { font-size:14px; color:var(--text); background:var(--card); border:1px solid var(--line); border-radius:20px;
          padding:7px 12px; width:auto; }
@@ -254,7 +256,8 @@
 <div id="app" class="wrap hidden">
   <header>
     <div><h1 id="pageTitle">💰 Money</h1><small id="dateLine"></small></div>
-    <select id="person" class="who" onchange="localStorage.mtPerson=this.value; renderTasks()"></select>
+    <div style="display:flex;gap:8px;align-items:center"><button class="notebtn" onclick="quickNote()" title="Write a note: bug, idea, improvement">📝</button>
+    <select id="person" class="who" onchange="localStorage.mtPerson=this.value; renderTasks()"></select></div>
   </header>
   <div id="offline" class="hidden">Offline: showing saved data</div>
 
@@ -1105,7 +1108,7 @@ const BILL_PRESETS = [['Rent', 'monthly'], ['Electricity', 'monthly'], ['Gas', '
 const METER_PRESETS = [['Water', 'm³'], ['Gas', 'm³'], ['Electricity', 'kWh']];
 const SECTIONS = [['plan', '💼', 'Money planner', 'Planner'], ['bills', '📅', 'Bills & renewals', 'Bills'], ['meals', '🍽', 'Meals & recipes', 'Meals'],
   ['goals', '🎯', 'Savings goals', 'Goals'], ['pantry', '🥫', 'Pantry', 'Pantry'], ['car', '🚗', 'Car', 'Car'],
-  ['meters', '🔢', 'Meter readings', 'Meters'], ['birthdays', '🎂', 'Birthdays', 'Birthdays']];
+  ['meters', '🔢', 'Meter readings', 'Meters'], ['birthdays', '🎂', 'Birthdays', 'Birthdays'], ['notes', '📝', 'Notes for Claude', 'Notes']];
 
 function nextBirthday(md) {
   const p = String(md).split('-'), y = p.length === 3 ? +p[0] : null, mo = +p[p.length - 2], d = +p[p.length - 1];
@@ -1304,7 +1307,7 @@ function renderMore() {
   const [k, i, t] = sec;
   $('pageTitle').textContent = i + ' ' + t;
   $('secChips').innerHTML = SECTIONS.map(([k2, i2, , short]) => `<button class="chip ${k2 === k ? 'on' : ''}" onclick="openSec('${k2}')">${i2} ${short}</button>`).join('');
-  $('secBody').innerHTML = { plan: secPlan, bills: secBills, meals: secMeals, goals: secGoals, meters: secMeters, car: secCar, birthdays: secBirthdays, pantry: secPantry }[k]();
+  $('secBody').innerHTML = { notes: secNotes, plan: secPlan, bills: secBills, meals: secMeals, goals: secGoals, meters: secMeters, car: secCar, birthdays: secBirthdays, pantry: secPantry }[k]();
 }
 function jumpTo(id) {
   const it = getItem(id); if (!it) return;
@@ -1313,6 +1316,10 @@ function jumpTo(id) {
 }
 function tileInfo(k) {
   switch (k) {
+    case 'notes': {
+      const open = of('note').filter(n => n.data.status !== 'done').length, answered = of('note').filter(n => n.data.reply && !n.data.seen).length;
+      return answered ? `<b class="green">${answered} answered</b>` : open ? open + ' open' : 'Bugs, ideas, improvements';
+    }
     case 'plan': {
       const st = planStats();
       return st ? `Left: <span class="${st.left < 0 ? 'red' : 'green'}" style="font-weight:600">${money(st.left, cur())}</span>` : 'Income − fixed costs = left';
@@ -1931,6 +1938,52 @@ async function cookedIt() {
   if (low.length) setTimeout(() => addShopItems(low), 2500);   // running low -> shopping list
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && cookId) keepScreenOn(); });
+
+// =============================== 📝 NOTES FOR CLAUDE ===============================
+// While using the app: write down a bug, an idea or an improvement. Claude reads the open ones at the start of
+// every session, fixes them and writes back what was done (shown in green).
+const NOTE_TYPES = { '🐞': 'Bug', '✨': 'Improvement', '💡': 'Idea', '📝': 'Other' };
+function whereNow() {
+  const t = localStorage.mtTab, sec = SECTIONS.find(x => x[0] === moreSec);
+  return t === 'more' && sec ? sec[2] : { today: 'Today', money: 'Money', todo: 'Tasks', shop: 'Shopping' }[t] || '';
+}
+function quickNote(id) {
+  const it = id ? getItem(id) : null, vals = it ? { ...it.data } : { type: '🐞', where: whereNow() };
+  openSheet({
+    title: it ? 'Edit note' : '📝 Note for Claude', values: vals,
+    fields: [['type', '🐞 bug · ✨ improvement · 💡 idea · 📝 other', 'emoji', Object.keys(NOTE_TYPES)], ['text', 'What happened / what would be better?', 'multi'],
+      ['where', 'Where in the app', 'combo', ['Today', 'Money', 'Tasks', 'Shopping', 'PC app'].concat(SECTIONS.map(x => x[2]))]],
+    note: 'Claude reads the open notes every time it works on the app, and writes back here what was done.',
+    onSave: out => {
+      if (!out.text) return toast('Write the note first', false), false;
+      const data = it ? { ...vals, ...out } : { ...out, who: $('person').value, at: (d => toISO(d) + ' ' + d.toTimeString().slice(0, 5))(new Date()), status: 'open', app: 'phone' };
+      itemSave('note', data, it, it ? '✓ Saved' : '✓ Note saved for Claude');
+    },
+    onDelete: it ? () => itemDelete(it) : null,
+  });
+  setTimeout(() => { const t = $('f_text'); if (t) t.focus(); }, 80);
+}
+let noteFilter = 'open';
+function secNotes() {
+  const all = of('note').sort((a, b) => String(b.data.at || b.created_at).localeCompare(String(a.data.at || a.created_at)));
+  const list = all.filter(n => noteFilter === 'all' || (noteFilter === 'done') === (n.data.status === 'done'));
+  const n = k => all.filter(x => k === 'all' || (k === 'done') === (x.data.status === 'done')).length;
+  const unseen = all.filter(x => x.data.reply && !x.data.seen);
+  if (unseen.length) setTimeout(() => unseen.forEach(x => { x.data.seen = true; behind(saveItem('note', x.data, x.id)); }), 4000);   // answers count as read
+  return `<div class="card"><div class="chips" style="margin-bottom:8px">${[['open', 'Open'], ['done', 'Done'], ['all', 'All']].map(([k, l]) =>
+      `<button class="chip ${noteFilter === k ? 'on' : ''}" onclick="noteFilter='${k}';renderMore()">${l} · ${n(k)}</button>`).join('')}</div>
+    ${list.map(x => { const d = x.data; return `<div class="irow note ${d.status === 'done' ? 'done' : ''}"><span class="ic">${esc(d.type || '📝')}</span>
+      <div class="t" onclick="quickNote('${esc(x.id)}')"><b>${esc(d.text)}</b><small>${esc([d.where, d.who, d.at].filter(Boolean).join(' · '))}</small>
+      ${d.reply ? `<div class="reply">🤖 ${esc(d.reply)}${d.seen ? '' : ' <b>· new</b>'}</div>` : ''}</div>
+      <button class="btn-s" onclick="noteDone('${esc(x.id)}')">${d.status === 'done' ? '↺' : '✓'}</button></div>`; }).join('')
+      || `<div class="empty">${noteFilter === 'open' ? 'No open notes. Found a bug or have an idea? Tap 📝 at the top of any screen.' : 'Nothing here yet.'}</div>`}
+    <div class="tools"><button onclick="quickNote()">＋ Note</button></div></div>`;
+}
+function noteDone(id) {
+  const it = getItem(id); if (!it) return;
+  const done = it.data.status !== 'done';
+  itemSave('note', { ...it.data, status: done ? 'done' : 'open' }, it, done ? '✓ Marked done' : 'Opened again');
+}
 
 // =============================== 💼 MONEY PLANNER ===============================
 // incomes (per person) − fixed costs (repeating bills) − saving (goals + put aside) = free to spend each month.
