@@ -203,7 +203,23 @@
   #tabs button.on { color:var(--text); font-weight:700; }
   #tabs button.on span { background:#3b82f633; }
   #tabs button:active span { background:#ffffff14; }
-  #menuIcon { color:var(--text); font-size:20px !important; }
+  /* top bar: every part of the app, one tap away (scrolls sideways) */
+  #appbar { position:sticky; top:0; z-index:6; display:grid; grid-template-columns:repeat(7, 1fr); gap:5px;
+            margin:0 -14px 10px; padding:calc(8px + env(safe-area-inset-top)) 10px 8px; background:var(--bg); border-bottom:1px solid var(--line); }
+  #appbar button { position:relative; display:flex; flex-direction:column; align-items:center; gap:1px; min-width:0;
+                   background:var(--card); border:1px solid var(--line); border-radius:12px; padding:5px 1px 4px; color:var(--muted);
+                   font-size:10px; letter-spacing:-.2px; white-space:nowrap; overflow:visible; }
+  #appbar button span { font-size:19px; line-height:22px; }
+  #appbar button.on { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:700; }
+  #appbar button:active { transform:scale(.94); }
+  #appbar button i { position:absolute; top:-4px; right:-3px; font-style:normal; background:var(--red); color:#fff; border-radius:9px;
+                     font-size:10px; font-weight:700; min-width:16px; height:16px; line-height:16px; padding:0 4px; letter-spacing:0; }
+  #appbar button i.blue { background:var(--accent); } #appbar button.on i { background:#fff; color:var(--accent); }
+  /* scrolled down: one slim row of icons you can swipe */
+  #appbar.mini { display:flex; overflow-x:auto; scrollbar-width:none; padding-top:calc(6px + env(safe-area-inset-top)); padding-bottom:6px; }
+  #appbar.mini::-webkit-scrollbar { display:none; }
+  #appbar.mini button { flex:none; width:44px; padding:4px 0; font-size:0; gap:0; }
+  #appbar.mini button i { top:-2px; right:-2px; }
   #tabs button, button, .chip, .irow, .tile { touch-action:manipulation; -webkit-tap-highlight-color:transparent; }
   #tabs b { position:absolute; top:-3px; left:calc(50% + 9px); background:var(--red); color:#fff; font-size:10.5px; font-style:normal;
             border-radius:10px; padding:1px 5px; min-width:17px; line-height:15px; border:2px solid #10151b; }
@@ -254,6 +270,7 @@
 </div>
 
 <div id="app" class="wrap hidden">
+  <nav id="appbar"></nav>
   <header>
     <div><h1 id="pageTitle">💰 Money</h1><small id="dateLine"></small></div>
     <div style="display:flex;gap:8px;align-items:center"><button class="notebtn" onclick="quickNote()" title="Write a note: bug, idea, improvement">📝</button>
@@ -349,7 +366,6 @@
   <!-- ===================== MORE ===================== -->
   <section id="view-more" class="hidden">
     <div id="moreSec">
-      <div class="secchips" id="secChips"></div>
       <div id="secBody"></div>
     </div>
   </section>
@@ -360,7 +376,6 @@
   <button id="tab-money" onclick="showTab('money')"><span>💰</span><em>Money</em></button>
   <button id="tab-todo" onclick="showTab('todo')"><span>✅</span><em>Tasks</em><b id="badgeTodo" class="hidden"></b></button>
   <button id="tab-shop" onclick="showTab('shop')"><span>🛒</span><em>Shopping</em><b id="badgeShop" class="blue hidden"></b></button>
-  <button id="tab-more" onclick="openMenu()"><span id="menuIcon">☰</span><em id="menuLabel">Menu</em></button>
 </div></nav>
 
 <div id="sheet" class="sheet hidden" onclick="if (event.target === this) closeSheet()">
@@ -583,13 +598,31 @@ function apply(d) {
 function showTab(t) {
   if (!['today', 'money', 'todo', 'shop', 'more'].includes(t)) t = 'money';
   localStorage.mtTab = t;
-  ['today', 'money', 'todo', 'shop', 'more'].forEach(k => { $('view-' + k).classList.toggle('hidden', k !== t); $('tab-' + k).classList.toggle('on', k === t); });
+  ['today', 'money', 'todo', 'shop', 'more'].forEach(k => { $('view-' + k).classList.toggle('hidden', k !== t); $('tab-' + k)?.classList.toggle('on', k === t); });
   $('pageTitle').textContent = { today: '☀️ Today', money: '💰 Money', todo: '✅ Tasks', shop: '🛒 Shopping', more: '' }[t];
   if (t === 'more' && !moreSec) { moreSec = 'plan'; localStorage.mtMoreSec = 'plan'; }
   renderMore();
   if (t === 'today') renderToday();
+  renderAppBar(true);
   window.scrollTo(0, 0);
 }
+// the top bar: main tabs, then every section, then the report
+function renderAppBar(scroll) {
+  const cur = localStorage.mtTab === 'more' ? 'sec:' + moreSec : localStorage.mtTab;
+  const badge = (id, cls = '') => { const b = $(id); return b && !b.classList.contains('hidden') && b.textContent ? `<i class="${cls}">${esc(b.textContent)}</i>` : ''; };
+  const openNotes = of('note').filter(n => n.data.status !== 'done').length, answered = of('note').filter(n => n.data.reply && !n.data.seen).length;
+  const btn = (key, icon, label, click, b = '') => `<button class="${key === cur ? 'on' : ''}" onclick="${click}"><span>${icon}</span>${label}${b}</button>`;
+  $('appbar').innerHTML = btn('today', '☀️', 'Today', "showTab('today')", badge('badgeToday'))
+    + btn('money', '💰', 'Money', "showTab('money')") + btn('todo', '✅', 'Tasks', "showTab('todo')", badge('badgeTodo'))
+    + btn('shop', '🛒', 'Shopping', "showTab('shop')", badge('badgeShop', 'blue'))
+    + SECTIONS.map(([k, i, , short]) => btn('sec:' + k, i, short, `openSec('${k}')`,
+        k === 'notes' && (answered || openNotes) ? `<i class="${answered ? '' : 'blue'}">${answered || openNotes}</i>` : '')).join('')
+    + btn('report', '📊', 'Report', 'openReport()');
+  if (scroll) centerAppBar();
+}
+function centerAppBar() { const b = $('appbar'), on = b.querySelector('.on'); if (on && b.classList.contains('mini')) b.scrollLeft = on.offsetLeft - b.clientWidth / 2 + on.offsetWidth / 2; }
+let barMini = false;
+addEventListener('scroll', () => { const m = barMini ? scrollY > 20 : scrollY > 90; if (m !== barMini) { barMini = m; $('appbar').classList.toggle('mini', m); centerAppBar(); } }, { passive: true });
 
 // =============================== MONEY ===============================
 // "90 food lidl" parser: same rules as the PC and the cloud, so the preview needs no internet.
@@ -925,6 +958,7 @@ function renderTasks() {
   const due = nLate + nToday;
   $('badgeTodo').textContent = due; $('badgeTodo').classList.toggle('hidden', !due);
   $('badgeShop').textContent = open.length; $('badgeShop').classList.toggle('hidden', !open.length);
+  renderAppBar();
 }
 
 // ---------- shopping: store sections (English + Romanian words) ----------
@@ -1283,11 +1317,11 @@ async function sheetSave() {
 }
 async function sheetDelete() { const s = iSheet; if (!s || !s.onDelete) return; closeISheet(); await s.onDelete(); }
 
-// ---------- sections (Bills, Meals, Planner…): opened from the ☰ Menu, switched with the chips on top ----------
+// ---------- sections (Bills, Meals, Planner…): opened from the top bar ----------
 let moreSec = localStorage.mtMoreSec || '', carId = localStorage.mtCar || '';
 if (moreSec && !SECTIONS.some(x => x[0] === moreSec)) moreSec = '';
 function openSec(k) {
-  if (!k) return openMenu();
+  if (!k) k = 'plan';
   moreSec = k; localStorage.mtMoreSec = k; closeMenu();
   if ($('view-more').classList.contains('hidden')) showTab('more'); else renderMore();
   window.scrollTo(0, 0);
@@ -1301,12 +1335,10 @@ function closeMenu() { $('menuSheet').classList.add('hidden'); }
 function renderMore() {
   if (!DATA) return;
   const sec = SECTIONS.find(x => x[0] === moreSec);
-  $('menuIcon').textContent = sec && localStorage.mtTab === 'more' ? sec[1] : '☰';
-  $('menuLabel').textContent = sec && localStorage.mtTab === 'more' ? sec[3] : 'Menu';
-  if ($('view-more').classList.contains('hidden') || !sec) return;
+  if ($('view-more').classList.contains('hidden') || !sec) return renderAppBar();
   const [k, i, t] = sec;
   $('pageTitle').textContent = i + ' ' + t;
-  $('secChips').innerHTML = SECTIONS.map(([k2, i2, , short]) => `<button class="chip ${k2 === k ? 'on' : ''}" onclick="openSec('${k2}')">${i2} ${short}</button>`).join('');
+  renderAppBar(true);
   $('secBody').innerHTML = { notes: secNotes, plan: secPlan, bills: secBills, meals: secMeals, goals: secGoals, meters: secMeters, car: secCar, birthdays: secBirthdays, pantry: secPantry }[k]();
 }
 function jumpTo(id) {
@@ -1824,6 +1856,7 @@ function renderToday() {
   const due = comingUp().filter(e => e.days <= 0);
   const n = late.length + due.length;
   $('badgeToday').textContent = n; $('badgeToday').classList.toggle('hidden', !n);
+  renderAppBar();
   if ($('view-today').classList.contains('hidden')) return;
   const meals = [...dayMeals(TODAY, me).map(m => [m, '']), ...dayMeals(TODAY, '').map(m => [m, 'Together'])]
     .sort((a, b) => String(a[0].data.from || '99').localeCompare(String(b[0].data.from || '99')));
