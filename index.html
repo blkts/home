@@ -153,6 +153,19 @@
   .mdue { margin-top:10px; font-size:13.5px; color:var(--muted); } .mdue.orange { color:var(--orange); } .mdue.green { color:var(--green); }
   .billsum { display:grid; grid-template-columns:1fr 1fr; gap:10px; } .billsum > div { background:rgba(255,255,255,.03); border-radius:12px; padding:10px 12px; }
   .billsum small { display:block; color:var(--muted); font-size:12px; } .billsum b { display:block; font-size:19px; margin:2px 0; }
+  .mcards { display:flex; gap:10px; overflow-x:auto; scroll-snap-type:x mandatory; margin:12px -16px 0; padding:2px 16px 6px; scrollbar-width:none; }
+  .mcards::-webkit-scrollbar { display:none; }
+  .mcard { flex:none; width:82%; scroll-snap-align:center; background:rgba(255,255,255,.03); border:1px solid rgba(255,255,255,.07);
+           border-radius:16px; padding:14px; } .mcard.wide { width:auto; }
+  .mcard.has-extra { border-color:rgba(251,191,36,.35); background:linear-gradient(180deg, rgba(251,191,36,.07), rgba(255,255,255,.02)); }
+  .mc-head { display:flex; justify-content:space-between; align-items:center; gap:8px; } .mc-head b { font-size:16px; }
+  .xbadge { background:rgba(251,191,36,.18); color:var(--orange); border-radius:10px; padding:2px 9px; font-size:12.5px; font-weight:700; white-space:nowrap; }
+  .mc-left { font-size:26px; font-weight:800; margin-top:6px; letter-spacing:-.3px; }
+  .mc-bar { height:7px; border-radius:6px; background:rgba(255,255,255,.07); margin:10px 0 6px; overflow:hidden; }
+  .mc-bar span { display:block; height:100%; border-radius:6px; background:linear-gradient(90deg, var(--accent), var(--accent2)); }
+  .mcard .prow.sub small { display:block; color:var(--muted); font-size:12px; }
+  .mcard .xrow > span:first-child { color:var(--orange); }
+  .muted { color:var(--muted); } .rfut { color:var(--muted); font-size:14px; margin:4px 0 10px; }
   .mdel { flex:none; width:36px; height:38px; background:rgba(248,113,113,.12); border:1px solid rgba(248,113,113,.25);
           border-radius:10px; font-size:15px; font-weight:800; color:var(--red); padding:0; margin-left:2px; }
   .mdel:active { background:rgba(248,113,113,.3); }
@@ -2193,8 +2206,9 @@ function planStats() {
   const fixed = of('bill').filter(b => !b.data.done && BILL_M[b.data.repeat] && N(b.data.amount) > 0).map(b => {
     const d = b.data, every = BILL_M[d.repeat], paid = String(d.paid || '').startsWith(ym);
     return { it: b, name: d.name || 'Bill', amount: N(d.amount), perMonth: N(d.amount) / every, every, paid, due: d.due || '', dueNow: !!d.due && d.due <= monthEnd && !paid };
-  }).sort((a, b) => b.perMonth - a.perMonth);
-  const fixedMonth = fixed.reduce((a, f) => a + f.perMonth, 0);
+  }).sort((a, b) => (a.every > 1) - (b.every > 1) || (a.every > 1 ? a.due.localeCompare(b.due) : b.amount - a.amount));
+  // yearly / every-3-months bills are not split per month: they count in the month they are due (planMonths)
+  const fixedMonth = fixed.filter(f => f.every === 1).reduce((a, f) => a + f.amount, 0);
   const goalsMonth = of('goal').map(g => goalStats(g.data)).filter(g => g.pct < 1 && g.perMonth).reduce((a, g) => a + g.perMonth, 0);
   const save = N(p.save), saving = goalsMonth + save;
   const dim = new Date(+TODAY.slice(0, 4), +TODAY.slice(5, 7), 0).getDate(), daysLeft = dim - +TODAY.slice(8) + 1;
@@ -2203,6 +2217,52 @@ function planStats() {
   const left = Math.max(income, received) - spent - toPay - saving;
   return { incomes, income, fixed, fixedMonth, goalsMonth, save, saving, free: income - fixedMonth - saving, received, spent, toPay, left,
            daysLeft, perDay: left > 0 ? left / daysLeft : 0 };
+}
+function billDates(d, first, last) {   // the days a bill is due between first and last
+  if (d.done || !d.due) return [];
+  const every = BILL_M[d.repeat];
+  if (!every) return d.due >= first && d.due <= last ? [d.due] : [];
+  const out = [];
+  for (let k = 0; k <= 600; k++) { const x = addMonths(d.due, k * every); if (x > last) break; if (x >= first) out.push(x); }
+  return out;
+}
+function planMonths(n = 12) {
+  const it = getItem(PLAN_ID); if (!it) return [];
+  const p = it.data, income = Object.values(p.incomes || {}).reduce((a, v) => a + (N(v) > 0 ? N(v) : 0), 0);
+  const goalsMonth = of('goal').map(g => goalStats(g.data)).filter(g => g.pct < 1 && g.perMonth).reduce((a, g) => a + g.perMonth, 0);
+  const saving = goalsMonth + N(p.save), out = [];
+  for (let i = 1; i <= n; i++) {
+    const first = addMonths(TODAY.slice(0, 8) + '01', i), last = addDays(addMonths(first, 1), -1);
+    const bills = [];
+    for (const b of of('bill')) for (const x of billDates(b.data, first, last))
+      bills.push({ it: b, name: b.data.name || 'Bill', amount: N(b.data.amount), date: x, every: BILL_M[b.data.repeat] || 0,
+                   extra: BILL_M[b.data.repeat] !== 1, noAmount: !(N(b.data.amount) > 0) });
+    bills.sort((a, b) => a.date.localeCompare(b.date));
+    const total = bills.reduce((a, b) => a + b.amount, 0), extra = bills.filter(b => b.extra).reduce((a, b) => a + b.amount, 0);
+    out.push({ month: first.slice(0, 7), income, bills, total, extra, saving, left: income - total - saving });
+  }
+  return out;
+}
+function monthCard(m, wide) {
+  const c = cur(), name = fromISO(m.month + '-01').toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+  const used = m.income ? Math.min((m.total + m.saving) / m.income, 1) : 0, extras = m.bills.filter(b => b.extra);
+  return `<div class="mcard plan ${wide ? 'wide' : ''} ${extras.length ? 'has-extra' : ''}">
+    <div class="mc-head"><b>${esc(name)}</b>${extras.length ? `<span class="xbadge">+ ${extras.some(b => b.noAmount) && !m.extra ? 'amount?' : money(m.extra, c)}</span>` : ''}</div>
+    <div class="mc-left ${m.left < 0 ? 'red' : 'green'}">${money(m.left, c)}</div><small class="muted">left after bills${m.saving ? ' and saving' : ''}</small>
+    <div class="mc-bar"><span style="width:${used * 100}%"></span></div>
+    <div class="prow"><span>💰 Income</span><b>${money(m.income, c)}</b></div>
+    <div class="prow"><span>📅 Bills · ${m.bills.length}</span><b>− ${money(m.total, c)}</b></div>
+    ${m.bills.map(b => `<div class="prow sub ${b.extra ? 'xrow' : ''}" onclick="editBill('${esc(b.it.id)}')" style="cursor:pointer"><span>${b.it.data.icon || guessIcon(b.name, '🧾')} ${esc(b.name)}
+      <small>${+b.date.slice(8)} ${MON[+b.date.slice(5, 7) - 1]}${b.extra ? ' · ' + (b.every === 12 ? 'once a year' : b.every ? 'every ' + b.every + ' months' : 'one time') : ''}</small></span>
+      <span>${b.noAmount ? '<span class="orange">amount?</span>' : money(b.amount, c)}</span></div>`).join('') || '<div class="prow sub"><span>No bills due</span></div>'}
+    ${m.saving ? `<div class="prow"><span>🎯 Saving</span><b>− ${money(m.saving, c)}</b></div>` : ''}
+  </div>`;
+}
+function comingMonths() {
+  const ms = planMonths(12); if (!ms.length) return '';
+  return `<div class="card plan"><label>📆 Coming months · swipe →</label>
+    <small class="muted">Each month with the bills really due then. Yearly ones (ITP, rovinieta…) show <b class="orange">in their month</b>, not split.</small>
+    <div class="mcards" data-noswipe>${ms.map(m => monthCard(m)).join('')}</div></div>`;
 }
 function renderPlanBox() {
   const st = planStats(), c = DATA.summary.currency;
@@ -2236,8 +2296,9 @@ function secPlan() {
     ${row('💰 Income', money(st.income, c), '', 'editIncomes()')}
     ${Object.entries(st.incomes).map(([w, v]) => `<div class="prow sub" onclick="editIncomes()" style="cursor:pointer"><span>${esc(w)}</span><span>${money(N(v), c)}</span></div>`).join('')}
     ${row('📅 Fixed costs', '− ' + money(st.fixedMonth, c))}
-    ${st.fixed.map(f => `<div class="prow sub" onclick="editBill('${esc(f.it.id)}')" style="cursor:pointer"><span>${esc(f.name)}${f.every > 1 ? ` <small>(${money(f.amount, c)} ${f.every === 12 ? 'a year' : 'every ' + f.every + ' months'})</small>` : ''}</span><span>${f.paid ? '<span class="green">✓</span> ' : ''}${money(f.perMonth, c)}</span></div>`).join('')
+    ${st.fixed.filter(f => f.every === 1).map(f => `<div class="prow sub" onclick="editBill('${esc(f.it.id)}')" style="cursor:pointer"><span>${esc(f.name)}</span><span>${f.paid ? '<span class="green">✓</span> ' : ''}${money(f.amount, c)}</span></div>`).join('')
       || '<div class="prow sub"><span>Rent, utilities, internet, phone, subscriptions…</span></div>'}
+    ${st.fixed.some(f => f.every > 1) ? `<div class="prow sub" style="margin-top:4px"><span class="orange">Not every month (counted in their month, see below):</span></div>` + st.fixed.filter(f => f.every > 1).map(f => `<div class="prow sub" onclick="editBill('${esc(f.it.id)}')" style="cursor:pointer"><span>${esc(f.name)} <small>${f.every === 12 ? 'a year' : 'every ' + f.every + ' months'}${f.due ? ' · next ' + MON[+f.due.slice(5, 7) - 1] + ' ' + f.due.slice(0, 4) : ''}</small></span><span>${money(f.amount, c)}</span></div>`).join('') : ''}
     <div class="prow sub"><button class="btn-s" onclick="editBill(null,'fixed')">＋ Fixed cost</button></div>
     ${row('🎯 Saving', '− ' + money(st.saving, c), '', 'editIncomes()')}
     ${st.goalsMonth ? `<div class="prow sub"><span>for goals</span><span>${money(st.goalsMonth, c)}</span></div>` : ''}
@@ -2245,6 +2306,7 @@ function secPlan() {
     ${row('= Free to spend', money(st.free, c), 'tot ' + (st.free < 0 ? 'red' : 'green'))}
     <small style="color:var(--muted)">about ${money(st.free / 30, c)} a day${st.fixedMonth ? ` · fixed costs take ${Math.round(st.fixedMonth / st.income * 100)}% of the income` : ''}</small>
     <div class="tools"><button onclick="editIncomes()">✎ Income & saving</button><button onclick="planToBudget()">💰 Use as monthly budget</button></div></div>
+  ${comingMonths()}
   ${sug.length ? `<div class="card"><label>💡 These look like fixed costs</label>${sug.map(r => `<div class="trow"><div class="t">${esc(r.name)}<small>${esc(r.category)} · paid every month</small></div><b>${money(r.amount, c)}</b>
     <button class="btn-s" onclick="editBill(null,'fixed',{name:${esc(JSON.stringify(r.name))},amount:${r.amount},due:'${ym}-${String(Math.min(r.day, 28)).padStart(2, '0')}'})">＋ Add</button></div>`).join('')}</div>` : ''}`;
 }
@@ -2255,7 +2317,7 @@ function editIncomes() {
   openSheet({
     title: '💼 Monthly income', values: vals,
     fields: people.map((p, i) => ['inc' + i, `${p}'s income a month (after tax)`, 'num']).concat([['save', 'Put aside every month (besides goals)', 'num']]),
-    note: 'Fixed costs come from 📅 Bills: every bill that repeats (monthly, every 3 months, yearly…) counts, split per month.',
+    note: 'Fixed costs come from 📅 Bills. Monthly ones count every month; yearly ones (or every 3 months) count only in the month they are due.',
     onSave: out => {
       const incomes = {}; people.forEach((p, i) => { if (N(out['inc' + i]) > 0) incomes[p] = N(out['inc' + i]); });
       if (!Object.keys(incomes).length) return toast('Write at least one income', false), false;
@@ -2319,7 +2381,14 @@ async function openReport(ym) {
   $('toast').className = '';
   $('rSheet').classList.remove('hidden');
   $('rTitle').textContent = monthName(ym);
-  $('rNext').disabled = ym >= TODAY.slice(0, 7);
+  $('rNext').disabled = ym >= addMonths(TODAY.slice(0, 8) + '01', 12).slice(0, 7);
+  if (ym > TODAY.slice(0, 7)) {   // the future: what is planned for that month
+    report = { month: ym };
+    const m = planMonths(12).find(x => x.month === ym);
+    $('rBody').innerHTML = m ? `<div class="rfut">🔮 Coming month: the bills due and what is left from your income.</div>${monthCard(m, true)}`
+      : `<div class="empty">Set your income in 💼 Planner to see the coming months.</div>`;
+    return;
+  }
   $('rBody').innerHTML = '<div class="empty">Loading…</div>';
   try { report = await api('/api/report?month=' + ym); } catch (e) { $('rBody').innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
   if (report.month !== ym) return;
@@ -2356,6 +2425,7 @@ async function openReport(ym) {
 function closeReport() { $('rSheet').classList.add('hidden'); report = null; }
 async function shareReport() {
   const r = report; if (!r) return;
+  if (!r.currency) return toast('Coming months have nothing to share yet', false);
   const c = r.currency, cmp = r.running ? r.prev_same_days : r.prev_spent, m = v => money(v, c);
   const text = [`📊 ${monthName(r.month)}${r.running ? ` (first ${r.days} days)` : ''}`,
     `Spent: ${m(r.spent)}${cmp ? ` (${changeText(r.spent, cmp)} vs last month)` : ''}`,
