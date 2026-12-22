@@ -343,19 +343,17 @@
   #tabs button.qa span { background:rgba(255,255,255,.05); } #tabs button.qa:active span { transform:scale(.9); background:#3b82f633; }
   #tabs button.qa em { color:#c3ccd6; }
   #tabs button:active span { background:#ffffff14; }
-  /* top bar: one row you swipe sideways, the same height all the time */
-  #appbar { position:sticky; top:0; z-index:6; display:flex; align-items:stretch; margin:0 -14px 10px; padding:calc(8px + env(safe-area-inset-top)) 0 8px;
+  /* top bar: every app in two rows of icons, always the same size (no swiping) */
+  #appbar { position:sticky; top:0; z-index:6; margin:0 -14px 10px; padding:calc(7px + env(safe-area-inset-top)) 8px 7px;
             background:#0b1016; border-bottom:1px solid rgba(255,255,255,.07); isolation:isolate; box-shadow:0 8px 20px -14px #000; }
-  #appStrip { position:relative; flex:1; min-width:0; display:flex; gap:6px; overflow-x:auto; overscroll-behavior-x:contain; scrollbar-width:none; padding:5px 14px 0 10px; margin-top:-5px;
-              -webkit-mask-image:linear-gradient(90deg, #000 calc(100% - 22px), transparent); mask-image:linear-gradient(90deg, #000 calc(100% - 22px), transparent); }
-  #appStrip::-webkit-scrollbar { display:none; }
+  #appStrip { display:grid; grid-template-columns:repeat(9, 1fr); gap:5px; }
   .appbtn { --c:#4f8cff; position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; min-width:0; color:#b4c0cc; white-space:nowrap;
             background:linear-gradient(180deg, rgba(255,255,255,.045), rgba(255,255,255,.02)); border:1px solid rgba(255,255,255,.06); border-radius:14px; font-weight:500; transition:background .15s, transform .1s; }
   .appbtn:active { transform:scale(.94); }
   .appbtn.on { background:linear-gradient(160deg, var(--c), color-mix(in srgb, var(--c) 55%, #000)); border-color:transparent; color:#fff; font-weight:700; }
   .appbtn i { position:absolute; top:-4px; right:-3px; font-style:normal; background:var(--red); color:#fff; border-radius:9px; font-size:10px; font-weight:700; min-width:16px; height:16px; line-height:16px; padding:0 4px; }
   .appbtn i.blue { background:var(--accent); } .appbtn.on i { background:#fff; color:#111; }
-  #appbar .appbtn { flex:0 0 62px; height:50px; padding:0 2px; font-size:10.5px; letter-spacing:-.2px; } #appbar .appbtn span { font-size:20px; line-height:23px; }
+  #appbar .appbtn { height:38px; padding:0; border-radius:11px; font-size:0; } #appbar .appbtn span { font-size:20px; line-height:24px; } #appbar .appbtn i { top:-3px; right:-2px; }   /* the name is there for screen readers */
   #tabs button, button, .chip, .irow, .tile { touch-action:manipulation; -webkit-tap-highlight-color:transparent; }
   #tabs b { position:absolute; top:-3px; left:calc(50% + 9px); background:var(--red); color:#fff; font-size:10.5px; font-style:normal;
             border-radius:10px; padding:1px 5px; min-width:17px; line-height:15px; border:2px solid #10151b; }
@@ -837,12 +835,12 @@ function showTab(t) {
 // the top bar: main tabs, then every section, then the report
 const APP_COLORS = { cal: '#8b5cf6', care: '#0ea5e9', health: '#ef4444', today: '#f59e0b', money: '#22c55e', todo: '#3b82f6', shop: '#06b6d4', plan: '#a16207', bills: '#6366f1', meals: '#f97316',
   goals: '#ef4444', pantry: '#d97706', car: '#0ea5e9', meters: '#14b8a6', birthdays: '#ec4899', series: '#e11d48', notes: '#8b5cf6', report: '#64748b' };
-let appBarHTML = '', appBarCur = '';
+let appBarHTML = '';
 function renderAppBar() {
   const cur = localStorage.mtTab === 'more' ? 'sec:' + moreSec : localStorage.mtTab;
   const badge = (id, cls = '') => { const b = $(id); return b && !b.classList.contains('hidden') && b.textContent ? `<i class="${cls}">${esc(b.textContent)}</i>` : ''; };
   const openNotes = of('note').filter(n => n.data.status !== 'done').length, answered = of('note').filter(n => n.data.reply && !n.data.seen).length;
-  const btn = (key, icon, label, click, b = '') => `<button class="appbtn ${key === cur ? 'on' : ''}" style="--c:${APP_COLORS[key.replace('sec:', '')] || '#4f8cff'}" onclick="goScreen('${key}', () => ${click})"><span>${icon}</span>${label}${b}</button>`;
+  const btn = (key, icon, label, click, b = '') => `<button class="appbtn ${key === cur ? 'on' : ''}" title="${label}" style="--c:${APP_COLORS[key.replace('sec:', '')] || '#4f8cff'}" onclick="goScreen('${key}', () => ${click})"><span>${icon}</span>${label}${b}</button>`;
   const html = btn('today', '☀️', 'Today', "showTab('today')", badge('badgeToday'))
     + btn('money', '💰', 'Expenses', "showTab('money')") + btn('todo', '✅', 'Tasks', "showTab('todo')", badge('badgeTodo'))
     + btn('shop', '🛒', 'Shopping', "showTab('shop')", badge('badgeShop', 'blue'))
@@ -851,11 +849,6 @@ function renderAppBar() {
         : k === 'series' && newShows() ? `<i>${newShows()}</i>` : '')).join('')
     + btn('report', '📊', 'Report', 'openReport()');
   if (html !== appBarHTML) { appBarHTML = html; $('appStrip').innerHTML = html; }   // only touch the page when something changed
-  if (appBarCur !== cur) { centerAppBar(!!appBarCur); appBarCur = cur; }
-}
-function centerAppBar(smooth) {   // the open app stays in sight
-  const bar = $('appStrip'), on = bar.querySelector('.on');
-  if (on) bar.scrollTo({ left: on.offsetLeft - bar.clientWidth / 2 + on.offsetWidth / 2, behavior: smooth ? 'smooth' : 'auto' });
 }
 
 // =============================== 🔍 FIND ANYTHING ===============================
@@ -1530,7 +1523,7 @@ const guessIcon = (name, fb = '') => { const f = fold(name || ''); for (const [r
 const METER_ICONS = ['⚡', '💧', '♨️', '🔥', '🚿', '🔢'];
 const METER_TINT = { '⚡': '#facc15', '💧': '#38bdf8', '♨️': '#ef4444', '🔥': '#f97316', '🚿': '#22d3ee' };
 const meterIcon = d => d.icon || guessIcon(d.name + ' ' + (d.unit || ''), '🔢');
-const SECTIONS = [['cal', '📆', 'Calendar', 'Calendar'], ['plan', '💼', 'Money planner', 'Planner'], ['bills', '📅', 'Bills & renewals', 'Bills'], ['meals', '🍽', 'Meals & recipes', 'Meals'],
+const SECTIONS = [['cal', '📆', 'Calendar', 'Calendar'], ['plan', '💼', 'Money planner', 'Planner'], ['bills', '🧾', 'Bills & renewals', 'Bills'], ['meals', '🍽', 'Meals & recipes', 'Meals'],
   ['goals', '🎯', 'Savings goals', 'Goals'], ['car', '🚗', 'Car', 'Car'],
   ['meters', '🔢', 'Meter readings', 'Meters'], ['care', '🔧', 'Home care', 'Home care'], ['health', '🩺', 'Health', 'Health'], ['birthdays', '🎂', 'Birthdays', 'Birthdays'], ['series', '📺', 'TV series', 'Series'], ['notes', '📝', 'Notes for Claude', 'Notes']];
 
