@@ -100,9 +100,6 @@
   textarea { width:100%; background:var(--field); color:var(--text); border:1px solid var(--line); border-radius:12px;
              padding:12px 14px; font:16px/1.4 inherit; font-family:inherit; outline:none; resize:vertical; margin-bottom:10px; }
   textarea:focus { border-color:var(--accent); }
-  .secchips { display:flex; gap:8px; overflow-x:auto; margin:0 -14px 12px; padding:0 14px 2px; scrollbar-width:none; }
-  .secchips::-webkit-scrollbar { display:none; }
-  .secchips .chip { flex:none; font-size:14px; padding:7px 12px; } .secchips .chip.on { background:var(--accent); border-color:var(--accent); color:#fff; }
   .plan .prow { display:flex; justify-content:space-between; gap:10px; padding:7px 0; font-size:15px; }
   .plan .prow { align-items:center; } .plan .prow > :last-child { white-space:nowrap; text-align:right; }
   .plan .prow.sub { font-size:13.5px; color:var(--muted); padding:3px 0 3px 14px; }
@@ -151,6 +148,13 @@
   .mbars .mb.last span { background:linear-gradient(180deg, var(--mc), color-mix(in srgb, var(--mc) 50%, #000)); box-shadow:0 0 12px -4px var(--mc); }
   .mbars .mb small { font-size:10.5px; color:var(--muted); }
   .mdue { margin-top:10px; font-size:13.5px; color:var(--muted); } .mdue.orange { color:var(--orange); } .mdue.green { color:var(--green); }
+  .nums { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:8px; margin-bottom:12px; }
+  .nums > div { display:grid; grid-template-columns:auto minmax(0, 1fr); column-gap:9px; align-items:center; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:10px 11px; }
+  .nums > div:last-child:nth-child(odd) { grid-column:1/-1; } .nums span { grid-row:1/3; font-size:19px; } .nums small { color:var(--muted); font-size:11.5px; line-height:1.25; } .nums b { font-size:15px; overflow-wrap:anywhere; }
+  .chips.two { display:grid; grid-template-columns:1fr 1fr; } .chips.two .chip { display:block; text-align:left; border-radius:12px; padding:9px 11px; font-size:13.5px; line-height:1.3; } .chips.two small { display:block; font-size:11.5px; }
+  .whorow { display:flex; gap:7px; margin-bottom:12px; } .whorow button { flex:1; min-width:0; padding:9px 4px; font-size:13.5px; font-weight:600; border-radius:12px; border:1px solid var(--line); background:var(--card); color:var(--text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .whorow button.on { background:color-mix(in srgb, var(--pc) 26%, var(--card)); border-color:var(--pc); } .whorow .av.sm { width:18px; height:18px; font-size:9px; vertical-align:-4px; }
+  .mbars.tall { height:104px; } .stile.on { border-color:var(--c); box-shadow:0 0 0 1px var(--c); } .sfind .tools { margin-top:10px; }
   .billsum { display:grid; grid-template-columns:1fr 1fr; gap:10px; } .billsum > div { background:rgba(255,255,255,.03); border-radius:12px; padding:10px 12px; }
   .billsum small { display:block; color:var(--muted); font-size:12px; } .billsum b { display:block; font-size:19px; margin:2px 0; }
   .show { display:flex; align-items:center; gap:12px; padding:10px 0; border-bottom:1px solid var(--line); }
@@ -248,10 +252,10 @@
   .tvhit .t { flex:1; min-width:0; } .tvhit small { display:block; color:var(--muted); font-size:12.5px; }
   .tvhit .poster { width:44px; height:62px; }
   .secchips .av.sm { width:18px; height:18px; font-size:9px; vertical-align:-4px; }
-  .mcards { display:flex; gap:10px; overflow-x:auto; scroll-snap-type:x mandatory; margin:12px -16px 0; padding:2px 16px 6px; scrollbar-width:none; }
-  .mcards::-webkit-scrollbar { display:none; }
+  .mpick { display:grid; grid-template-columns:repeat(4, 1fr); gap:7px; margin:10px 0 8px; } .mpick button { padding:8px 2px; border-radius:11px; background:var(--field); border:1px solid var(--line); color:var(--text); }
+  .mpick small { display:block; color:var(--muted); font-size:11.5px; } .mpick b { font-size:14px; } .mpick .ex { border-color:rgba(251,191,36,.5); } .mpick .on { background:color-mix(in srgb, var(--accent) 28%, var(--card)); border-color:var(--accent); }
   .mcard { flex:none; width:82%; scroll-snap-align:center; background:rgba(255,255,255,.03); border:1px solid rgba(255,255,255,.07);
-           border-radius:16px; padding:14px; } .mcard.wide { width:auto; }
+           border-radius:16px; padding:14px; } .mcard.wide { width:auto; margin-top:10px; }
   .mcard.has-extra { border-color:rgba(251,191,36,.35); background:linear-gradient(180deg, rgba(251,191,36,.07), rgba(255,255,255,.02)); }
   .mc-head { display:flex; justify-content:space-between; align-items:center; gap:8px; } .mc-head b { font-size:16px; }
   .xbadge { background:rgba(251,191,36,.18); color:var(--orange); border-radius:10px; padding:2px 9px; font-size:12.5px; font-weight:700; white-space:nowrap; }
@@ -549,10 +553,10 @@
         <button onclick="addTask()">Add</button>
       </div>
       <div id="taskPreview" class="hint">e.g. dentist tomorrow · call mom 25.12 · trash every tuesday</div>
-      <span class="lbl" style="margin-top:12px">When</span>
+      <div id="taskMore" class="hidden"><span class="lbl" style="margin-top:12px">When</span>
       <div class="chips" id="whenChips"></div>
       <span class="lbl" style="margin-top:12px">For</span>
-      <div class="chips" id="forChips"></div>
+      <div class="chips" id="forChips"></div></div>
     </div>
     <div class="segment" style="margin-bottom:12px"><button id="fMine" onclick="setTaskFilter('mine')">Mine</button><button id="fAll" onclick="setTaskFilter('all')">Everyone</button></div>
     <div class="card"><div id="taskList"></div></div>
@@ -732,6 +736,7 @@ function niceDay(iso, lateWord = true) {
   const s = DAYS[d.getDay()] + ' ' + d.getDate() + ' ' + MON[d.getMonth()] + (d.getFullYear() !== fromISO(TODAY).getFullYear() ? ' ' + d.getFullYear() : '');
   return diff < 0 && lateWord ? s + ' · ' + (-diff) + (diff === -1 ? ' day' : ' days') + ' late' : s;
 }
+const lowDay = (iso, late) => niceDay(iso, late).replace(/^(Today|Tomorrow|Yesterday)/, w => w.toLowerCase());
 const fold = s => s.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '');
 
 // ---------- state ----------
@@ -995,7 +1000,7 @@ function preview() {
     const p = smartParse(text);
     el.className = 'hint ok';
     el.textContent = '→ ' + (p.kind === 'income' ? '+' : '−') + money(p.amount, p.currency) + ' · ' + p.category + (p.learned ? ' (like last time)' : '')
-      + (p.note ? ' · ' + p.note : '') + (p.date !== isoDay(0) ? ' · ' + niceDay(p.date, false).toLowerCase() : '');
+      + (p.note ? ' · ' + p.note : '') + (p.date !== isoDay(0) ? ' · ' + lowDay(p.date, false) : '');
   } catch (e) { el.className = 'hint err'; el.textContent = e.message; }
 }
 function setKind(k) {
@@ -1244,6 +1249,7 @@ let taskForSet = false;   // you tapped a person yourself: then we don't guess
 function whoUsually(title) { try { return JSON.parse(localStorage.mtTaskWho || '{}')[fold(title).trim()]; } catch (e) { return undefined; } }
 function taskPreview() {
   const t = $('taskText').value.trim(), el = $('taskPreview');
+  $('taskMore').classList.toggle('hidden', !t);
   if (t && !taskForSet) { const w = whoUsually(parseTask(t).title); if (w !== undefined && w !== taskFor && (w === '' || META.people.includes(w))) { taskFor = w; renderTaskChips(); } }
   if (!t) { el.className = 'hint'; el.textContent = 'e.g. dentist tomorrow · call mom 25.12 · trash every tuesday'; return; }
   const p = parseTask(t), due = whenDate(p);
@@ -1349,7 +1355,7 @@ function renderHome(open) {
   for (const p of items) {
     const d = p.data, low = N(d.qty) <= N(d.min), id = esc(p.id);
     if (d.place !== place) { place = d.place; html += `<div class="group">${guessIcon(place || '', '📦')} ${esc((place || 'Other').toUpperCase())}</div>`; }
-    html += `<div class="irow"><div class="t" onclick="editPantry('${id}')">${esc(d.name)}<small class="${N(d.qty) <= 0 ? 'red' : low ? 'orange' : ''}">${N(d.qty) <= 0 ? 'none left' : low ? 'running low' : 'enough'}${d.expires ? ' · expires ' + esc(niceDay(d.expires, false).toLowerCase()) : ''}</small></div>
+    html += `<div class="irow"><div class="t" onclick="editPantry('${id}')">${esc(d.name)}<small class="${N(d.qty) <= 0 ? 'red' : low ? 'orange' : ''}">${N(d.qty) <= 0 ? 'none left' : low ? 'running low' : 'enough'}${d.expires ? ' · expires ' + esc(lowDay(d.expires, false)) : ''}</small></div>
       <button class="qty" onclick="pantryStep('${id}',-1)">−</button><b class="q">${fmtN(d.qty)}${d.unit ? ' <small>' + esc(d.unit) + '</small>' : ''}</b><button class="qty" onclick="pantryStep('${id}',1)">+</button>
       ${onList.has(p.id) ? '<span class="onlist">✓ list</span>' : `<button class="qty tolist" onclick="addShopItems([getItem('${id}').data.name])" aria-label="Add to the shopping list">🛒</button>`}</div>`;
   }
@@ -1461,7 +1467,7 @@ async function toggleTask(id) {
   const extra = t.list === 'shop' ? basketToPantry(t, !before.done) : '';
   try {
     const r = await run;
-    const msg = (r.moved_to ? '✓ Done · back ' + niceDay(r.moved_to).toLowerCase() : before.done ? 'Unticked'
+    const msg = (r.moved_to ? '✓ Done · back ' + lowDay(r.moved_to) : before.done ? 'Unticked'
               : t.list === 'shop' ? '✓ In the basket' : '✓ Done') + extra;
     toast(msg, true, () => Promise.all([api('/api/task_save', before), extra ? basketToPantry(t, before.done) : null]));
   } catch (e) { fail(e); }
@@ -1627,7 +1633,7 @@ function comingUp() {
         if (!d.who || d.who === $('person').value) for (const [x, text] of showEvents(d)) add(x, text, '📺', it);
       } else if (it.kind === 'care') {
         const nx = careNext(d);
-        if ((!d.who || d.who === $('person').value) && daysTo(nx) <= 3) add(nx < TODAY ? TODAY : nx, d.name + (nx < TODAY ? ` (due since ${niceDay(nx, false).toLowerCase()})` : ''), d.icon || '🔧', it, nx < TODAY);
+        if ((!d.who || d.who === $('person').value) && daysTo(nx) <= 3) add(nx < TODAY ? TODAY : nx, d.name + (nx < TODAY ? ` (due since ${lowDay(nx, false)})` : ''), d.icon || '🔧', it, nx < TODAY);
       } else if (it.kind === 'health') {
         const me = $('person').value;
         if (d.type === 'visit' && d.date && d.date >= TODAY && daysTo(d.date) <= 2) add(d.date, `${d.who ? d.who + ': ' : ''}${d.name}${d.time ? ' at ' + d.time : ''}`, '🩺', it);
@@ -1794,7 +1800,9 @@ function renderMore() {
   const [k, i, t] = sec;
   $('pageTitle').textContent = i + ' ' + t;
   renderAppBar();
+  const typing = document.activeElement, typed = typing && typing.id && $('secBody').contains(typing) ? [typing.id, typing.selectionStart] : null;
   $('secBody').innerHTML = { notes: secNotes, plan: secPlan, bills: secBills, meals: secMeals, goals: secGoals, meters: secMeters, car: secCar, birthdays: secBirthdays, pantry: secPantry, series: secSeries, cal: secCal, care: secCare, health: secHealth, daily: secDaily }[k]();
+  if (typed && $(typed[0])) { const el = $(typed[0]); el.focus({ preventScroll: true }); try { el.setSelectionRange(typed[1], typed[1]); } catch (e) {} }   // new data came while you were typing
   if (k === 'series') checkShows();
 }
 function jumpTo(id) {
@@ -1844,23 +1852,102 @@ function tileInfo(k) {
   return '';
 }
 
+// ---------- the numbers on top of every app (same rules as "numbers" in mt_home.py on the PC) ----------
+function numbers(key) {
+  const out = [], add = (icon, name, value, id = null, tone = null) => out.push({ icon, name, value: String(value), id, tone });
+  const M = v => money(v, cur()), day = x => niceDay(x).split(' · ')[0], sum = (l, f) => l.reduce((t, x) => t + f(x), 0), byDate = (a, b) => a[0].localeCompare(b[0]);
+  if (key === 'bills') {
+    const bills = of('bill'); if (!bills.length) return out;
+    const ym = TODAY.slice(0, 7), end = addDays(addMonths(ym + '-01', 1), -1), amount = b => N(b.data.amount);
+    const live = bills.filter(b => !b.data.done), due = live.filter(b => b.data.due && b.data.due <= end && amount(b));
+    const paid = bills.filter(b => String(b.data.paid || '').slice(0, 7) === ym && amount(b));
+    add('🧾', 'Still to pay this month', `${M(sum(due, amount))}  ·  ${due.length}`, null, due.some(b => b.data.due < TODAY) ? 'bad' : due.length ? null : 'good');
+    add('✅', 'Paid this month', `${M(sum(paid, amount))}  ·  ${paid.length}`);
+    add('🔁', 'Every month', M(sum(live.filter(b => b.data.repeat === 'monthly'), amount)));   // yearly bills are not split
+    const nxt = live.filter(b => b.data.due).sort((a, b) => a.data.due.localeCompare(b.data.due))[0];
+    if (nxt) add('⏰', 'Next: ' + (nxt.data.name || ''), day(nxt.data.due), nxt.id, nxt.data.due < TODAY ? 'bad' : null);
+  } else if (key === 'goals') {
+    const st = of('goal').map(g => goalStats(g.data)); if (!st.length) return out;
+    add('💰', 'Saved in total', M(sum(st, x => x.saved)));
+    add('🎯', 'Still needed', M(sum(st, x => x.left)));
+    add('📅', 'Put aside each month', M(sum(st, x => x.perMonth || 0)));
+    add('🎉', 'Reached', `${st.filter(x => x.pct >= 1).length} of ${st.length}`);
+  } else if (key === 'meters') {
+    const ms = of('meter'); if (!ms.length) return out;
+    const dues = ms.map(m => [meterDue(m.data), m]).filter(x => x[0]).sort(byDate);
+    add('✅', 'Read this month', `${ms.length - dues.length} of ${ms.length}`, null, dues.length ? null : 'good');
+    if (dues.length) add('📤', 'Send next: ' + (dues[0][1].data.name || ''), day(dues[0][0]), dues[0][1].id, dues[0][0] < TODAY ? 'bad' : daysTo(dues[0][0]) <= 3 ? 'warn' : null);
+    const cost = sum(ms, m => (meterStats(m.data).use || 0) * N(m.data.price));
+    if (cost > 0) add('💸', 'Cost of the last readings', M(cost));
+    const high = ms.filter(m => meterStats(m.data).high);
+    if (high.length) add('⚠️', 'Higher than usual', high.map(m => m.data.name || '').join(', '), high[0].id, 'bad');
+  } else if (key === 'car') {
+    const car = of('car').find(c => c.id === carId) || of('car')[0]; if (!car) return out;
+    const st = carStats(car), km = v => kmf(v) + ' km';
+    add('🚗', 'On the dashboard', km(st.km));
+    if (st.per100) add('⛽', 'Fuel use', st.per100.toFixed(1) + ' L / 100 km');
+    add('💸', 'Spent this year', M(st.costYear));
+    const ks = st.logs.filter(l => String(l.data.date || '').startsWith(TODAY.slice(0, 4)) && N(l.data.km) > 0).map(l => N(l.data.km)), gone = Math.max(...ks) - Math.min(...ks);
+    if (ks.length && gone >= 100) add('🧮', 'Cost per 100 km', M(st.costYear / gone * 100));
+    if (st.nextKm || st.nextDate) {
+      const left = st.nextKm ? st.nextKm - st.km : null, d = st.nextDate ? daysTo(st.nextDate) : null;
+      add('🔧', 'Service', [left != null ? left > 0 ? 'in ' + km(left) : 'now' : '', d != null ? day(st.nextDate) : ''].filter(Boolean).join('  or  '), null,
+        (left != null && left <= 0) || (d != null && d < 0) ? 'bad' : (left != null && left <= 1000) || (d != null && d <= 30) ? 'warn' : null);
+    }
+  } else if (key === 'birthdays') {
+    const xs = of('birthday').filter(b => b.data.date).map(b => [nextBirthday(b.data.date).date, b]).sort(byDate); if (!xs.length) return out;
+    const n = daysTo(xs[0][0]), no = xs.filter(([d, b]) => daysTo(d) <= 60 && !ingr(b.data.gifts).length);
+    add('🎂', 'Next: ' + (xs[0][1].data.name || ''), n === 0 ? '🎉 today' : day(xs[0][0]), xs[0][1].id, n <= 7 ? 'warn' : null);
+    add('📅', 'In the next 30 days', xs.filter(x => daysTo(x[0]) <= 30).length);
+    add('🎁', 'No gift idea yet (2 months)', no.length, no.length ? no[0][1].id : null, no.length ? 'warn' : 'good');
+  } else if (key === 'care') {
+    const xs = of('care').map(i => [careNext(i.data), i]); if (!xs.length) return out;
+    const due = xs.filter(x => x[0] <= TODAY);
+    add('⚠️', 'Due now', due.length, due.length ? due[0][1].id : null, due.length ? 'bad' : 'good');
+    add('🔜', 'Next 30 days', xs.filter(x => x[0] > TODAY && daysTo(x[0]) <= 30).length);
+    add('✅', 'Done in the last 30 days', sum(xs, x => (x[1].data.log || []).filter(d => daysTo(d) <= 0 && daysTo(d) >= -30).length));
+  } else if (key === 'health') {
+    const hs = of('health'); if (!hs.length) return out;
+    const nxt = hs.filter(i => i.data.type === 'visit' && (i.data.date || '') >= TODAY).sort((a, b) => a.data.date.localeCompare(b.data.date))[0];
+    add('📅', nxt ? 'Next: ' + (nxt.data.name || '') : 'Next appointment', nxt ? day(nxt.data.date) : 'none', nxt ? nxt.id : null, nxt && daysTo(nxt.data.date) <= 2 ? 'warn' : null);
+    const book = hs.filter(i => i.data.type === 'checkup' && !futureVisit(i.data) && checkNext(i.data) <= TODAY);
+    add('🔁', 'Check-ups to book', book.length, book.length ? book[0].id : null, book.length ? 'bad' : 'good');
+    const meds = hs.filter(i => i.data.type === 'med' && i.data.expires && daysTo(i.data.expires) <= 30);
+    add('💊', 'Medicine expiring in 30 days', meds.length, meds.length ? meds[0].id : null, meds.length ? 'warn' : 'good');
+  }
+  return out;
+}
+const NUM_TONE = { bad: 'red', warn: 'orange', good: 'green' };
+function numCard(key) {
+  const xs = numbers(key);
+  return xs.length ? `<div class="nums">${xs.map(x => `<div><span>${x.icon}</span><small>${esc(x.name)}</small><b class="${NUM_TONE[x.tone] || ''}">${esc(x.value)}</b></div>`).join('')}</div>` : '';
+}
+// whose things to show: one row that always fits. Tap the lit one again to see everybody's.
+function whoRow(now, shared, set) {
+  const ks = META.people.map(p => [p, avatar(p, 'sm') + ' ' + esc(p), personColor(p)]).concat([[shared, '👥 ' + (shared === 'shared' ? 'Shared' : 'Together'), '#64748b']]);
+  return `<div class="whorow">${ks.map(([k, l, c]) => `<button class="${now === k ? 'on' : ''}" style="--pc:${c}" onclick="${set}('${now === k ? 'all' : esc(k)}')">${l}</button>`).join('')}</div>`;
+}
+const setCalWho = k => { calWho = k; localStorage.mtCalWho = k; renderMore(); };
+const setHealthWho = k => { healthWho = k; localStorage.mtHealthWho = k; renderMore(); };
+const setShowWho = k => { showFilter = k; localStorage.mtShowFilter = k; renderMore(); };
+
 // ---------- 📅 bills & renewals ----------
 function secBills() {
   const bills = of('bill').sort((a, b) => (!!a.data.done - !!b.data.done) || String(a.data.due || '9').localeCompare(String(b.data.due || '9')));
-  const ym = TODAY.slice(0, 7), endM = addDays(addMonths(ym + '-01', 1), -1);
-  const toPay = bills.filter(b => !b.data.done && b.data.due && b.data.due <= endM && N(b.data.amount));
-  const paid = bills.filter(b => String(b.data.paid || '').slice(0, 7) === ym && N(b.data.amount));
-  const sum = l => l.reduce((t, b) => t + N(b.data.amount), 0);
-  const head = bills.length ? `<div class="card billsum"><div><small>Still to pay this month</small><b class="${toPay.length ? '' : 'green'}">${money(sum(toPay), cur())}</b><small>${toPay.length} bill${toPay.length === 1 ? '' : 's'}${toPay.some(b => daysTo(b.data.due) < 0) ? ' · <span class="red">some late</span>' : ''}</small></div>
-    <div><small>Paid this month</small><b>${money(sum(paid), cur())}</b><small>${paid.length} bill${paid.length === 1 ? '' : 's'}</small></div></div>` : '';
-  return `${head}<div class="card">${bills.length ? bills.map(b => {
+  const row = b => {
     const d = b.data, n = d.due ? daysTo(d.due) : null, late = !d.done && n !== null && n < 0, soon = !d.done && n !== null && n <= N(d.remind, 7);
     return `<div class="irow ${d.done ? 'done' : ''}"><span class="bic">${d.icon || guessIcon(d.name, '🧾')}</span><div class="t" onclick="editBill('${esc(b.id)}')">${esc(d.name)}
-      <small class="${late ? 'red' : soon ? 'orange' : ''}">${d.done ? '✓ done' + (d.paid ? ' · paid ' + esc(niceDay(d.paid, false).toLowerCase()) : '') : (d.due ? esc(niceDay(d.due)) : '')}${d.repeat ? ' · ' + BILL_REP[d.repeat].toLowerCase() : ''}</small></div>
-      <div class="rc">${N(d.amount) ? `<div class="r">${money(N(d.amount), cur())}</div>` : ''}${d.done ? '' : `<button class="btn-s" onclick="payBill('${esc(b.id)}')">✓ Paid</button>`}</div></div>`;
-  }).join('') : '<div class="empty">Add your bills and things that expire (RCA, ITP, ID…). They show in Coming up before they are due.</div>'}</div>
-  <div class="card"><span class="lbl">Quick add</span><div class="chips">${BILL_PRESETS.map(([n], i) => `<button class="chip" onclick="editBill(null,${i})">${esc(n)}</button>`).join('')}
-    <button class="chip" onclick="editBill(null,-1)">＋ Other</button></div></div>`;
+      <small class="${late ? 'red' : soon ? 'orange' : ''}">${d.done ? '✓ done' + (d.paid ? ' · ' + esc(lowDay(d.paid, false)) : '') : (d.due ? esc(niceDay(d.due)) : '')}${d.repeat ? ' · ' + BILL_REP[d.repeat].toLowerCase() : ''}</small></div>
+      <div class="rc">${N(d.amount) ? `<div class="r">${money(N(d.amount), cur())}</div>` : ''}${d.done ? '' : `<button class="btn-s" onclick="payBill('${esc(b.id)}')">${N(d.amount) ? '✓ Paid' : '✓ Renewed'}</button>`}</div></div>`;
+  };
+  const ym = TODAY.slice(0, 7), live = bills.filter(b => !b.data.done), done = bills.filter(b => b.data.done);
+  const part = (t, xs) => xs.length ? `<div class="card"><label>${t} · ${xs.length}</label>${xs.map(row).join('')}</div>` : '';
+  const have = bills.map(b => fold(b.data.name || '')), left = BILL_PRESETS.map((p, i) => [p[0], i]).filter(([n]) => !have.includes(fold(n)));
+  return numCard('bills') + part('📅 This month', live.filter(b => String(b.data.due || '9').slice(0, 7) <= ym)) + part('🗓 Later', live.filter(b => String(b.data.due || '9').slice(0, 7) > ym))
+    + (bills.length ? '' : '<div class="card"><div class="empty">Add your bills and things that expire (RCA, ITP, ID…). They show in Coming up before they are due.</div></div>')
+    + (done.length ? `<div class="card"><details><summary class="muted">✓ Done · ${done.length}</summary>${done.map(row).join('')}</details></div>` : '')
+    + `<div class="card"><label>＋ Add</label><div class="chips">${left.map(([n, i]) => `<button class="chip" onclick="editBill(null,${i})">${guessIcon(n, '🧾')} ${esc(n)}</button>`).join('')}
+    <button class="chip" onclick="editBill(null,-1)">＋ Something else</button></div></div>`;
 }
 const catChoices = () => Object.fromEntries([['', 'Automatic']].concat(META.categories.filter(c => c.kind === 'expense').map(c => [c.name, c.name])));
 function editBill(id, pi, pre) {
@@ -1894,7 +1981,7 @@ async function payBill(id) {
     d.paid = TODAY;
     if (BILL_M[d.repeat] && d.due) d.due = addMonths(d.due, BILL_M[d.repeat]); else d.done = true;
     await saveItem('bill', d, it.id);
-    toast('✓ Paid' + (tx ? ' · in Money' : '') + (d.done ? '' : ' · next ' + niceDay(d.due).toLowerCase()), true,
+    toast((N(d.amount) > 0 ? '✓ Paid' : '✓ Renewed') + (tx ? ' · in Money' : '') + (d.done ? '' : ' · next ' + lowDay(d.due)), true,
       async () => { if (tx) await api('/api/delete', { id: tx.id }); await putBack(it)(); });
     load();
   } catch (e) { fail(e); }
@@ -1926,9 +2013,9 @@ function secMeals() {
     const parts = ms.map(m => { const r = dishes(m.data.title).map(recipeByName).find(Boolean);
       return `<div class="mrow"><span class="tm">${esc(span(m.data))}</span><b>${esc(m.data.slot || 'Meal')}</b>${m.data.title ? ' · ' + withIcons(m.data.title) : ''}${r ? ` <button class="rbook sm" onclick="event.stopPropagation();openCook('${esc(r.id)}')" title="Open the recipe">📖</button>` : ''}<button class="x" onclick="event.stopPropagation();delMeal('${esc(m.id)}')" title="Remove this meal">✕</button></div>`; }).join('');
     days += `<div class="irow" onclick="editDay('${iso}')"><div class="t">${i === 0 ? '<b>Today</b>' : esc(niceDay(iso))}${ms.length ? ` <small style="display:inline">· ${ms.length} meal${ms.length > 1 ? 's' : ''}</small>` : ''}
-      ${parts || '<small>Tap to plan</small>'}</div>${!ms.length && dayMeals(addDays(iso, -1), who).some(m => m.data.title) ? `<button class="btn-s" onclick="event.stopPropagation();sameAsBefore('${iso}')">↑ Same</button>` : ''}<span class="go">›</span></div>`;
+      ${parts}</div>${!ms.length && dayMeals(addDays(iso, -1), who).some(m => m.data.title) ? `<button class="btn-s" onclick="event.stopPropagation();sameAsBefore('${iso}')">↑ Same</button>` : ''}<span class="go">›</span></div>`;
   }
-  return `<div class="card"><span class="lbl">Whose plan</span><div class="chips">${opts.map(([v, l]) => `<button class="chip ${v === who ? 'on' : ''}" onclick="mealFor=${JSON.stringify(v).replace(/"/g, '&quot;')};renderMore()">${esc(l)}</button>`).join('')}</div></div>
+  return `<div class="whorow">${opts.map(([v, l]) => `<button class="${v === who ? 'on' : ''}" style="--pc:${v ? personColor(v) : '#64748b'}" onclick="mealFor=${JSON.stringify(v).replace(/"/g, '&quot;')};renderMore()">${v ? avatar(v, 'sm') : '👥'} ${esc(l)}</button>`).join('')}</div>
   <div class="card"><button class="b-main wide" onclick="editDay(TODAY, true)">🗓 Fill the week</button>
     <label style="margin-top:14px">This week · tap a day</label>${days}
     <div class="tools"><button onclick="shopWeek()">🛒 Shop for this week</button><button onclick="clearWeek()">🗑 Clear week</button></div></div>
@@ -1951,10 +2038,10 @@ function recipeCards() {
   const recs = of('recipe').filter(r => (!recColl || tagsOf(r).includes(recColl))
       && (!q || fold([r.data.name, r.data.ingredients, r.data.collections].join(' ')).includes(q)))
     .filter(r => !recHome || atHome(r)[0] > 0).sort(recOrder);
-  const chip = (v, l) => `<button class="chip ${v === recColl ? 'on' : ''}" onclick="recColl=${JSON.stringify(v).replace(/"/g, '&quot;')};localStorage.mtRecColl=recColl;renderMore()">${esc(l)}</button>`;
+  const chip = (v, l) => `<button class="chip ${v === recColl ? 'on' : ''}" onclick="recColl=${JSON.stringify(v === recColl ? '' : v).replace(/"/g, '&quot;')};localStorage.mtRecColl=recColl;renderMore()">${esc(l)}</button>`;
   return `<div class="card"><label>📖 Recipes · ${of('recipe').length}</label>
     ${of('recipe').length > 5 ? `<input id="recSearch" placeholder="🔍 Search a recipe or ingredient" value="${esc(recQ)}" oninput="recQ=this.value;renderRecipes()" autocomplete="off">` : ''}
-    ${cols.length || of('pantry').length ? `<div class="chips" style="margin-bottom:10px">${of('pantry').length ? `<button class="chip ${recHome ? 'on' : ''}" onclick="recHome=!recHome;renderMore()">🥫 What can I cook?</button>` : ''}${cols.length ? chip('', 'All') + cols.map(([t, n]) => chip(t, t + ' · ' + n)).join('') : ''}</div>` : ''}
+    ${cols.length || of('pantry').length ? `<div class="chips" style="margin-bottom:10px">${of('pantry').length ? `<button class="chip ${recHome ? 'on' : ''}" onclick="recHome=!recHome;renderMore()">🥫 What can I cook?</button>` : ''}${cols.length ? cols.map(([t, n]) => chip(t, t + ' · ' + n)).join('') : ''}</div>` : ''}
     <div id="recGrid">${recipeGrid(recs)}</div>
     <div class="tools"><button onclick="editRecipe()">＋ Recipe</button></div></div>`;
 }
@@ -2152,7 +2239,7 @@ function shopWeek() {
 
 // ---------- 🎯 savings goals ----------
 function secGoals() {
-  return `<div class="card">${of('goal').map(g => {
+  return numCard('goals') + `<div class="card">${of('goal').map(g => {
     const st = goalStats(g.data);
     return `<div class="goal"><div class="top" onclick="editGoal('${esc(g.id)}')"><b>${esc(g.data.name)}</b>
       <small>${st.pct >= 1 ? '🎉 reached!' : money(st.saved, cur()) + ' of ' + money(st.target, cur())}</small></div>
@@ -2188,20 +2275,20 @@ function goalMoney(id) {
 
 // ---------- 🔢 meter readings ----------
 function secMeters() {
-  return `<div class="card"><span class="lbl">Add a meter</span><div class="chips">${METER_PRESETS.map(([n, u], i) => `<button class="chip" onclick="editMeter(null,${i})">${guessIcon(n + ' ' + u, '🔢')} ${n}</button>`).join('')}
-    <button class="chip" onclick="editMeter(null,-1)">＋ Other</button></div></div>
-  ${of('meter').map(m => {
+  const have = of('meter').map(m => fold(m.data.name || ''));
+  return `${numCard('meters')}${of('meter').map(m => {
     const d = m.data, st = meterStats(d), u = esc(d.unit || ''), due = meterDue(d), ic = meterIcon(d), tint = METER_TINT[ic] || '#4f8cff';
     const uses = []; for (let i = 1; i < st.rd.length; i++) uses.push([st.rd[i].date, N(st.rd[i].value) - N(st.rd[i - 1].value)]);
     const lastSix = uses.slice(-6), max = Math.max(...lastSix.map(x => x[1]), 1), price = N(d.price);
     const bars = lastSix.length >= 2 ? `<div class="mbars">${lastSix.map(([dt, v], i) => `<div class="mb ${i === lastSix.length - 1 ? 'last' : ''}" title="${fmtN(v)} ${u}"><span style="height:${Math.max(6, Math.round(v / max * 100))}%"></span><small>${MON[+dt.slice(5, 7) - 1]}</small></div>`).join('')}</div>` : '';
-    const dueTxt = due ? (daysTo(due) < 0 ? 'late: send it now' : daysTo(due) === 0 ? 'send it today' : 'send by ' + niceDay(due, false).toLowerCase()) : '✓ read this month';
+    const dueTxt = due ? (daysTo(due) < 0 ? 'late: send it now' : daysTo(due) === 0 ? 'send it today' : 'send by ' + lowDay(due, false)) : '✓ read this month';
     return `<div class="card meter" style="--mc:${tint}"><div class="mtop"><span class="mic">${ic}</span>
-      <div class="t" onclick="editMeter('${esc(m.id)}')"><b>${esc(d.name)}</b><small>${st.last ? `${fmtN(st.last.value)} ${u} · ${esc(niceDay(st.last.date, false).toLowerCase())}` : 'no readings yet'}</small></div>
-      <button class="btn-s" onclick="addReading('${esc(m.id)}')">＋ Reading</button></div>
+      <div class="t" onclick="editMeter('${esc(m.id)}')"><b>${esc(d.name)}</b><small>${st.last ? `${fmtN(st.last.value)} ${u} · ${esc(lowDay(st.last.date, false))}` : 'no readings yet'}</small></div>
+      ${st.last ? `<button class="btn-s ghost" onclick="undoReading('${esc(m.id)}')" aria-label="Delete the last reading">↶</button>` : ''}<button class="btn-s" onclick="addReading('${esc(m.id)}')">＋ Reading</button></div>
       ${st.use != null ? `<div class="muse"><b>${fmtN(st.use)} ${u}</b> used last time${price ? ` · ≈ ${money(st.use * price, cur())}` : ''}${st.avg ? ` · usual ${fmtN(Math.round(st.avg * 10) / 10)}` : ''}${st.high ? ' <b class="red">⚠ high</b>' : ''}</div>` : ''}
       ${bars}<div class="mdue ${due && daysTo(due) <= 3 ? 'orange' : due ? '' : 'green'}">${due ? '📅 ' : ''}${esc(dueTxt)}${d.note ? ` · <span class="muted">${esc(d.note)}</span>` : ''}</div></div>`;
-  }).join('') || '<div class="card"><div class="empty">Add your water, gas and electricity meters. You get a reminder before the day you send readings.</div></div>'}`;
+  }).join('') || '<div class="card"><div class="empty">Add your water, gas and electricity meters. You get a reminder before the day you send readings.</div></div>'}<div class="card"><label>＋ Add a meter</label><div class="chips">${METER_PRESETS.map(([n, u], i) => have.includes(fold(n)) ? '' : `<button class="chip" onclick="editMeter(null,${i})">${guessIcon(n + ' ' + u, '🔢')} ${n}</button>`).join('')}
+    <button class="chip" onclick="editMeter(null,-1)">＋ Other</button></div></div>`;
 }
 function editMeter(id, pi) {
   const it = id ? getItem(id) : null;
@@ -2218,6 +2305,11 @@ function editMeter(id, pi) {
     },
     onDelete: it ? () => itemDelete(it) : null,
   });
+}
+function undoReading(id) {
+  const it = getItem(id), rd = it ? meterStats(it.data).rd : []; if (!rd.length) return;
+  const r = rd[rd.length - 1];
+  itemSave('meter', { ...it.data, readings: rd.slice(0, -1) }, it, `🗑 Deleted ${fmtN(r.value)} from ${lowDay(r.date, false)}`);
 }
 function addReading(id) {
   const it = getItem(id); if (!it) return;
@@ -2250,15 +2342,13 @@ function secCar() {
   if (!cars.length) return `<div class="card"><div class="empty">Add your car, then write down fill-ups and services: you get fuel use, costs and a service reminder.</div>
     <div class="tools"><button onclick="editCar()">＋ Car</button></div></div>`;
   const car = cars.find(c => c.id === carId) || cars[0]; carId = car.id;
-  const st = carStats(car), bits = [kmf(st.km) + ' km'];
-  if (st.per100) bits.push(st.per100.toFixed(1) + ' L/100 km');
-  bits.push(money(st.costYear, cur()) + ' this year');
-  if (st.nextKm) bits.push('service at ' + kmf(st.nextKm) + ' km');
-  if (st.nextDate) bits.push('or by ' + niceDay(st.nextDate).split(' · ')[0]);
+  const st = carStats(car), months = [...Array(6)].map((_, i) => addMonths(TODAY.slice(0, 7) + '-01', i - 5).slice(0, 7));
+  const spent = months.map(m => st.logs.filter(l => String(l.data.date || '').startsWith(m)).reduce((a, l) => a + N(l.data.cost), 0)), top = Math.max(...spent, 1);
+  const chart = spent.filter(Boolean).length > 1 ? `<div class="card" style="--mc:#0ea5e9"><label>💸 Spent per month</label><div class="mbars tall">${spent.map((v, i) => `<div class="mb ${i === 5 ? 'last' : ''}"><small>${v ? Math.round(v) : ''}</small><span style="height:${v ? Math.max(5, Math.round(v / top * 72)) : 2}%"></span><small>${MON[+months[i].slice(5) - 1]}</small></div>`).join('')}</div></div>` : '';
   return `<div class="card">${cars.length > 1 ? `<div class="chips" style="margin-bottom:10px">${cars.map(c => `<button class="chip ${c.id === car.id ? 'on' : ''}" onclick="carId='${esc(c.id)}';localStorage.mtCar=carId;renderMore()">${esc(c.data.name || 'Car')}</button>`).join('')}</div>` : ''}
-    <div class="irow" style="border:0;padding-top:0" onclick="editCar('${esc(car.id)}')"><div class="t"><b style="font-size:18px">${esc(car.data.name || 'Car')}</b><small>${esc(bits.join(' · '))}</small></div><span class="go">✎</span></div>
+    <div class="irow" style="border:0;padding-top:0" onclick="editCar('${esc(car.id)}')"><div class="t"><b style="font-size:18px">${esc(car.data.name || 'Car')}</b></div><span class="go">✎</span></div>
     <div class="tools"><button onclick="addLog('fuel')">⛽ Fuel</button><button onclick="addLog('service')">🔧 Service</button><button onclick="addLog('other')">＋ Other</button></div></div>
-  <div class="card"><label>History</label>${st.logs.slice(0, 40).map(l => {
+  ${numCard('car')}${chart}<div class="card"><label>History</label>${st.logs.slice(0, 40).map(l => {
     const d = l.data;
     return `<div class="irow" onclick="editLog('${esc(l.id)}')"><div class="t">${LOGT[d.type] || esc(d.type)}<small>${esc(niceDay(d.date, false))}${N(d.km) ? ' · ' + kmf(d.km) + ' km' : ''}${N(d.liters) ? ' · ' + fmtN(d.liters) + ' L' : ''}${d.note ? ' · ' + esc(d.note) : ''}</small></div>
       <div class="r">${N(d.cost) ? money(N(d.cost), cur()) : ''}</div></div>`;
@@ -2322,13 +2412,25 @@ function editLog(id) {
 // ---------- 🎂 birthdays ----------
 function secBirthdays() {
   const rows = of('birthday').filter(b => b.data.date).map(b => ({ b, ...nextBirthday(b.data.date) })).sort((a, b) => a.date < b.date ? -1 : 1);
-  return `<div class="card">${rows.map(({ b, date, age }) => {
-    const n = daysTo(date), gifts = ingr(b.data.gifts);
-    return `<div class="irow" onclick="editBday('${esc(b.id)}')"><span class="ic">🎂</span><div class="t">${esc(b.data.name)}
-      <small class="${n === 0 ? 'red' : n <= 7 ? 'orange' : ''}">${n === 0 ? '🎉 Today!' : esc(niceDay(date)) + (n > 1 ? ' · in ' + n + ' days' : '')}${age ? ' · turns ' + age : ''}</small>
-      ${gifts.length ? `<small>🎁 ${esc(gifts.join(', '))}</small>` : ''}</div><span class="go">›</span></div>`;
+  let month = '';
+  return numCard('birthdays') + `<div class="card">${rows.map(({ b, date, age }) => {
+    const n = daysTo(date), gifts = ingr(b.data.gifts), m = date.slice(0, 7), head = m !== month ? `<div class="group">${fromISO(date).toLocaleDateString('en-GB', { month: 'long' }).toUpperCase()}</div>` : '';
+    month = m;
+    return `${head}<div class="irow" onclick="editBday('${esc(b.id)}')"><span class="calday"><b>${+date.slice(8)}</b>${MON[+date.slice(5, 7) - 1]}</span><div class="t">${esc(b.data.name)}
+      <small class="${n === 0 ? 'red' : n <= 7 ? 'orange' : ''}">${n === 0 ? '🎉 Today!' : n === 1 ? 'Tomorrow' : 'in ' + n + ' days'}${age ? ' · turns ' + age : ''}</small>
+      ${gifts.length ? `<small>🎁 ${esc(gifts.join(', '))}</small>` : ''}</div>${n <= 60 ? `<button class="btn-s" onclick="event.stopPropagation();giftTask('${esc(b.id)}')">🎁 Task</button>` : '<span class="go">›</span>'}</div>`;
   }).join('') || '<div class="empty">Add birthdays and get a reminder a week before. Keep gift ideas here too.</div>'}
     <div class="tools"><button onclick="editBday()">＋ Birthday</button></div></div>`;
+}
+async function giftTask(id) {   // "Buy a gift for…", 5 days before
+  const b = getItem(id); if (!b) return;
+  const title = 'Buy a gift for ' + b.data.name, due5 = addDays(nextBirthday(b.data.date).date, -5), due = due5 < TODAY ? TODAY : due5;
+  if (TASKS.some(t => t.list === 'todo' && !t.done && t.title === title)) return toast('That task is already on the list');
+  try {
+    const r = await send('/api/task_save', { title, due, list: 'todo', person: '', note: ingr(b.data.gifts).join(', ') });
+    if (r.queued) return toast('📥 No signal: it will be sent later', true, () => unqueue(r.queued));
+    toast('✓ Task for ' + lowDay(due), true, () => api('/api/task_delete', { id: r.task.id })); load();
+  } catch (e) { fail(e); }
 }
 function editBday(id) {
   const it = id ? getItem(id) : null, vals = it ? { ...it.data } : { remind: 7 };
@@ -2412,26 +2514,40 @@ async function checkShows(force) {   // once a day per phone (or when you tap �
   if (force) toast(failed ? `Could not reach TVmaze for ${failed} series` : changed ? `📺 ${changed} series updated` : '📺 Checked: nothing new', !failed);
   if (changed) { lastJSON = ''; load(); }
 }
+let showQ = '', showGrp = '', showMore = {};
 function secSeries() {
-  const people = META.people, me = $('person').value;
   const shows = of('show').filter(it => showFilter === 'all' || (showFilter === 'together' ? !it.data.who : it.data.who === showFilter));
-  const groups = Object.fromEntries(SHOW_GROUPS.map(g => [g[0], []]));
-  for (const it of shows) { const inf = showInfo(it.data); groups[showGroup(it.data, inf)].push([it, inf]); }
-  const chip = (k, label, c) => `<button class="chip ${showFilter === k ? 'on' : ''}" ${c ? `style="--pc:${c}"` : ''} onclick="showFilter='${esc(k)}';localStorage.mtShowFilter=showFilter;renderMore()">${label}</button>`;
-  let html = `<div class="secchips">${chip('all', 'All')}${chip('together', '👥 Together')}${people.map(p => chip(p, avatar(p, 'sm') + ' ' + esc(p))).join('')}</div>`;
-  if (shows.length) html += `<div class="sgrid">${SHOW_GROUPS.filter(g => g[0] !== 'new' || groups.new.length).map(([k, i, name, what]) =>
-    `<button class="stile ${groups[k].length ? '' : 'zero'} ${k}" onclick="$('sg-${k}')?.scrollIntoView({behavior:'smooth',block:'start'})">
-      <span>${i}</span><b>${groups[k].length}</b><em>${name}</em><small>${what}</small></button>`).join('')}</div>`;
-  for (const [k, i, name] of SHOW_GROUPS) {
-    const rows = groups[k];
-    if (!rows.length) continue;
-    rows.sort((a, b) => fold(a[0].data.name || '').localeCompare(fold(b[0].data.name || '')));
-    html += `<div class="card sgcard ${k}" id="sg-${k}"><label>${i} ${name} · ${rows.length}</label>${rows.map(([it, inf]) => showRow(it, inf, k)).join('')}</div>`;
+  const n = {}; for (const it of shows) { const g = showGroup(it.data, showInfo(it.data)); n[g] = (n[g] || 0) + 1; }
+  if (showGrp && !n[showGrp]) showGrp = '';
+  let html = whoRow(showFilter, 'together', 'setShowWho');
+  html += `<div class="card sfind"><input id="showSearch" placeholder="🔍 Name, channel or kind (comedy…)" value="${esc(showQ)}" oninput="showQ=this.value;renderShows()" autocomplete="off">
+    <div class="tools"><button onclick="addShow()">＋ Series</button><button onclick="checkShows(true)">🔄 New seasons?</button></div></div>`;
+  if (shows.length) html += `<div class="sgrid">${SHOW_GROUPS.filter(g => g[0] !== 'new' || n.new).map(([k, i, name, what]) =>
+    `<button class="stile ${n[k] ? '' : 'zero'} ${k} ${showGrp === k ? 'on' : ''}" onclick="showGrp=showGrp==='${k}'?'':'${k}';renderMore()">
+      <span>${i}</span><b>${n[k] || 0}</b><em>${name}</em><small>${what}</small></button>`).join('')}</div>`;
+  html += `<div id="showList">${showList(shows)}</div>`;
+  return html + (shows.length && !showGrp ? seriesExtras(shows) : '');
+}
+function renderShows() {   // while you type: only the list changes, the keyboard stays open
+  $('showList').innerHTML = showList(of('show').filter(it => showFilter === 'all' || (showFilter === 'together' ? !it.data.who : it.data.who === showFilter)));
+}
+function showList(shows) {
+  const words = fold(showQ).split(/\s+/).filter(Boolean), groups = {};
+  for (const it of shows) {
+    const d = it.data, hay = words.length ? fold([d.name, d.network, ...(d.genres || [])].join(' ')) : '';
+    if (!words.every(w => hay.includes(w))) continue;
+    const inf = showInfo(d), g = showGroup(d, inf);
+    if (!showGrp || g === showGrp) (groups[g] = groups[g] || []).push([it, inf]);
   }
-  if (!shows.length) html += `<div class="card"><div class="empty">${of('show').length ? 'Nothing here with this filter.' : 'Add the series you watch: together or each on your own. You get a reminder when a new season comes out.'}</div></div>`;
-  if (shows.length) html += seriesExtras(shows);
-  return html + `<div class="card"><div class="tools"><button onclick="addShow()">＋ Series</button><button onclick="checkShows(true)">🔄 Check new seasons</button></div>
-    <small class="muted">Season info from TVmaze, checked once a day.</small></div>`;
+  let html = '';
+  for (const [k, i, name] of SHOW_GROUPS) {
+    const rows = groups[k]; if (!rows) continue;
+    rows.sort((a, b) => fold(a[0].data.name || '').localeCompare(fold(b[0].data.name || '')));
+    const max = showMore[k] ? 9999 : showGrp ? 40 : 8, more = rows.length - max;   // long lists open when you ask
+    html += `<div class="card sgcard ${k}"><label>${i} ${name} · ${rows.length}</label>${rows.slice(0, more > 2 ? max : 9999).map(([it, inf]) => showRow(it, inf, k)).join('')}
+      ${more > 2 ? `<button class="more" onclick="showMore['${k}']=true;renderShows()">Show ${more} more</button>` : ''}</div>`;
+  }
+  return html || `<div class="card"><div class="empty">${of('show').length ? 'No series here.' : 'Add the series you watch: together or each on your own. You get a reminder when a new season comes out.'}</div></div>`;
 }
 const watchedEps = d => (d.seasons || []).filter(x => x[0] < nInt(d.season)).reduce((a, x) => a + showAired(d, x[0]), 0) + nInt(d.episode);
 function seriesExtras(shows) {
@@ -2750,7 +2866,7 @@ function secPantry() {
   for (const p of items) {
     const d = p.data, low = N(d.qty) <= N(d.min), n = d.expires ? daysTo(d.expires) : null;
     if (d.place !== place) { place = d.place; html += `<div class="group">${guessIcon(place || '', '📦')} ${esc((place || 'Other').toUpperCase())}</div>`; }
-    const state = [n !== null ? `<span class="${n < 0 ? 'red' : n <= 3 ? 'orange' : ''}">${n < 0 ? 'expired' : 'expires ' + esc(niceDay(d.expires, false).toLowerCase())}</span>` : '',
+    const state = [n !== null ? `<span class="${n < 0 ? 'red' : n <= 3 ? 'orange' : ''}">${n < 0 ? 'expired' : 'expires ' + esc(lowDay(d.expires, false))}</span>` : '',
       low ? '<span class="orange">running low</span>' : ''].filter(Boolean).join(' · ');
     html += `<div class="irow"><div class="t" onclick="editPantry('${esc(p.id)}')">${esc(d.name)}${state ? `<small>${state}</small>` : ''}</div>
       <button class="qty" onclick="pantryStep('${esc(p.id)}',-1)">−</button><b class="q">${fmtN(d.qty)}${d.unit ? ' <small>' + esc(d.unit) + '</small>' : ''}</b>
@@ -2981,8 +3097,6 @@ function secCal() {
   if (!calMonth) calMonth = calDay.slice(0, 7);
   const first = calMonth + '-01', dim = new Date(+calMonth.slice(0, 4), +calMonth.slice(5, 7), 0).getDate();
   const start = monday(first), weeks = Math.ceil((wdMon(first) + dim) / 7);
-  const chips = [['all', 'Everyone'], ...META.people.map(p => [p, p]), ['together', '👥 Together']]
-    .map(([k, l]) => `<button class="chip ${calWho === k ? 'on' : ''}" onclick="calWho='${esc(k)}';localStorage.mtCalWho=calWho;renderMore()">${esc(l)}</button>`).join('');
   let cells = '';
   for (let i = 0; i < weeks * 7; i++) {
     const iso = addDays(start, i), es = dayEntries(iso);
@@ -2992,7 +3106,7 @@ function secCal() {
       <span class="dots">${dots.map(e => `<i style="background:${KIND_DOT[e.kind] || '#64748b'}"></i>`).join('')}</span></button>`;
   }
   const mName = fromISO(first).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
-  return `<div class="chips" style="margin-bottom:10px">${chips}</div>
+  return `${whoRow(calWho, 'together', 'setCalWho')}
   ${paint ? paintBar() : ''}
   <div class="card cal"><div class="calhead"><button class="btn-s" onclick="calGo(-1)">‹</button><b>${esc(mName)}</b>
     ${calMonth !== TODAY.slice(0, 7) ? `<button class="btn-s" onclick="calDay=TODAY;calMonth='';renderMore()">Today</button>` : ''}<button class="btn-s" onclick="calGo(1)">›</button></div>
@@ -3106,13 +3220,13 @@ function editEvent(id) {
       if (!out.date) return toast('Pick a date', false), false;
       if (out.icon === '📌') { const g = Object.keys(EV_GUESS).find(w => fold(out.title).includes(w)); if (g) out.icon = EV_GUESS[g]; }
       if (out.repeat && out.repeat !== 'monthly' && !out.days.length) out.days = [wdMon(out.date)];
-      return itemSave('event', { ...vals, ...out, type: 'event' }, it, `✓ ${out.title}` + (out.repeat ? ' · repeats' : ' · ' + niceDay(out.date).toLowerCase()));
+      return itemSave('event', { ...vals, ...out, type: 'event' }, it, `✓ ${out.title}` + (out.repeat ? ' · repeats' : ' · ' + lowDay(out.date)));
     },
     onDelete: it ? () => itemDelete(it) : null });
 }
 function skipEvent(id, iso) {
   const it = getItem(id); if (!it) return;
-  itemSave('event', { ...it.data, skip: [...(it.data.skip || []), iso].slice(-60) }, it, `✓ No ${it.data.title} on ${niceDay(iso, false).toLowerCase()}`);
+  itemSave('event', { ...it.data, skip: [...(it.data.skip || []), iso].slice(-60) }, it, `✓ No ${it.data.title} on ${lowDay(iso, false)}`);
 }
 function calTask() {
   openSheet({ title: 'New task · ' + niceDay(calDay || TODAY), values: { who: $('person').value },
@@ -3120,7 +3234,7 @@ function calTask() {
     onSave: async out => {
       if (!out.title) return false;
       try { const r = await send('/api/task_save', { title: out.title, due: calDay || TODAY, person: out.who, list: 'todo' });
-        toast('✓ ' + out.title + ' · ' + niceDay(calDay || TODAY).toLowerCase(), true, r.task ? () => api('/api/task_delete', { id: r.task.id }).then(load) : null); load(); }
+        toast('✓ ' + out.title + ' · ' + lowDay(calDay || TODAY), true, r.task ? () => api('/api/task_delete', { id: r.task.id }).then(load) : null); load(); }
       catch (e) { fail(e); return false; }
     } });
 }
@@ -3133,8 +3247,11 @@ const CARE_TPL = [['🔥', 'Boiler service', 12, 'm'], ['❄️', 'Clean the AC 
 const CARE_U = { w: 'week', m: 'month', y: 'year' };
 function careNext(d) {
   const n = Math.max(Math.round(N(d.every, 1)), 1), u = d.unit || 'm';
-  if (!d.last) return d.start || TODAY;
-  return u === 'w' ? addDays(d.last, n * 7) : addMonths(d.last, u === 'y' ? n * 12 : n);
+  const nx = !d.last ? d.start || TODAY : u === 'w' ? addDays(d.last, n * 7) : addMonths(d.last, u === 'y' ? n * 12 : n);
+  return d.snooze && d.snooze > nx ? d.snooze : nx;   // snooze: "not now, next week"
+}
+function careLater(id) {
+  const it = getItem(id); if (it) itemSave('care', { ...it.data, snooze: addDays(TODAY, 7) }, it, `💤 ${it.data.name}: back in a week`);
 }
 const careEveryText = d => { const n = Math.max(Math.round(N(d.every, 1)), 1), u = CARE_U[d.unit || 'm']; return n === 1 ? 'every ' + u : `every ${n} ${u}s`; };
 function secCare() {
@@ -3142,14 +3259,13 @@ function secCare() {
   const grp = [['⚠️ Due now', r => r.nx <= TODAY], ['🔜 Next 30 days', r => r.nx > TODAY && daysTo(r.nx) <= 30], ['🗓 Later', r => daysTo(r.nx) > 30]];
   const row = ({ it, nx }) => { const d = it.data, n = daysTo(nx);
     return `<div class="irow" onclick="editCare('${esc(it.id)}')"><span class="ic">${d.icon || '🔧'}</span><div class="t">${esc(d.name)}${d.who ? ` <span class="who" style="--pc:${personColor(d.who)}">${esc(d.who)}</span>` : ''}
-      <small class="${n < 0 ? 'red' : n <= 3 ? 'orange' : ''}">${careEveryText(d)} · ${d.last ? 'last ' + esc(niceDay(d.last, false).toLowerCase()) : 'never done'} · ${n < 0 ? 'late ' + -n + ' days' : n === 0 ? 'today' : 'next ' + esc(niceDay(nx, false).toLowerCase())}</small></div>
-      <button class="btn-s" onclick="event.stopPropagation();careDone('${esc(it.id)}')">✓ Done</button></div>`; };
+      <small class="${n < 0 ? 'red' : n <= 3 ? 'orange' : ''}">${careEveryText(d)} · ${d.last ? 'last ' + esc(lowDay(d.last, false)) : 'never done'} · ${n < 0 ? 'late ' + -n + ' days' : n === 0 ? 'today' : 'next ' + esc(lowDay(nx, false))}</small></div>
+      ${n <= 0 ? `<button class="btn-s ghost" onclick="event.stopPropagation();careLater('${esc(it.id)}')" aria-label="Not now, in a week">💤</button>` : ''}<button class="btn-s" onclick="event.stopPropagation();careDone('${esc(it.id)}')">✓ Done</button></div>`; };
   const have = new Set(of('care').map(it => fold(it.data.name)));
   const tpl = CARE_TPL.filter(t => !have.has(fold(t[1])));
-  return (rows.length ? grp.map(([t, f]) => { const xs = rows.filter(f); return xs.length ? `<div class="card"><label>${t}</label>${xs.map(row).join('')}</div>` : ''; }).join('')
+  return numCard('care') + (rows.length ? grp.map(([t, f]) => { const xs = rows.filter(f); return xs.length ? `<div class="card"><label>${t}</label>${xs.map(row).join('')}</div>` : ''; }).join('')
       : '<div class="card"><div class="empty">Things the house needs every few weeks or months. Tick ✓ Done and the next date sets itself. They show on Today and in the Calendar when due.</div></div>')
-    + `<div class="tools"><button onclick="editCare()">＋ Something else</button></div>`
-    + (tpl.length ? `<div class="card"><label>💡 Ideas · tap to add</label><div class="chips">${tpl.map(t => `<button class="chip" onclick="editCare(null, ${CARE_TPL.indexOf(t)})">${t[0]} ${esc(t[1])}<small> · ${careEveryText({ every: t[2], unit: t[3] })}</small></button>`).join('')}</div></div>` : '');
+    + (`<div class="card"><label>＋ Add</label><div class="chips two"><button class="chip" onclick="editCare()">＋ Something else</button>${tpl.map(t => `<button class="chip" onclick="editCare(null, ${CARE_TPL.indexOf(t)})">${t[0]} ${esc(t[1])}<small>${careEveryText({ every: t[2], unit: t[3] })}</small></button>`).join('')}</div></div>`);
 }
 function editCare(id, tpl) {
   const it = id ? getItem(id) : null, t = tpl != null ? CARE_TPL[tpl] : null;
@@ -3158,13 +3274,13 @@ function editCare(id, tpl) {
     note: it ? (it.data.log || []).length ? 'Done on: ' + it.data.log.slice(-6).reverse().map(x => niceDay(x, false)).join(', ') : '' : 'Don\'t know when it was done last? Leave it empty: it will be due today.',
     fields: [['name', 'What', 'text'], ['icon', 'Icon', 'emoji', ['🔧', ...new Set(CARE_TPL.map(x => x[0]))]], ['every', 'Every', 'num'], ['unit', '', 'choice', { w: 'weeks', m: 'months', y: 'years' }],
       ['last', 'Last done', 'date'], ['who', 'Whose job', 'choice', { '': '👥 Either of us', ...Object.fromEntries(META.people.map(p => [p, p])) }], ['note', 'Note (model, filter type…)', 'text']],
-    onSave: out => out.name ? itemSave('care', { ...vals, ...out }, it, `✓ ${out.name} · next ${niceDay(careNext({ ...vals, ...out }), false).toLowerCase()}`) : (toast('What needs doing?', false), false),
+    onSave: out => out.name ? itemSave('care', { ...vals, ...out }, it, `✓ ${out.name} · next ${lowDay(careNext({ ...vals, ...out }), false)}`) : (toast('What needs doing?', false), false),
     onDelete: it ? () => itemDelete(it) : null });
 }
 function careDone(id) {
   const it = getItem(id); if (!it) return;
-  const d = { ...it.data, last: TODAY, log: [...(it.data.log || []).filter(x => x !== TODAY), TODAY].slice(-20) };
-  itemSave('care', d, it, `✓ ${d.name} · next ${niceDay(careNext(d), false).toLowerCase()}`); buzz();
+  const d = { ...it.data, last: TODAY, log: [...(it.data.log || []).filter(x => x !== TODAY), TODAY].slice(-20) }; delete d.snooze;
+  itemSave('care', d, it, `✓ ${d.name} · next ${lowDay(careNext(d), false)}`); buzz();
 }
 
 // ---------- 🏆 daily: small everyday things that give points (same rules as mt_habits.py on the PC) ----------
@@ -3269,7 +3385,7 @@ function hbRace(st) {
 }
 function hbRow([it, s], later) {
   const h = it.data, id = esc(it.id), other = s.done && !s.mine;
-  const sub = [h.who ? h.who === 'each' ? '' : h.who : s.by.length ? '✓ ' + s.by.join(', ') : '👥 either of us', later ? 'next ' + (s.next ? niceDay(s.next, false).toLowerCase() : '?') : s.late ? 'waiting since ' + niceDay(s.next, false).toLowerCase() : '', hbEvery(h)].filter(Boolean).join(' · ');
+  const sub = [h.who ? h.who === 'each' ? '' : h.who : s.by.length ? '✓ ' + s.by.join(', ') : '👥 either of us', later ? 'next ' + (s.next ? lowDay(s.next, false) : '?') : s.late ? 'waiting since ' + lowDay(s.next, false) : '', hbEvery(h)].filter(Boolean).join(' · ');
   return `<div class="hb ${s.done ? 'done' : ''} ${hbPop === it.id ? 'pop' : ''}" onclick="hbTick('${id}')"><button class="hbt ${other ? 'oth' : ''}" style="--p:${Math.min(s.n / s.need, 1)}" aria-label="${s.done ? 'Take back' : 'Done'}">${s.done ? '✓' : s.need > 1 ? s.n + '/' + s.need : ''}</button>
     <span class="ic">${esc(h.icon || '⭐')}</span><div class="t">${esc(h.name)}<small class="${s.late ? 'orange' : ''}">${esc(sub)}</small></div><b class="pt">+${Math.max(hbInt(h.pts, 5), 0)}</b>
     <button class="hbm" aria-label="Change" onclick="event.stopPropagation();editHabit('${id}')">⋯</button></div>`;
@@ -3345,25 +3461,23 @@ function secHealth() {
   const next = visits.filter(v => v.data.date >= TODAY), past = visits.filter(v => v.data.date < TODAY).reverse().slice(0, 4);
   const checks = all.filter(it => it.data.type === 'checkup').map(it => ({ it, nx: checkNext(it.data), fv: futureVisit(it.data) })).sort((a, b) => a.nx.localeCompare(b.nx));
   const meds = all.filter(it => it.data.type === 'med').sort((a, b) => String(a.data.expires || '9').localeCompare(String(b.data.expires || '9')));
-  const chips = [['all', 'Everyone'], ...META.people.map(p => [p, p]), ['shared', '👥 Shared']]
-    .map(([k, l]) => `<button class="chip ${healthWho === k ? 'on' : ''}" onclick="healthWho='${esc(k)}';localStorage.mtHealthWho=healthWho;renderMore()">${esc(l)}</button>`).join('');
   const vrow = it => { const d = it.data, n = daysTo(d.date);
     return `<div class="irow" onclick="editHealth('visit','${esc(it.id)}')"><span class="ic">${d.icon || '🩺'}</span><div class="t">${esc(d.name)}${who(d)}
       <small class="${n === 0 ? 'red' : n > 0 && n <= 2 ? 'orange' : ''}">${esc(niceDay(d.date))}${d.time ? ' · ' + esc(d.time) : ''}${d.place ? ' · ' + esc(d.place) : ''}${n > 2 ? ' · in ' + n + ' days' : ''}</small>${d.note ? `<small>${esc(d.note)}</small>` : ''}</div><span class="go">›</span></div>`; };
   const tpl = CHECK_TPL.filter(t => !of('health').some(it => it.data.type === 'checkup' && fold(it.data.name).includes(fold(t[1]))));
-  return `<div class="chips" style="margin-bottom:10px">${chips}</div>
+  return `${whoRow(healthWho, 'shared', 'setHealthWho')}${numCard('health')}
   <div class="card"><label>📅 Appointments</label>${next.map(vrow).join('') || '<div class="empty">No appointments coming up.</div>'}
     ${past.length ? `<details><summary class="muted">Past (${past.length})</summary>${past.map(vrow).join('')}</details>` : ''}
     <div class="tools"><button onclick="editHealth('visit')">＋ Appointment</button></div></div>
   <div class="card"><label>🔁 Regular check-ups</label>${checks.map(({ it, nx, fv }) => { const d = it.data, n = daysTo(nx);
       return `<div class="irow" onclick="editHealth('checkup','${esc(it.id)}')"><span class="ic">${d.icon || '🩺'}</span><div class="t">${esc(d.name)}${who(d)}
-        <small class="${fv ? 'green' : n < 0 ? 'red' : n <= 30 ? 'orange' : ''}">every ${Math.round(N(d.every, 12))} months · ${checkLast(d) ? 'last ' + esc(niceDay(checkLast(d), false).toLowerCase()) : 'never noted'} · ${fv ? '✓ booked ' + esc(niceDay(fv.data.date, false).toLowerCase()) : n <= 0 ? 'due now' : 'due ' + esc(niceDay(nx, false).toLowerCase())}</small></div>
+        <small class="${fv ? 'green' : n < 0 ? 'red' : n <= 30 ? 'orange' : ''}">every ${Math.round(N(d.every, 12))} months · ${checkLast(d) ? 'last ' + esc(lowDay(checkLast(d), false)) : 'never noted'} · ${fv ? '✓ booked ' + esc(lowDay(fv.data.date, false)) : n <= 0 ? 'due now' : 'due ' + esc(lowDay(nx, false))}</small></div>
         ${fv ? '' : `<button class="btn-s" onclick="event.stopPropagation();bookCheck('${esc(it.id)}')">📅 Book</button>`}</div>`; }).join('') || '<div class="empty">Dentist every 6 months, eye test every 2 years… When one is due it shows on Today.</div>'}
-    ${tpl.length ? `<div class="chips" style="margin-top:8px">${tpl.map(t => `<button class="chip" onclick="editHealth('checkup', null, ${CHECK_TPL.indexOf(t)})">${t[0]} ${esc(t[1])}<small> · ${t[2]} mo</small></button>`).join('')}</div>` : ''}
+    ${tpl.length ? `<div class="chips two" style="margin-top:8px">${tpl.map(t => `<button class="chip" onclick="editHealth('checkup', null, ${CHECK_TPL.indexOf(t)})">${t[0]} ${esc(t[1])}<small>every ${t[2]} months</small></button>`).join('')}</div>` : ''}
     <div class="tools"><button onclick="editHealth('checkup')">＋ Check-up</button></div></div>
   <div class="card"><label>💊 Medicine cabinet</label>${meds.map(it => { const d = it.data, n = d.expires ? daysTo(d.expires) : null;
       return `<div class="irow" onclick="editHealth('med','${esc(it.id)}')"><span class="ic">💊</span><div class="t">${esc(d.name)}${who(d)}
-        <small class="${n != null && n < 0 ? 'red' : n != null && n <= 30 ? 'orange' : ''}">${n == null ? 'no expiry date' : n < 0 ? 'expired ' + esc(niceDay(d.expires, false).toLowerCase()) : 'expires ' + esc(niceDay(d.expires, false).toLowerCase())}${d.qty ? ' · ' + esc(d.qty) : ''}${d.note ? ' · ' + esc(d.note) : ''}</small></div><span class="go">›</span></div>`; }).join('') || '<div class="empty">Write down the medicine at home: you get a reminder before it expires.</div>'}
+        <small class="${n != null && n < 0 ? 'red' : n != null && n <= 30 ? 'orange' : ''}">${n == null ? 'no expiry date' : n < 0 ? 'expired ' + esc(lowDay(d.expires, false)) : 'expires ' + esc(lowDay(d.expires, false))}${d.qty ? ' · ' + esc(d.qty) : ''}${d.note ? ' · ' + esc(d.note) : ''}</small></div><span class="go">›</span></div>`; }).join('') || '<div class="empty">Write down the medicine at home: you get a reminder before it expires.</div>'}
     <div class="tools"><button onclick="editHealth('med')">＋ Medicine</button></div></div>`;
 }
 function editHealth(type, id, tpl, pre) {
@@ -3376,7 +3490,7 @@ function editHealth(type, id, tpl, pre) {
     : [['name', 'Medicine', 'text'], whoF, ['expires', 'Expires', 'date'], ['qty', 'How much is left', 'text', 'e.g. 1 box'], ['note', 'What it is for', 'text']];
   openSheet({ title: (it ? 'Edit ' : 'New ') + { visit: 'appointment', checkup: 'check-up', med: 'medicine' }[type], values: vals, fields: f,
     note: type === 'checkup' ? 'Appointments with the same name count as the last check-up by themselves.' : '',
-    onSave: out => out.name ? itemSave('health', { ...vals, ...out, type }, it, '✓ ' + out.name + (type === 'visit' && out.date ? ' · ' + niceDay(out.date).toLowerCase() : '')) : (toast('Write a name', false), false),
+    onSave: out => out.name ? itemSave('health', { ...vals, ...out, type }, it, '✓ ' + out.name + (type === 'visit' && out.date ? ' · ' + lowDay(out.date) : '')) : (toast('Write a name', false), false),
     onDelete: it ? () => itemDelete(it) : null });
 }
 function bookCheck(id) {
@@ -3391,7 +3505,7 @@ function renderTaskLinked() {   // Tasks: what Home care & Health need in the ne
   xs.sort((a, b) => a.nx.localeCompare(b.nx));
   $('taskLinked').innerHTML = xs.length ? `<div class="card"><label>🔧 From Home care & Health · this week <a href="#" style="float:right" onclick="openSec('cal');return false">📆 Calendar</a></label>
     ${xs.map(({ it, nx, kind }) => `<div class="trow"><span style="font-size:20px">${it.data.icon || (kind === 'care' ? '🔧' : '🩺')}</span><div class="t">${esc(it.data.name)}${it.data.who ? ` <span class="who" style="--pc:${personColor(it.data.who)}">${esc(it.data.who)}</span>` : ''}
-      <small class="${nx < TODAY ? 'red' : ''}">${nx <= TODAY ? (nx < TODAY ? 'late since ' + esc(niceDay(nx, false).toLowerCase()) : 'today') : esc(niceDay(nx))}</small></div>
+      <small class="${nx < TODAY ? 'red' : ''}">${nx <= TODAY ? (nx < TODAY ? 'late since ' + esc(lowDay(nx, false)) : 'today') : esc(niceDay(nx))}</small></div>
       ${kind === 'care' ? `<button class="btn-s" onclick="careDone('${esc(it.id)}')">✓ Done</button>` : `<button class="btn-s" onclick="bookCheck('${esc(it.id)}')">📅 Book</button>`}</div>`).join('')}</div>` : '';
 }
 // ---------- 🏠 smart home: what you picked in Home Assistant (on the PC) ----------
@@ -3401,7 +3515,7 @@ function haCard() {
   const d = it.data, st = d.states || {}, bs = d.buttons || [], ss = d.status || [];
   if (!bs.length && !ss.length) return '';
   const age = d.updated ? (Date.now() - new Date(d.updated).getTime()) / 60000 : 1e9;
-  const foot = age > 15 ? `<small class="orange">⚠️ The PC seems to be off: ${d.updated ? 'values from ' + esc(niceDay(d.updated.slice(0, 10), false).toLowerCase()) + ' ' + esc(d.updated.slice(11, 16)) : 'no values yet'}. Buttons run when it is back.</small>`
+  const foot = age > 15 ? `<small class="orange">⚠️ The PC seems to be off: ${d.updated ? 'values from ' + esc(lowDay(d.updated.slice(0, 10), false)) + ' ' + esc(d.updated.slice(11, 16)) : 'no values yet'}. Buttons run when it is back.</small>`
     : d.ok === false ? `<small class="red">⚠️ ${esc(d.msg || 'Home Assistant does not answer')}</small>` : `<small class="muted">Updated ${age < 1.5 ? 'just now' : Math.round(age) + ' min ago'}${d.last ? ` · last: ${esc((bs.find(b => b.id === d.last.id) || {}).name || '')}${d.last.by ? ' by ' + esc(d.last.by) : ''}` : ''}</small>`;
   // same groups as on the PC: lights, actions, heating, readings
   const kind = x => x.id.split('.')[0], name = x => esc(x.label || x.name), off = x => (st[x.id] || {}).s === '?';
@@ -3638,15 +3752,17 @@ function monthCard(m, wide) {
 }
 function comingMonths() {
   const ms = planMonths(12); if (!ms.length) return '';
-  return `<div class="card plan"><label>📆 Coming months · swipe →</label>
-    <small class="muted">Each month with the bills really due then. Yearly ones (ITP, rovinieta…) show <b class="orange">in their month</b>, not split.</small>
-    <div class="hscroll"><button class="harrow l" onclick="hScroll(this,-1)" aria-label="Back">‹</button><div class="mcards" data-noswipe>${ms.map(m => monthCard(m)).join('')}</div><button class="harrow r" onclick="hScroll(this,1)" aria-label="Next">›</button></div></div>`;
+  const m = ms.find(x => x.month === planMonth) || ms[0], short = v => (Math.abs(v) >= 100000 ? Math.round(v / 1000) + 'k' : Math.round(v).toLocaleString('ro-RO'));
+  return `<div class="card plan"><label>📆 Coming months · what is left</label>
+    <div class="mpick">${ms.map(x => `<button class="${x.month === m.month ? 'on' : ''} ${x.bills.some(b => b.extra) ? 'ex' : ''}" onclick="planMonth='${x.month}';renderMore()"><small>${MON[+x.month.slice(5) - 1]}${x.month.slice(5) === '01' ? ' ' + x.month.slice(2, 4) : ''}</small><b class="${x.left < 0 ? 'red' : ''}">${short(x.left)}</b></button>`).join('')}</div>
+    <small class="muted">An <b class="orange">orange edge</b> = a bill that does not come every month (ITP, rovinieta…).</small>
+    ${monthCard(m, true)}</div>`;
 }
-function hScroll(btn, dir) { const box = btn.parentNode.querySelector('.mcards'); box.scrollBy({ left: dir * box.clientWidth * .85, behavior: 'smooth' }); }
+let planMonth = '';
 // drag with the mouse (phones already swipe)
 document.addEventListener('pointerdown', e => {
   if (e.pointerType !== 'mouse' || e.button !== 0) return;
-  const box = e.target.closest('.mcards, .wxhours'); if (!box) return;
+  const box = e.target.closest('.wxhours'); if (!box) return;
   const x0 = e.clientX, s0 = box.scrollLeft; let moved = false;
   const move = ev => { const dx = ev.clientX - x0; if (Math.abs(dx) > 4) { moved = true; box.style.scrollSnapType = 'none'; box.scrollLeft = s0 - dx; } };
   const up = () => { removeEventListener('pointermove', move); removeEventListener('pointerup', up); box.style.scrollSnapType = '';
@@ -3687,7 +3803,7 @@ function secPlan() {
     ${row('📅 Fixed costs', '− ' + money(st.fixedMonth, c))}
     ${st.fixed.filter(f => f.every === 1).map(f => `<div class="prow sub" onclick="editBill('${esc(f.it.id)}')" style="cursor:pointer"><span>${esc(f.name)}</span><span>${f.paid ? '<span class="green">✓</span> ' : ''}${money(f.amount, c)}</span></div>`).join('')
       || '<div class="prow sub"><span>Rent, utilities, internet, phone, subscriptions…</span></div>'}
-    ${st.fixed.some(f => f.every > 1) ? `<div class="prow sub" style="margin-top:4px"><span class="orange">Not every month (counted in their month, see below):</span></div>` + st.fixed.filter(f => f.every > 1).map(f => `<div class="prow sub" onclick="editBill('${esc(f.it.id)}')" style="cursor:pointer"><span>${esc(f.name)} <small>${f.every === 12 ? 'a year' : 'every ' + f.every + ' months'}${f.due ? ' · next ' + MON[+f.due.slice(5, 7) - 1] + ' ' + f.due.slice(0, 4) : ''}</small></span><span>${money(f.amount, c)}</span></div>`).join('') : ''}
+    ${st.fixed.some(f => f.every > 1) ? `<div class="prow sub" style="margin-top:4px"><span class="orange" style="white-space:normal">Not every month (counted in their month, see below):</span></div>` + st.fixed.filter(f => f.every > 1).map(f => `<div class="prow sub" onclick="editBill('${esc(f.it.id)}')" style="cursor:pointer"><span>${esc(f.name)} <small>${f.every === 12 ? 'a year' : 'every ' + f.every + ' months'}${f.due ? ' · next ' + MON[+f.due.slice(5, 7) - 1] + ' ' + f.due.slice(0, 4) : ''}</small></span><span>${money(f.amount, c)}</span></div>`).join('') : ''}
     <div class="prow sub"><button class="btn-s" onclick="editBill(null,'fixed')">＋ Fixed cost</button></div>
     ${row('🎯 Saving', '− ' + money(st.saving, c), '', 'editIncomes()')}
     ${st.goalsMonth ? `<div class="prow sub"><span>for goals</span><span>${money(st.goalsMonth, c)}</span></div>` : ''}
