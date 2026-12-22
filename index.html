@@ -343,8 +343,8 @@
   #tabs button.qa span { background:rgba(255,255,255,.05); } #tabs button.qa:active span { transform:scale(.9); background:#3b82f633; }
   #tabs button.qa em { color:#c3ccd6; }
   #tabs button:active span { background:#ffffff14; }
-  /* top bar: one row you swipe sideways, the same height all the time; ▦ All (always on the right) shows every app */
-  #appbar { position:sticky; top:0; z-index:6; display:flex; align-items:stretch; margin:0 -14px 10px; padding:calc(8px + env(safe-area-inset-top)) 10px 8px 0;
+  /* top bar: one row you swipe sideways, the same height all the time */
+  #appbar { position:sticky; top:0; z-index:6; display:flex; align-items:stretch; margin:0 -14px 10px; padding:calc(8px + env(safe-area-inset-top)) 0 8px;
             background:#0b1016; border-bottom:1px solid rgba(255,255,255,.07); isolation:isolate; box-shadow:0 8px 20px -14px #000; }
   #appStrip { position:relative; flex:1; min-width:0; display:flex; gap:6px; overflow-x:auto; overscroll-behavior-x:contain; scrollbar-width:none; padding:5px 14px 0 10px; margin-top:-5px;
               -webkit-mask-image:linear-gradient(90deg, #000 calc(100% - 22px), transparent); mask-image:linear-gradient(90deg, #000 calc(100% - 22px), transparent); }
@@ -356,9 +356,6 @@
   .appbtn i { position:absolute; top:-4px; right:-3px; font-style:normal; background:var(--red); color:#fff; border-radius:9px; font-size:10px; font-weight:700; min-width:16px; height:16px; line-height:16px; padding:0 4px; }
   .appbtn i.blue { background:var(--accent); } .appbtn.on i { background:#fff; color:#111; }
   #appbar .appbtn { flex:0 0 62px; height:50px; padding:0 2px; font-size:10.5px; letter-spacing:-.2px; } #appbar .appbtn span { font-size:20px; line-height:23px; }
-  #appbar .appbtn.all { flex-basis:50px; background:rgba(255,255,255,.09); color:var(--text); }
-  #appGrid { display:grid; grid-template-columns:repeat(4, 1fr); gap:9px; margin-top:14px; }
-  #appGrid .appbtn { height:74px; padding:0 2px; font-size:11.5px; } #appGrid .appbtn span { font-size:27px; line-height:32px; }
   #tabs button, button, .chip, .irow, .tile { touch-action:manipulation; -webkit-tap-highlight-color:transparent; }
   #tabs b { position:absolute; top:-3px; left:calc(50% + 9px); background:var(--red); color:#fff; font-size:10.5px; font-style:normal;
             border-radius:10px; padding:1px 5px; min-width:17px; line-height:15px; border:2px solid #10151b; }
@@ -456,7 +453,7 @@
 </div>
 
 <div id="app" class="wrap hidden">
-  <nav id="appbar"><div id="appStrip"></div><button class="appbtn all" onclick="openApps()" aria-label="All apps"><span>▦</span>All</button></nav>
+  <nav id="appbar"><div id="appStrip"></div></nav>
   <header>
     <div><h1 id="pageTitle">💰 Expenses</h1><small id="dateLine"></small></div>
     <div class="hbtns"><button class="notebtn" onclick="openFind()" title="Find anything" aria-label="Find anything">🔍</button><button class="notebtn" onclick="quickNote()" aria-label="Write a note" title="Write a note: bug, idea, improvement">📝</button>
@@ -598,8 +595,6 @@
   </div>
 </div>
 
-<div id="appSheet" class="sheet hidden" onclick="if (event.target === this) closeApps()"><div class="card">
-  <b style="font-size:18px">All apps</b><div id="appGrid" onclick="if (event.target !== this) closeApps()"></div></div></div>
 <div id="findSheet" class="sheet hidden" onclick="if (event.target === this) closeFind()"><div class="card">
   <input id="findText" type="search" placeholder="Find a task, bill, recipe, light…" autocomplete="off" enterkeyhint="go" oninput="drawFind()" onkeydown="if (event.key === 'Enter' && FOUND[0]) pickFind(0)">
   <div id="findList"></div></div></div>
@@ -855,14 +850,13 @@ function renderAppBar() {
         k === 'notes' && (answered || openNotes) ? `<i class="${answered ? '' : 'blue'}">${answered || openNotes}</i>`
         : k === 'series' && newShows() ? `<i>${newShows()}</i>` : '')).join('')
     + btn('report', '📊', 'Report', 'openReport()');
-  if (html !== appBarHTML) { appBarHTML = html; $('appStrip').innerHTML = html; $('appGrid').innerHTML = html; }   // only touch the page when something changed
+  if (html !== appBarHTML) { appBarHTML = html; $('appStrip').innerHTML = html; }   // only touch the page when something changed
   if (appBarCur !== cur) { centerAppBar(!!appBarCur); appBarCur = cur; }
 }
 function centerAppBar(smooth) {   // the open app stays in sight
   const bar = $('appStrip'), on = bar.querySelector('.on');
   if (on) bar.scrollTo({ left: on.offsetLeft - bar.clientWidth / 2 + on.offsetWidth / 2, behavior: smooth ? 'smooth' : 'auto' });
 }
-const openApps = () => $('appSheet').classList.remove('hidden'), closeApps = () => $('appSheet').classList.add('hidden');
 
 // =============================== 🔍 FIND ANYTHING ===============================
 let FOUND = [];
