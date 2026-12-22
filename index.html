@@ -429,6 +429,35 @@
   .fr:last-child { border-bottom:0; } .fr > span { font-size:22px; width:28px; text-align:center; flex:none; } .fr div { min-width:0; overflow-wrap:anywhere; }
   .fr small { display:block; color:var(--muted); font-size:13px; } .fr:active { background:var(--raise); }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation:none !important; transition:none !important; } }
+  /* 🏆 daily */
+  .hbs { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .hbp { border:1px solid var(--line); border-radius:14px; padding:11px; min-width:0; background:color-mix(in srgb, var(--pc) 7%, transparent); }
+  .hbp.me { border-color:color-mix(in srgb, var(--pc) 65%, transparent); }
+  .hbp small { display:block; color:var(--muted); font-size:12px; } .hbp .h { display:flex; align-items:center; gap:8px; } .hbp .h > div { min-width:0; }
+  .hbp .n { display:flex; justify-content:space-between; gap:4px; margin-top:10px; } .hbp .n b { font-size:17px; white-space:nowrap; } .hbp .n small { font-size:11px; }
+  .hbx { height:7px; border-radius:5px; background:rgba(255,255,255,.09); overflow:hidden; margin:9px 0 4px; } .hbx.big { height:9px; margin:12px 0 10px; }
+  .hbx span { display:block; height:100%; border-radius:5px; background:var(--pc, #22c55e); transition:width .3s; }
+  .hbw { display:grid; grid-template-columns:repeat(7, 1fr); gap:6px; margin-top:14px; text-align:center; } .hbw small { color:var(--muted); font-size:11.5px; } .hbw .on small { color:var(--text); font-weight:700; }
+  .hbw .b { height:54px; display:flex; align-items:flex-end; justify-content:center; gap:3px; border-bottom:1px solid var(--line); margin-bottom:4px; }
+  .hbw i { width:9px; border-radius:4px 4px 0 0; background:var(--pc); }
+  .hbr { margin-top:12px; font-weight:600; text-align:center; } .hbr small { display:block; color:var(--muted); font-weight:400; font-size:13px; }
+  .hbd { display:flex; align-items:center; justify-content:space-between; gap:10px; } .hbd .segment button { padding:7px 13px; font-size:14px; }
+  .hbg { color:var(--muted); font-size:13px; font-weight:600; margin:14px 0 2px; }
+  .hb { display:flex; align-items:center; gap:10px; padding:8px 0; border-bottom:1px solid var(--line); cursor:pointer; touch-action:manipulation; -webkit-tap-highlight-color:transparent; }
+  .hb .ic { font-size:21px; width:28px; text-align:center; flex:none; } .hb + details, .hb:last-of-type { border-bottom:0; } #secBody .hb ~ details { margin-top:10px; font-size:14px; } .hb .t { flex:1; min-width:0; overflow-wrap:anywhere; } .hb .t small { display:block; color:var(--muted); font-size:12.5px; } .hb .t small.orange { color:#fb923c; }
+  .hb .pt { color:#facc15; font-size:14px; } .hb.done .t, .hb.done .pt { color:var(--muted); } .hb.done .ic { opacity:.55; }
+  .hbt { width:38px; height:38px; flex:none; border-radius:50%; border:0; padding:0; font-size:12px; font-weight:700; color:var(--text);
+    background:radial-gradient(circle, var(--card) 62%, transparent 64%), conic-gradient(#22c55e calc(var(--p) * 360deg), #64748b88 0); }
+  .hb.done .hbt { background:#22c55e; color:#06210f; font-size:19px; } .hb.done .hbt.oth { background:#64748b; color:#fff; }
+  .hbm { background:none; border:0; color:var(--muted); font-size:20px; padding:8px 4px 8px 8px; min-height:40px; }
+  .hb.pop .hbt { animation:hbpop .4s ease-out; } @keyframes hbpop { 0% { transform:scale(.7); } 50% { transform:scale(1.25); } 100% { transform:scale(1); } }
+  .hbb { display:grid; grid-template-columns:repeat(auto-fill, minmax(92px, 1fr)); gap:8px; } .hbb div { text-align:center; padding:10px 4px; border:1px solid var(--line); border-radius:12px; }
+  .hbb div:not(.got) span { filter:grayscale(1); opacity:.35; } .hbb div:not(.got) b { color:var(--muted); } .hbb .got { border-color:#facc1588; background:#facc1512; }
+  .hbb span { font-size:26px; display:block; } .hbb b { display:block; font-size:12.5px; } .hbb small { color:var(--muted); font-size:11px; display:block; line-height:1.25; }
+  .hbhello { text-align:center; } .hbhello .big { font-size:46px; } .hbhello p { color:var(--muted); margin:6px 0 14px; } .hbhello small { display:block; color:var(--muted); margin-top:12px; line-height:1.6; }
+  .hbgo { border:0; border-radius:12px; padding:13px 22px; font-size:16px; font-weight:600; background:linear-gradient(135deg, #3b82f6, #6366f1); color:#fff; }
+  .party { position:fixed; inset:0; pointer-events:none; overflow:hidden; z-index:99; } .party i { position:absolute; top:-14px; width:9px; height:14px; border-radius:2px; animation:fall 1.7s ease-in forwards; }
+  @keyframes fall { to { transform:translateY(105vh) rotate(var(--r)); opacity:.3; } }
 </style>
 <link rel="apple-touch-icon" href="icon-192.png">
 </head>
@@ -833,7 +862,7 @@ function showTab(t) {
   window.scrollTo(0, 0);
 }
 // the top bar: main tabs, then every section, then the report
-const APP_COLORS = { cal: '#8b5cf6', care: '#0ea5e9', health: '#ef4444', today: '#f59e0b', money: '#22c55e', todo: '#3b82f6', shop: '#06b6d4', plan: '#a16207', bills: '#6366f1', meals: '#f97316',
+const APP_COLORS = { daily: '#facc15', cal: '#8b5cf6', care: '#0ea5e9', health: '#ef4444', today: '#f59e0b', money: '#22c55e', todo: '#3b82f6', shop: '#06b6d4', plan: '#a16207', bills: '#6366f1', meals: '#f97316',
   goals: '#ef4444', pantry: '#d97706', car: '#0ea5e9', meters: '#14b8a6', birthdays: '#ec4899', series: '#e11d48', notes: '#8b5cf6', report: '#64748b' };
 let appBarHTML = '';
 function renderAppBar() {
@@ -854,7 +883,7 @@ function renderAppBar() {
 // =============================== 🔍 FIND ANYTHING ===============================
 let FOUND = [];
 const FIND_KIND = { bill: ['📅', 'Bill'], recipe: ['🍽️', 'Recipe'], goal: ['🎯', 'Savings goal'], meter: ['🔢', 'Meter'], car: ['🚗', 'Car'], birthday: ['🎂', 'Birthday'],
-  pantry: ['🏠', 'At home'], show: ['📺', 'TV series'], care: ['🔧', 'Home care'], health: ['🩺', 'Health'], event: ['📆', 'Plan'] };
+  pantry: ['🏠', 'At home'], show: ['📺', 'TV series'], care: ['🔧', 'Home care'], health: ['🩺', 'Health'], event: ['📆', 'Plan'], habit: ['🏆', 'Daily'] };
 function openFind() { $('findSheet').classList.remove('hidden'); $('findText').value = ''; drawFind(); $('findText').focus(); }
 function closeFind() { $('findSheet').classList.add('hidden'); $('findText').blur(); }
 function findAll(q) {
@@ -1523,7 +1552,7 @@ const guessIcon = (name, fb = '') => { const f = fold(name || ''); for (const [r
 const METER_ICONS = ['⚡', '💧', '♨️', '🔥', '🚿', '🔢'];
 const METER_TINT = { '⚡': '#facc15', '💧': '#38bdf8', '♨️': '#ef4444', '🔥': '#f97316', '🚿': '#22d3ee' };
 const meterIcon = d => d.icon || guessIcon(d.name + ' ' + (d.unit || ''), '🔢');
-const SECTIONS = [['cal', '📆', 'Calendar', 'Calendar'], ['plan', '💼', 'Money planner', 'Planner'], ['bills', '🧾', 'Bills & renewals', 'Bills'], ['meals', '🍽', 'Meals & recipes', 'Meals'],
+const SECTIONS = [['daily', '🏆', 'Daily', 'Daily'], ['cal', '📆', 'Calendar', 'Calendar'], ['plan', '💼', 'Money planner', 'Planner'], ['bills', '🧾', 'Bills & renewals', 'Bills'], ['meals', '🍽', 'Meals & recipes', 'Meals'],
   ['goals', '🎯', 'Savings goals', 'Goals'], ['car', '🚗', 'Car', 'Car'],
   ['meters', '🔢', 'Meter readings', 'Meters'], ['care', '🔧', 'Home care', 'Home care'], ['health', '🩺', 'Health', 'Health'], ['birthdays', '🎂', 'Birthdays', 'Birthdays'], ['series', '📺', 'TV series', 'Series'], ['notes', '📝', 'Notes for Claude', 'Notes']];
 
@@ -1765,16 +1794,17 @@ function renderMore() {
   const [k, i, t] = sec;
   $('pageTitle').textContent = i + ' ' + t;
   renderAppBar();
-  $('secBody').innerHTML = { notes: secNotes, plan: secPlan, bills: secBills, meals: secMeals, goals: secGoals, meters: secMeters, car: secCar, birthdays: secBirthdays, pantry: secPantry, series: secSeries, cal: secCal, care: secCare, health: secHealth }[k]();
+  $('secBody').innerHTML = { notes: secNotes, plan: secPlan, bills: secBills, meals: secMeals, goals: secGoals, meters: secMeters, car: secCar, birthdays: secBirthdays, pantry: secPantry, series: secSeries, cal: secCal, care: secCare, health: secHealth, daily: secDaily }[k]();
   if (k === 'series') checkShows();
 }
 function jumpTo(id) {
   const it = getItem(id); if (!it) return;
   if (it.kind === 'car') { carId = it.id; localStorage.mtCar = carId; }
-  openSec({ bill: 'bills', birthday: 'birthdays', meter: 'meters', car: 'car', pantry: 'pantry', show: 'series', care: 'care', health: 'health', event: 'cal' }[it.kind] || '');
+  openSec({ bill: 'bills', birthday: 'birthdays', meter: 'meters', car: 'car', pantry: 'pantry', show: 'series', care: 'care', health: 'health', event: 'cal', habit: 'daily' }[it.kind] || '');
 }
 function tileInfo(k) {
   switch (k) {
+    case 'daily': { const [now] = hbBoard($('person').value, TODAY); return now.length ? `${now.filter(x => x[1].done).length} of ${now.length} done` : 'Points for everyday things'; }
     case 'notes': {
       const open = of('note').filter(n => n.data.status !== 'done').length, answered = of('note').filter(n => n.data.reply && !n.data.seen).length;
       return answered ? `<b class="green">${answered} answered</b>` : open ? open + ' open' : 'Bugs, ideas, improvements';
@@ -2791,6 +2821,7 @@ function renderToday() {
     <div onclick="showTab('shop')"><small>Shopping list</small><b>${shop} item${shop === 1 ? '' : 's'}</b></div>
     <div onclick="showTab('todo')"><small>Tasks today</small><b class="${late.some(t => t.due < TODAY) ? 'red' : ''}">${late.length}</b></div>
   </div>${alert ? `<div class="ins" style="margin-top:10px">🔺 <b>${esc(alert.category)}</b> is ${alert.pct}% higher than usual this month</div>` : ''}</div>
+  ${dailyCard()}
   ${whoWhereCard()}
   ${haCard()}
   ${useSoonCard()}
@@ -3134,6 +3165,167 @@ function careDone(id) {
   const it = getItem(id); if (!it) return;
   const d = { ...it.data, last: TODAY, log: [...(it.data.log || []).filter(x => x !== TODAY), TODAY].slice(-20) };
   itemSave('care', d, it, `✓ ${d.name} · next ${niceDay(careNext(d), false).toLowerCase()}`); buzz();
+}
+
+// ---------- 🏆 daily: small everyday things that give points (same rules as mt_habits.py on the PC) ----------
+const HB_BONUS = 20, HB_WD = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], HB_PARTS = { m: '🌅 Morning', '': '☀️ Any time', e: '🌙 Evening' }, HB_STARTER = 8;
+// icon, name, points, who, part, every, n or days, times
+const HB_TPL = [['🪥', 'Brush teeth · morning', 5, 'each', 'm', 'd', 0, 1], ['🪥', 'Brush teeth · evening', 5, 'each', 'e', 'd', 0, 1],
+  ['🛏', 'Make the bed', 5, '', 'm', 'd', 0, 1], ['🍽', 'Do the dishes', 10, '', 'e', 'd', 0, 1], ['💧', 'Drink a glass of water', 2, 'each', '', 'd', 0, 6],
+  ['🧹', 'Vacuum', 25, '', '', 'n', 3, 1], ['🧺', 'Do the laundry', 20, '', '', 'n', 3, 1], ['🗑', 'Take out the trash', 10, '', '', 'n', 2, 1],
+  ['🚿', 'Shower', 5, 'each', '', 'd', 0, 1], ['💊', 'Vitamins', 5, 'each', 'm', 'd', 0, 1], ['🧴', 'Skin care', 5, 'each', 'e', 'd', 0, 1],
+  ['🏃', 'Exercise', 25, 'each', '', 'w', [0, 2, 4], 1], ['🚶', 'Go for a walk', 10, 'each', '', 'd', 0, 1], ['📖', 'Read a little', 10, 'each', 'e', 'd', 0, 1],
+  ['😴', 'In bed on time', 10, 'each', 'e', 'd', 0, 1], ['🍳', 'Cook', 15, '', '', 'd', 0, 1], ['🧽', 'Wipe the kitchen', 10, '', 'e', 'd', 0, 1],
+  ['🪣', 'Mop the floors', 30, '', '', 'n', 7, 1], ['🚽', 'Clean the bathroom', 35, '', '', 'n', 7, 1], ['🪶', 'Dust', 20, '', '', 'n', 7, 1],
+  ['👕', 'Fold or iron clothes', 15, '', '', 'n', 5, 1], ['🪴', 'Water the plants', 10, '', '', 'n', 4, 1], ['🛌', 'Change the sheets', 20, '', '', 'n', 14, 1]];
+const HB_TITLES = [[1, '🌱', 'Beginner'], [3, '🧽', 'Helper'], [5, '⭐', 'Star'], [8, '🚀', 'Pro'], [12, '🏅', 'Champion'], [16, '👑', 'Legend']];
+const HB_BADGES = [['first', '👣', 'First step', 'Tick your first thing'], ['s3', '🔥', 'Warm', '3 days in a row'], ['s7', '🔥', 'On fire', '7 days in a row'],
+  ['s30', '🌋', 'Unstoppable', '30 days in a row'], ['p1', '✨', 'Perfect day', 'Do all your own things in one day'], ['p10', '💎', 'Perfect ten', '10 perfect days'],
+  ['n50', '💪', 'Hard worker', '50 things done'], ['n250', '🦾', 'Machine', '250 things done'], ['big', '💯', 'Big day', '100 points in one day'],
+  ['win', '🏆', 'Winner', 'Win a week'], ['l5', '⭐', 'Star', 'Reach level 5'], ['l12', '🏅', 'Champion', 'Reach level 12']];
+let hbBack = 0, hbPop = '';   // hbBack: 0 = today, 1 = yesterday
+const hbInt = (v, d) => { const x = Math.trunc(N(v, NaN)); return isNaN(x) ? d : x; };
+const hbTimes = h => Math.max(hbInt(h.times, 1), 1), hbN = h => Math.max(hbInt(h.n, 1), 1);
+const hbWd = iso => (fromISO(iso).getDay() + 6) % 7, hbMonday = iso => addDays(iso, -hbWd(iso));
+const hbNew = t => ({ icon: t[0], name: t[1], pts: t[2], who: t[3], part: t[4], every: t[5], times: t[7], ...(t[5] === 'n' ? { n: t[6] } : {}), ...(t[5] === 'w' ? { days: t[6] } : {}) });
+const hbId = () => 'h' + newId().slice(-9);   // short, it is written in the log every day
+const hbLogId = (who, day) => `hl-${day.slice(0, 7)}-` + fold(who).replace(/[^a-z0-9]+/g, '-');
+function hbLogs() { const o = {}; for (const i of of('habitlog')) Object.assign(o[i.data.who || ''] = o[i.data.who || ''] || {}, i.data.done || {}); return o; }
+function hbEvery(h) {
+  const e = h.every || 'd', n = hbN(h);
+  const t = e === 'w' ? [...(h.days || [])].sort().map(i => HB_WD[i]).join(', ') || 'no days chosen' : e === 'n' && n > 1 ? n === 7 ? 'every week' : `every ${n} days` : 'every day';
+  return t + (hbTimes(h) > 1 ? ` · ${hbTimes(h)}×` : '');
+}
+function hbState(it, who, day, lg) {
+  const h = it.data, w = h.who || '';
+  if (w && w !== 'each' && w !== who) return null;
+  const ps = w ? [who] : Object.keys(lg), got = {};
+  for (const p of ps) got[p] = (((lg[p] || {})[day] || {})[it.id] || [0])[0];
+  const n = ps.reduce((a, p) => a + got[p], 0), need = hbTimes(h), e = h.every || 'd';
+  let due = true, next = day;
+  if (e === 'w') { const ds = h.days || []; due = ds.includes(hbWd(day)); next = [0, 1, 2, 3, 4, 5, 6, 7].map(k => addDays(day, k)).find(d => ds.includes(hbWd(d))) || ''; }
+  else if (e === 'n') {
+    let last = ''; for (const p of ps) for (const d in lg[p] || {}) if (d < day && d > last && lg[p][d][it.id]) last = d;
+    next = last ? addDays(last, hbN(h)) : day; due = next <= day;
+  }
+  return { n, need, done: n >= need, mine: got[who] || 0, by: ps.filter(p => got[p] && p !== who), due, next, late: e === 'n' && next < day && n < need };
+}
+function hbBoard(who, day, lg = hbLogs()) {
+  const now = [], later = [], o = { m: 0, '': 1, e: 2 };
+  for (const i of of('habit')) { const s = hbState(i, who, day, lg); if (s) (s.due || s.n ? now : later).push([i, s]); }
+  now.sort((a, b) => o[a[0].data.part || ''] - o[b[0].data.part || '']); later.sort((a, b) => (a[1].next || '9').localeCompare(b[1].next || '9'));
+  return [now, later];
+}
+const hbPts = (days, a = '', b = '9') => Object.entries(days).reduce((s, [d, x]) => d >= a && d <= b ? s + Object.values(x).reduce((t, v) => t + v[1], 0) : s, 0);
+function hbStats(lg, who) {
+  const days = lg[who] || {}, total = hbPts(days), mon = hbMonday(TODAY), keys = Object.keys(days).filter(d => Object.keys(days[d]).length).sort();
+  let level = 1, into = total; while (into >= 100 * level) into -= 100 * level++;
+  let streak = 0, d = days[TODAY] ? TODAY : addDays(TODAY, -1); while (days[d]) { streak++; d = addDays(d, -1); }
+  let best = 0, run = 0, prev = ''; for (const k of keys) { run = prev && addDays(prev, 1) === k ? run + 1 : 1; best = Math.max(best, run); prev = k; }
+  const done = keys.reduce((s, k) => s + Object.entries(days[k]).reduce((t, [h, v]) => h === '*' ? t : t + v[0], 0), 0);
+  const perfect = keys.filter(k => days[k]['*']).length, big = Math.max(0, ...keys.map(k => hbPts({ [k]: days[k] })));
+  const wk = {}; for (const p in lg) for (const k in lg[p]) { const m = hbMonday(k); if (m < mon) { wk[m] = wk[m] || {}; wk[m][p] = (wk[m][p] || 0) + hbPts({ [k]: lg[p][k] }); } }
+  const won = Object.values(wk).filter(s => (s[who] || 0) > Math.max(0, ...Object.keys(s).filter(p => p !== who).map(p => s[p]))).length;
+  const ok = { first: done >= 1, s3: best >= 3, s7: best >= 7, s30: best >= 30, p1: perfect >= 1, p10: perfect >= 10, n50: done >= 50, n250: done >= 250, big: big >= 100, win: won >= 1, l5: level >= 5, l12: level >= 12 };
+  return { total, level, into, need: 100 * level, title: HB_TITLES.filter(t => t[0] <= level).pop().slice(1), today: hbPts(days, TODAY, TODAY), week: hbPts(days, mon, TODAY),
+    lastWeek: hbPts(days, addDays(mon, -7), addDays(mon, -1)), streak, done, perfect, won, bars: HB_WD.map((_, k) => hbPts(days, addDays(mon, k), addDays(mon, k))), badges: HB_BADGES.filter(b => ok[b[0]]).map(b => b[0]) };
+}
+// one tap more; when it is complete, takes one of mine back. Returns {id, data, won, msg} or {no: why not}
+function hbTickData(uid, who, day) {
+  const it = getItem(uid), lid = hbLogId(who, day), lg = hbLogs(), s = hbState(it, who, day, lg);
+  if (s.done && !s.mine) return { no: `${s.by.join(' and ')} already did it` };
+  const old = getItem(lid), od = old ? old.data : { who, month: day.slice(0, 7), done: {} }, done = { ...od.done }, mine = done[day] = { ...done[day] };
+  const [n, p] = mine[uid] || [0, 0], had = (mine['*'] || [0, 0])[1]; delete mine['*'];
+  let won;
+  if (s.done) { won = -Math.round(p / n); if (n > 1) mine[uid] = [n - 1, p + won]; else delete mine[uid]; }
+  else { won = Math.max(hbInt(it.data.pts, 5), 0); mine[uid] = [n + 1, p + won]; }
+  lg[who] = { ...lg[who], [day]: mine };
+  const own = hbBoard(who, day, lg)[0].filter(([i]) => i.data.who), perfect = own.length >= 2 && own.every(([, x]) => x.done);
+  if (perfect) mine['*'] = [1, HB_BONUS];
+  won += (perfect ? HB_BONUS : 0) - had;
+  if (!Object.keys(mine).length) delete done[day];
+  const name = it.data.name, cheer = perfect && !had;
+  return { id: lid, old, data: { ...od, done }, won, cheer, msg: cheer ? `✨ Perfect day! +${won} points` : s.done ? `↶ ${name} taken back` : `✓ ${name} · +${won} points` };
+}
+function hbTick(uid, day = addDays(TODAY, -hbBack)) {
+  const me = $('person').value, a = hbStats(hbLogs(), me), r = hbTickData(uid, me, day);
+  if (r.no) return toast(r.no);
+  hbPop = r.won > 0 ? uid : ''; setTimeout(() => { hbPop = ''; }, 450);
+  behind(saveItem('habitlog', r.data, r.id));
+  const b = hbStats(hbLogs(), me), nb = HB_BADGES.find(x => b.badges.includes(x[0]) && !a.badges.includes(x[0]));
+  const up = b.level > a.level ? `🎉 Level ${b.level}! ${b.title.join(' ')}` : nb ? `${nb[1]} New badge: ${nb[2]}` : '';
+  toast(up ? `${up} · +${r.won}` : r.msg, true, r.old ? putBack(r.old) : () => delItem({ id: r.id }));
+  if (r.won > 0 && (up || r.cheer)) { hbParty(); buzz([30, 40, 60]); }
+}
+function hbParty() {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const box = document.createElement('div'); box.className = 'party';
+  box.innerHTML = Array.from({ length: 26 }, (_, i) => `<i style="left:${Math.random() * 100}%;background:${PERSON_COLORS[i % PERSON_COLORS.length]};animation-delay:${Math.random() * .35}s;--r:${Math.round(Math.random() * 720 - 360)}deg"></i>`).join('');
+  document.body.append(box); setTimeout(() => box.remove(), 2200);
+}
+function hbRace(st) {
+  const s = Object.entries(st).map(([p, v]) => [v.week, p]).sort((a, b) => b[0] - a[0]);
+  return s.length < 2 || !s[0][0] ? 'A new week: who gets the most points?' : s[0][0] > s[1][0] ? `${s[0][1]} leads by ${s[0][0] - s[1][0]} points` : 'It\'s a tie!';
+}
+function hbRow([it, s], later) {
+  const h = it.data, id = esc(it.id), other = s.done && !s.mine;
+  const sub = [h.who ? h.who === 'each' ? '' : h.who : s.by.length ? '✓ ' + s.by.join(', ') : '👥 either of us', later ? 'next ' + (s.next ? niceDay(s.next, false).toLowerCase() : '?') : s.late ? 'waiting since ' + niceDay(s.next, false).toLowerCase() : '', hbEvery(h)].filter(Boolean).join(' · ');
+  return `<div class="hb ${s.done ? 'done' : ''} ${hbPop === it.id ? 'pop' : ''}" onclick="hbTick('${id}')"><button class="hbt ${other ? 'oth' : ''}" style="--p:${Math.min(s.n / s.need, 1)}" aria-label="${s.done ? 'Take back' : 'Done'}">${s.done ? '✓' : s.need > 1 ? s.n + '/' + s.need : ''}</button>
+    <span class="ic">${esc(h.icon || '⭐')}</span><div class="t">${esc(h.name)}<small class="${s.late ? 'orange' : ''}">${esc(sub)}</small></div><b class="pt">+${Math.max(hbInt(h.pts, 5), 0)}</b>
+    <button class="hbm" aria-label="Change" onclick="event.stopPropagation();editHabit('${id}')">⋯</button></div>`;
+}
+function secDaily() {
+  const me = $('person').value, lg = hbLogs(), all = of('habit'), day = addDays(TODAY, -hbBack);
+  const have = new Set(all.map(i => fold(i.data.name))), ideas = HB_TPL.filter(t => !have.has(fold(t[1])));
+  const ideaCard = ideas.length ? `<div class="card"><label>💡 Ideas · tap to add</label><div class="chips">${ideas.map(t => `<button class="chip" onclick="hbAdd([${HB_TPL.indexOf(t)}])">${t[0]} ${esc(t[1])}<small> · +${t[2]}</small></button>`).join('')}</div></div>` : '';
+  if (!all.length) return `<div class="card hbhello"><div class="big">🏆</div><b>Small things, every day</b><p>Tick what you do, collect points, keep your streak and see who wins the week.</p>
+      <button class="hbgo" onclick="hbAdd([0,1,2,3,4,5,6,7])">Start with the basics</button><small>${HB_TPL.slice(0, HB_STARTER).map(t => t[0] + ' ' + esc(t[1])).join(' · ')}</small></div>
+    <div class="tools"><button onclick="editHabit()">＋ My own</button></div>` + ideaCard;
+  const st = Object.fromEntries(META.people.map(p => [p, hbStats(lg, p)])), [now, later] = hbBoard(me, day, lg), done = now.filter(x => x[1].done).length;
+  const max = Math.max(1, ...Object.values(st).flatMap(s => s.bars)), lw = META.people.map(p => [st[p].lastWeek, p]).sort((a, b) => b[0] - a[0]);
+  const score = `<div class="card"><div class="hbs">${META.people.map(p => { const s = st[p]; return `<div class="hbp ${p === me ? 'me' : ''}" style="--pc:${personColor(p)}">
+      <div class="h">${avatar(p)}<div><b>${esc(p)}</b><small>${s.title[0]} Level ${s.level}</small></div></div>
+      <div class="hbx"><span style="width:${Math.round(100 * s.into / s.need)}%"></span></div><small>${s.title[1]} · ${s.need - s.into} to level ${s.level + 1}</small>
+      <div class="n"><div><b>${s.today}</b><small>today</small></div><div><b>${s.week}</b><small>week</small></div><div><b>🔥 ${s.streak}</b><small>day${s.streak === 1 ? '' : 's'}</small></div></div></div>`; }).join('')}</div>
+    <div class="hbw">${HB_WD.map((w, k) => `<div class="${k === hbWd(TODAY) ? 'on' : ''}"><div class="b">${META.people.map(p => `<i style="--pc:${personColor(p)};height:${st[p].bars[k] ? Math.max(6, Math.round(100 * st[p].bars[k] / max)) : 0}%" title="${esc(p)}: ${st[p].bars[k]}"></i>`).join('')}</div><small>${w}</small></div>`).join('')}</div>
+    <div class="hbr">🏁 ${esc(hbRace(st))}${lw[0] && lw[0][0] ? `<small>Last week: ${lw[1] && lw[1][0] === lw[0][0] ? 'a tie' : '🏆 ' + esc(lw[0][1])} · ${lw.map(x => x[0]).join(' to ')}</small>` : ''}</div></div>`;
+  const list = Object.entries(HB_PARTS).sort((a, b) => 'm_e'.indexOf(a[0] || '_') - 'm_e'.indexOf(b[0] || '_')).map(([k, t]) => { const xs = now.filter(([i]) => (i.data.part || '') === k);
+    return xs.length ? `<div class="hbg">${t}</div>${xs.map(x => hbRow(x)).join('')}` : ''; }).join('');
+  const mine = new Set(st[me] ? st[me].badges : []);
+  return `<div class="card"><div class="hbd"><div class="segment"><button class="${hbBack ? '' : 'on'}" onclick="hbBack=0;renderMore()">Today</button><button class="${hbBack ? 'on' : ''}" onclick="hbBack=1;renderMore()">Yesterday</button></div>
+      <b>${now.length && done === now.length ? '🎉 All done' : `${done} of ${now.length} done`}</b></div>
+    <div class="hbx big"><span style="width:${now.length ? Math.round(100 * done / now.length) : 0}%"></span></div>${list || '<div class="empty">Nothing for this day.</div>'}
+    ${later.length ? `<details ${localStorage.mtHbLater ? 'open' : ''} ontoggle="this.open?localStorage.mtHbLater=1:delete localStorage.mtHbLater"><summary class="muted">Not today (${later.length}) · tap if you did it anyway</summary>${later.map(x => hbRow(x, true)).join('')}</details>` : ''}
+    <div class="tools"><button onclick="editHabit()">＋ My own</button></div></div>
+  ${score}
+  <div class="card"><label>🏅 ${esc(me)}'s badges · ${mine.size} of ${HB_BADGES.length}</label><div class="hbb">${HB_BADGES.map(b => `<div class="${mine.has(b[0]) ? 'got' : ''}"><span>${b[1]}</span><b>${b[2]}</b><small>${b[3]}</small></div>`).join('')}</div></div>` + ideaCard;
+}
+function hbAdd(ix) {
+  const ids = ix.map(i => { const id = hbId(); behind(saveItem('habit', hbNew(HB_TPL[i]), id)); return id; });
+  toast(ix.length > 1 ? `✓ ${ix.length} things added` : `✓ ${HB_TPL[ix[0]][1]} added`, true, () => Promise.all(ids.map(id => delItem({ id }))));
+}
+function editHabit(id) {
+  const it = id ? getItem(id) : null, vals = it ? { n: 3, days: [], times: 1, ...it.data } : { icon: '⭐', pts: 10, who: 'each', every: 'd', n: 3, days: [], times: 1 };
+  openSheet({ title: it ? 'Change' : 'New daily thing', values: vals,
+    note: 'Your own things count for ✨ Perfect day (+20). Points you already have stay as they are when you change this.',
+    fields: [['name', 'What', 'text'], ['icon', 'Icon', 'emoji', [...new Set([vals.icon, '⭐', ...HB_TPL.map(t => t[0]), '🐶', '🐱', '🎸', '💻', '🙏', '🧘', '🥗', '🚭'])]],
+      ['pts', 'Points', 'num'], ['who', 'Who', 'choice', { each: 'Both of us, each our own', '': 'Whoever does it gets the points', ...Object.fromEntries(META.people.map(p => [p, 'Only ' + p])) }],
+      ['every', 'How often', 'choice', { d: 'Every day', w: 'On chosen weekdays', n: 'Every few days' }], ['days', 'Weekdays (for "chosen weekdays")', 'days'], ['n', 'Every how many days (for "every few days")', 'num'],
+      ['times', 'Times a day', 'num'], ['part', 'When', 'choice', { '': 'Any time', m: 'Morning', e: 'Evening' }]],
+    onSave: out => {
+      if (!out.name) return toast('What is it?', false), false;
+      if (out.every === 'w' && !out.days.length) return toast('Choose at least one weekday', false), false;
+      const d = { ...(it ? it.data : {}), ...out, pts: Math.max(hbInt(out.pts, 5), 0), n: hbN(out), times: Math.min(hbTimes(out), 30) };
+      itemSave('habit', d, it || { id: hbId(), isNewPlan: true }, `✓ ${d.name} · +${d.pts} points, ${hbEvery(d)}`);
+    }, onDelete: it ? () => itemDelete(it) : null });
+}
+function dailyCard() {   // on Today
+  if (!of('habit').length) return '';
+  const me = $('person').value, lg = hbLogs(), [now] = hbBoard(me, TODAY, lg), left = now.filter(x => !x[1].done), s = hbStats(lg, me);
+  if (!now.length) return '';
+  return `<div class="card"><label>🏆 Daily <a href="#" style="float:right;color:#facc15;text-decoration:none" onclick="openSec('daily');return false">${s.today} points today${s.streak ? ' · 🔥 ' + s.streak : ''}</a></label>
+    <div class="hbx big" style="margin-top:0"><span style="width:${Math.round(100 * (now.length - left.length) / now.length)}%"></span></div>
+    ${left.length ? `<div class="chips">${left.map(([i, x]) => `<button class="chip" onclick="hbTick('${esc(i.id)}', TODAY)">${esc(i.data.icon || '⭐')} ${esc(i.data.name)}${x.need > 1 ? `<small> ${x.n}/${x.need}</small>` : ''}</button>`).join('')}</div>` : '<div class="empty">All done for today 🎉</div>'}</div>`;
 }
 
 // ---------- 🩺 health: appointments, check-ups, medicine ----------
