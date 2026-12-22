@@ -24,3 +24,17 @@ self.addEventListener('fetch', e => {
     }
   })());
 });
+// Reminders sent by the cloud: shown even when the app is closed. A tap opens the right screen.
+self.addEventListener('push', e => {
+  let m = {}; try { m = e.data.json(); } catch (_) { /* show something anyway */ }
+  e.waitUntil(self.registration.showNotification(m.title || 'Home', { body: m.body || '', tag: m.tag || 'home', renotify: true, icon: 'icon-192.png', data: { go: m.go || 'today' } }));
+});
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  const go = (e.notification.data || {}).go || 'today';
+  e.waitUntil((async () => {
+    const open = (await self.clients.matchAll({ type: 'window', includeUncontrolled: true })).find(c => c.url.startsWith(self.registration.scope));
+    if (open) { open.postMessage({ go }); return open.focus(); }
+    return self.clients.openWindow('./?go=' + go);
+  })());
+});
