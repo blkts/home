@@ -343,18 +343,22 @@
   #tabs button.qa span { background:rgba(255,255,255,.05); } #tabs button.qa:active span { transform:scale(.9); background:#3b82f633; }
   #tabs button.qa em { color:#c3ccd6; }
   #tabs button:active span { background:#ffffff14; }
-  /* top bar: every part of the app, one tap away (scrolls sideways) */
-  #appbar { position:sticky; top:0; z-index:6; display:grid; grid-template-columns:repeat(6, 1fr); gap:5px;
-            margin:0 -14px 10px; padding:calc(8px + env(safe-area-inset-top)) 10px 8px; background:var(--bg); border-bottom:1px solid var(--line); }
-  #appbar button { position:relative; display:flex; flex-direction:column; align-items:center; gap:1px; min-width:0;
-                   background:var(--card); border:1px solid var(--line); border-radius:12px; padding:5px 1px 4px; color:var(--muted);
-                   font-size:10px; letter-spacing:-.2px; white-space:nowrap; overflow:visible; }
-  #appbar button span { font-size:19px; line-height:22px; }
-  #appbar button.on { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:700; }
-  #appbar button:active { transform:scale(.94); }
-  #appbar button i { position:absolute; top:-4px; right:-3px; font-style:normal; background:var(--red); color:#fff; border-radius:9px;
-                     font-size:10px; font-weight:700; min-width:16px; height:16px; line-height:16px; padding:0 4px; letter-spacing:0; }
-  #appbar button i.blue { background:var(--accent); } #appbar button.on i { background:#fff; color:var(--accent); }
+  /* top bar: one row you swipe sideways, the same height all the time; ▦ All (always on the right) shows every app */
+  #appbar { position:sticky; top:0; z-index:6; display:flex; align-items:stretch; margin:0 -14px 10px; padding:calc(8px + env(safe-area-inset-top)) 10px 8px 0;
+            background:#0b1016; border-bottom:1px solid rgba(255,255,255,.07); isolation:isolate; box-shadow:0 8px 20px -14px #000; }
+  #appStrip { position:relative; flex:1; min-width:0; display:flex; gap:6px; overflow-x:auto; overscroll-behavior-x:contain; scrollbar-width:none; padding:5px 14px 0 10px; margin-top:-5px;
+              -webkit-mask-image:linear-gradient(90deg, #000 calc(100% - 22px), transparent); mask-image:linear-gradient(90deg, #000 calc(100% - 22px), transparent); }
+  #appStrip::-webkit-scrollbar { display:none; }
+  .appbtn { --c:#4f8cff; position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; min-width:0; color:#b4c0cc; white-space:nowrap;
+            background:linear-gradient(180deg, rgba(255,255,255,.045), rgba(255,255,255,.02)); border:1px solid rgba(255,255,255,.06); border-radius:14px; font-weight:500; transition:background .15s, transform .1s; }
+  .appbtn:active { transform:scale(.94); }
+  .appbtn.on { background:linear-gradient(160deg, var(--c), color-mix(in srgb, var(--c) 55%, #000)); border-color:transparent; color:#fff; font-weight:700; }
+  .appbtn i { position:absolute; top:-4px; right:-3px; font-style:normal; background:var(--red); color:#fff; border-radius:9px; font-size:10px; font-weight:700; min-width:16px; height:16px; line-height:16px; padding:0 4px; }
+  .appbtn i.blue { background:var(--accent); } .appbtn.on i { background:#fff; color:#111; }
+  #appbar .appbtn { flex:0 0 62px; height:50px; padding:0 2px; font-size:10.5px; letter-spacing:-.2px; } #appbar .appbtn span { font-size:20px; line-height:23px; }
+  #appbar .appbtn.all { flex-basis:50px; background:rgba(255,255,255,.09); color:var(--text); }
+  #appGrid { display:grid; grid-template-columns:repeat(4, 1fr); gap:9px; margin-top:14px; }
+  #appGrid .appbtn { height:74px; padding:0 2px; font-size:11.5px; } #appGrid .appbtn span { font-size:27px; line-height:32px; }
   #tabs button, button, .chip, .irow, .tile { touch-action:manipulation; -webkit-tap-highlight-color:transparent; }
   #tabs b { position:absolute; top:-3px; left:calc(50% + 9px); background:var(--red); color:#fff; font-size:10.5px; font-style:normal;
             border-radius:10px; padding:1px 5px; min-width:17px; line-height:15px; border:2px solid #10151b; }
@@ -416,20 +420,6 @@
   /* views slide in softly */
   section:not(.hidden), #secBody { animation:viewIn .18s ease-out; }
   @keyframes viewIn { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:none; } }
-  /* top bar: each app has its own colour */
-  #appbar { background:#0b1016; border-bottom-color:rgba(255,255,255,.07); isolation:isolate;
-            box-shadow:0 8px 20px -14px #000; }
-  #appbar button { --c:#4f8cff; background:linear-gradient(180deg, rgba(255,255,255,.045), rgba(255,255,255,.02));
-                   border-color:rgba(255,255,255,.06); transition:background .15s, transform .1s; }
-  #appbar button { color:#b4c0cc; font-size:10px; font-weight:500; letter-spacing:-.3px; }
-  #appbar button span { filter:none; }
-  #appbar button.on { background:linear-gradient(160deg, var(--c), color-mix(in srgb, var(--c) 55%, #000));
-                      border-color:transparent; box-shadow:0 6px 16px -8px var(--c); }
-  /* scrolled down: the top bar becomes one thin row you can swipe */
-  #appbar.mini { display:flex; overflow-x:auto; scrollbar-width:none; padding-bottom:6px; padding-top:calc(6px + env(safe-area-inset-top)); }
-  #appbar.mini::-webkit-scrollbar { display:none; }
-  #appbar.mini button { flex:0 0 46px; height:38px; padding:0; justify-content:center; font-size:0; }
-  #appbar.mini button span { font-size:20px; } #appbar.mini button i { top:-2px; right:-1px; }
   .stats { gap:7px; } .stats > div { min-width:0; } .stats b { font-size:clamp(13px, 4.1vw, 16px); overflow:hidden; text-overflow:ellipsis; display:block; }
   .irow .rc { display:flex; flex-direction:column; align-items:flex-end; gap:6px; flex:none; }
   #planBox:not(:empty), #budgetBox:not(:empty) { margin-top:4px; }
@@ -466,7 +456,7 @@
 </div>
 
 <div id="app" class="wrap hidden">
-  <nav id="appbar"></nav>
+  <nav id="appbar"><div id="appStrip"></div><button class="appbtn all" onclick="openApps()" aria-label="All apps"><span>▦</span>All</button></nav>
   <header>
     <div><h1 id="pageTitle">💰 Expenses</h1><small id="dateLine"></small></div>
     <div class="hbtns"><button class="notebtn" onclick="openFind()" title="Find anything" aria-label="Find anything">🔍</button><button class="notebtn" onclick="quickNote()" aria-label="Write a note" title="Write a note: bug, idea, improvement">📝</button>
@@ -608,6 +598,8 @@
   </div>
 </div>
 
+<div id="appSheet" class="sheet hidden" onclick="if (event.target === this) closeApps()"><div class="card">
+  <b style="font-size:18px">All apps</b><div id="appGrid" onclick="if (event.target !== this) closeApps()"></div></div></div>
 <div id="findSheet" class="sheet hidden" onclick="if (event.target === this) closeFind()"><div class="card">
   <input id="findText" type="search" placeholder="Find a task, bill, recipe, light…" autocomplete="off" enterkeyhint="go" oninput="drawFind()" onkeydown="if (event.key === 'Enter' && FOUND[0]) pickFind(0)">
   <div id="findList"></div></div></div>
@@ -844,18 +836,18 @@ function showTab(t) {
   if (t === 'today') renderToday();
   if (t === 'todo' && DATA) try { renderTaskLinked(); } catch (e) {}
   if (t === 'money' && moneyStale) renderMoney();
-  renderAppBar(true);
-  window.scrollTo(0, 0); shrinkAppBar();
+  renderAppBar();
+  window.scrollTo(0, 0);
 }
 // the top bar: main tabs, then every section, then the report
 const APP_COLORS = { cal: '#8b5cf6', care: '#0ea5e9', health: '#ef4444', today: '#f59e0b', money: '#22c55e', todo: '#3b82f6', shop: '#06b6d4', plan: '#a16207', bills: '#6366f1', meals: '#f97316',
   goals: '#ef4444', pantry: '#d97706', car: '#0ea5e9', meters: '#14b8a6', birthdays: '#ec4899', series: '#e11d48', notes: '#8b5cf6', report: '#64748b' };
-let appBarHTML = '';
-function renderAppBar(scroll) {
+let appBarHTML = '', appBarCur = '';
+function renderAppBar() {
   const cur = localStorage.mtTab === 'more' ? 'sec:' + moreSec : localStorage.mtTab;
   const badge = (id, cls = '') => { const b = $(id); return b && !b.classList.contains('hidden') && b.textContent ? `<i class="${cls}">${esc(b.textContent)}</i>` : ''; };
   const openNotes = of('note').filter(n => n.data.status !== 'done').length, answered = of('note').filter(n => n.data.reply && !n.data.seen).length;
-  const btn = (key, icon, label, click, b = '') => `<button class="${key === cur ? 'on' : ''}" style="--c:${APP_COLORS[key.replace('sec:', '')] || '#4f8cff'}" onclick="goScreen('${key}', () => ${click})"><span>${icon}</span>${label}${b}</button>`;
+  const btn = (key, icon, label, click, b = '') => `<button class="appbtn ${key === cur ? 'on' : ''}" style="--c:${APP_COLORS[key.replace('sec:', '')] || '#4f8cff'}" onclick="goScreen('${key}', () => ${click})"><span>${icon}</span>${label}${b}</button>`;
   const html = btn('today', '☀️', 'Today', "showTab('today')", badge('badgeToday'))
     + btn('money', '💰', 'Expenses', "showTab('money')") + btn('todo', '✅', 'Tasks', "showTab('todo')", badge('badgeTodo'))
     + btn('shop', '🛒', 'Shopping', "showTab('shop')", badge('badgeShop', 'blue'))
@@ -863,23 +855,14 @@ function renderAppBar(scroll) {
         k === 'notes' && (answered || openNotes) ? `<i class="${answered ? '' : 'blue'}">${answered || openNotes}</i>`
         : k === 'series' && newShows() ? `<i>${newShows()}</i>` : '')).join('')
     + btn('report', '📊', 'Report', 'openReport()');
-  if (html !== appBarHTML) { appBarHTML = html; $('appbar').innerHTML = html; }   // only touch the page when something changed
-  if (scroll) centerAppBar();
+  if (html !== appBarHTML) { appBarHTML = html; $('appStrip').innerHTML = html; $('appGrid').innerHTML = html; }   // only touch the page when something changed
+  if (appBarCur !== cur) { centerAppBar(!!appBarCur); appBarCur = cur; }
 }
-function centerAppBar() {
-  const bar = $('appbar'), on = bar.querySelector('.on');
-  if (bar.classList.contains('mini') && on) bar.scrollLeft = on.offsetLeft - bar.clientWidth / 2 + on.offsetWidth / 2;
+function centerAppBar(smooth) {   // the open app stays in sight
+  const bar = $('appStrip'), on = bar.querySelector('.on');
+  if (on) bar.scrollTo({ left: on.offsetLeft - bar.clientWidth / 2 + on.offsetWidth / 2, behavior: smooth ? 'smooth' : 'auto' });
 }
-// Scrolled down: the bar takes one thin row. The space below it grows by the same amount, so the page does not jump.
-let barMini = false;
-function shrinkAppBar() {
-  const mini = scrollY > (barMini ? 40 : 90); if (mini === barMini) return;
-  const bar = $('appbar'), h = bar.offsetHeight;
-  barMini = mini; bar.style.marginBottom = '';
-  bar.classList.toggle('mini', mini);
-  if (mini) { bar.style.marginBottom = 10 + h - bar.offsetHeight + 'px'; centerAppBar(); }
-}
-addEventListener('scroll', shrinkAppBar, { passive: true });
+const openApps = () => $('appSheet').classList.remove('hidden'), closeApps = () => $('appSheet').classList.add('hidden');
 
 // =============================== 🔍 FIND ANYTHING ===============================
 let FOUND = [];
@@ -1794,7 +1777,7 @@ function renderMore() {
   if ($('view-more').classList.contains('hidden') || !sec) return renderAppBar();
   const [k, i, t] = sec;
   $('pageTitle').textContent = i + ' ' + t;
-  renderAppBar(true);
+  renderAppBar();
   $('secBody').innerHTML = { notes: secNotes, plan: secPlan, bills: secBills, meals: secMeals, goals: secGoals, meters: secMeters, car: secCar, birthdays: secBirthdays, pantry: secPantry, series: secSeries, cal: secCal, care: secCare, health: secHealth }[k]();
   if (k === 'series') checkShows();
 }
