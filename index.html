@@ -2363,7 +2363,8 @@ async function tvGet(path, tries = 3) {
 const tvFetch = id => tvGet(`/shows/${id}?embed[]=nextepisode&embed[]=seasons`).then(tvData);
 async function checkShows(force) {   // once a day per phone (or when you tap 🔄): new seasons, next episodes
   if (tvChecking || !DATA || (!force && localStorage.mtTvChecked === TODAY && !of('show').some(it => it.data.tvmaze && !('genres' in it.data)))) return;
-  const shows = of('show').filter(it => it.data.tvmaze);
+  // finished series that are over do not get new seasons: only the 🔄 button asks about them too
+  const shows = of('show').filter(it => it.data.tvmaze && (force || !(it.data.state === 'done' && it.data.status === 'Ended')));
   if (!shows.length) return force && toast('Add a series first', false);
   tvChecking = true; let changed = 0, failed = 0;
   if (force) toast('🔄 Checking ' + shows.length + ' series…');
@@ -2374,7 +2375,7 @@ async function checkShows(force) {   // once a day per phone (or when you tap �
       const { name, ...rest } = fresh, nd = { ...now.data, ...rest }, strip = o => JSON.stringify({ ...o, checked: '' });
       if (strip(nd) !== strip(now.data)) { changed++; await saveItem('show', nd, it.id); }
     } catch (e) { failed++; }
-    await new Promise(ok => setTimeout(ok, 350));   // TVmaze allows ~20 requests in 10 seconds
+    await new Promise(ok => setTimeout(ok, shows.length > 15 ? 500 : 350));   // TVmaze allows ~20 requests in 10 seconds
   }
   tvChecking = false;
   if (!failed) localStorage.mtTvChecked = TODAY;
