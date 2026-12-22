@@ -1,6 +1,6 @@
 // Home phone app: lets the page open with no signal. Always tries the internet first (so updates arrive at once),
 // and uses the saved copy only when there is no connection or it takes more than 4 seconds.
-const CACHE = 'home-v1';
+const CACHE = 'home-v2';
 const FILES = ['./', './manifest.json', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener('activate', e => e.waitUntil(
