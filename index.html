@@ -350,7 +350,7 @@
   /* top bar: every app in two rows of icons, always the same size (no swiping) */
   #appbar { position:sticky; top:0; z-index:6; margin:0 -14px 10px; padding:calc(7px + env(safe-area-inset-top)) 8px 7px;
             background:#0b1016; border-bottom:1px solid rgba(255,255,255,.07); isolation:isolate; box-shadow:0 8px 20px -14px #000; }
-  #appStrip { display:grid; grid-template-columns:repeat(9, 1fr); gap:5px; }
+  #appStrip { display:grid; grid-template-columns:repeat(var(--n, 9), 1fr); gap:5px; }
   .appbtn { --c:#4f8cff; position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; min-width:0; color:#b4c0cc; white-space:nowrap;
             background:linear-gradient(180deg, rgba(255,255,255,.045), rgba(255,255,255,.02)); border:1px solid rgba(255,255,255,.06); border-radius:14px; font-weight:500; transition:background .15s, transform .1s; }
   .appbtn:active { transform:scale(.94); }
@@ -423,6 +423,11 @@
   .irow .rc { display:flex; flex-direction:column; align-items:flex-end; gap:6px; flex:none; }
   #planBox:not(:empty), #budgetBox:not(:empty) { margin-top:4px; }
   #view-money .more { display:block; text-align:left; font-weight:600; }
+  .setapps { display:grid; grid-template-columns:repeat(4, 1fr); gap:8px; }
+  .setapps button { display:flex; flex-direction:column; align-items:center; gap:3px; min-width:0; background:var(--field); border:1px solid var(--line); border-radius:12px; padding:9px 2px 7px; color:var(--text); font-size:12px; }
+  .setapps button span { font-size:22px; } .setapps button.off { opacity:.38; border-style:dashed; } .setapps button.off span { filter:grayscale(1); }
+  .setrow { display:flex; align-items:center; gap:10px; margin:4px 0 10px; } .setrow .chk { flex:1; margin:0; } .sheet .setrow input[type=time] { width:auto; margin:0; }
+  .sprev { font-size:14px; margin-top:8px; display:flex; flex-wrap:wrap; gap:6px; align-items:center; } .sprev span { background:var(--raise); border-radius:9px; padding:4px 8px; } .sprev em { color:var(--orange); font-style:normal; font-size:13px; }
   .hbtns { display:flex; gap:8px; align-items:center; }
   /* find anything */
   #findSheet { align-items:flex-start; } #findSheet .card { border-radius:0 0 20px 20px; padding:calc(14px + env(safe-area-inset-top)) 14px 14px; max-height:80vh; }
@@ -487,7 +492,7 @@
   <nav id="appbar"><div id="appStrip"></div></nav>
   <header>
     <div><h1 id="pageTitle">💰 Expenses</h1><small id="dateLine"></small></div>
-    <div class="hbtns"><button class="notebtn" onclick="openFind()" title="Find anything" aria-label="Find anything">🔍</button><button class="notebtn" onclick="quickNote()" aria-label="Write a note" title="Write a note: bug, idea, improvement">📝</button>
+    <div class="hbtns"><button class="notebtn" onclick="openFind()" title="Find anything" aria-label="Find anything">🔍</button><button class="notebtn" onclick="quickNote()" aria-label="Write a note" title="Write a note: bug, idea, improvement">📝</button><button class="notebtn" onclick="openSettings()" title="Settings: reminders and apps" aria-label="Settings">⚙️</button>
     <select id="person" class="hidden" onchange="setPerson(this.value)"></select></div>
   </header>
   <div id="offline" class="hidden">Offline: showing saved data</div>
@@ -631,6 +636,8 @@
   <div id="findList"></div></div></div>
 <div id="menuSheet" class="sheet hidden" onclick="if (event.target === this) closeMenu()"><div class="card menu">
   <div class="mgrab"></div><div class="tiles" id="menuTiles"></div></div></div>
+<div id="setSheet" class="sheet hidden" onclick="if (event.target === this) closeSettings()"><div class="card"><div class="mgrab"></div><div id="setBody"></div>
+  <div class="btnrow"><button class="b-main" onclick="closeSettings()">Done</button></div></div></div>
 <div id="cook" class="cook hidden"><div class="wrap" id="cookBody"></div></div>
 <div id="iSheet" class="sheet hidden" onclick="if (event.target === this) closeISheet()">
   <div class="card">
@@ -820,6 +827,7 @@ function apply(d) {
   const dt = fromISO(TODAY);
   $('dateLine').textContent = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][dt.getDay()] + ', ' + dt.getDate() + ' ' + MON[dt.getMonth()];
   renderMoney(); renderTasks(); renderMore(); renderToday();
+  if (firstTime) setTimeout(remindCheck, 3000);
   if (firstTime) setTimeout(() => checkShows(), 4000);   // new seasons: once a day, in the background
 }
 
@@ -878,11 +886,114 @@ function renderAppBar() {
   const html = btn('today', '☀️', 'Today', "showTab('today')", badge('badgeToday'))
     + btn('money', '💰', 'Expenses', "showTab('money')") + btn('todo', '✅', 'Tasks', "showTab('todo')", badge('badgeTodo'))
     + btn('shop', '🛒', 'Shopping', "showTab('shop')", badge('badgeShop', 'blue'))
-    + SECTIONS.map(([k, i, , short]) => btn('sec:' + k, i, short, `openSec('${k}')`,
+    + SECTIONS.filter(x => !isHidden(x[0])).map(([k, i, , short]) => btn('sec:' + k, i, short, `openSec('${k}')`,
         k === 'notes' && (answered || openNotes) ? `<i class="${answered ? '' : 'blue'}">${answered || openNotes}</i>`
         : k === 'series' && newShows() ? `<i>${newShows()}</i>` : '')).join('')
-    + btn('report', '📊', 'Report', 'openReport()');
-  if (html !== appBarHTML) { appBarHTML = html; $('appStrip').innerHTML = html; }   // only touch the page when something changed
+    + (isHidden('report') ? '' : btn('report', '📊', 'Report', 'openReport()'));
+  if (html !== appBarHTML) { appBarHTML = html; $('appStrip').innerHTML = html; $('appStrip').style.setProperty('--n', Math.max(5, Math.ceil($('appStrip').children.length / 2))); }   // only touch the page when something changed
+}
+
+// =============================== ⚙️ SETTINGS OF THIS PHONE: reminders, and which apps are on top ===============================
+let HIDDEN = new Set((localStorage.mtHidden || '').split(',').filter(Boolean));
+const isHidden = k => HIDDEN.has(k);
+const APP_KINDS = { daily: ['habit'], cal: ['event'], bills: ['bill'], meals: ['meal', 'recipe'], goals: ['goal'], car: ['car'], meters: ['meter'], care: ['care'], health: ['health'], birthdays: ['birthday'], series: ['show'] };
+const emptyApps = () => Object.keys(APP_KINDS).filter(k => !APP_KINDS[k].some(x => of(x).length));
+function setHidden(list) { HIDDEN = new Set(list); localStorage.mtHidden = [...HIDDEN].join(','); renderAppBar(); renderToday(); drawSettings(); }
+function toggleApp(k) { const h = new Set(HIDDEN); if (!h.delete(k)) h.add(k); buzz(); setHidden(h); }
+function openSettings() { $('setSheet').classList.remove('hidden'); drawSettings(); }
+function closeSettings() { $('setSheet').classList.add('hidden'); }
+function drawSettings() {
+  if ($('setSheet').classList.contains('hidden')) return;
+  const empty = emptyApps().filter(k => !isHidden(k));
+  $('setBody').innerHTML = `<label>🔔 Reminders on this phone</label>${remindHTML()}
+    <label style="margin-top:18px">🧩 Apps at the top · tap to hide or show</label>
+    <div class="setapps">${SECTIONS.map(([k, i, , short]) => [k, i, short]).concat([['report', '📊', 'Report']]).map(([k, i, n]) =>
+      `<button class="${isHidden(k) ? 'off' : ''}" aria-pressed="${!isHidden(k)}" onclick="toggleApp('${k}')"><span>${i}</span>${n}</button>`).join('')}</div>
+    <div class="tools">${empty.length ? `<button onclick="setHidden([...HIDDEN, ...emptyApps()])">Hide the ${empty.length} empty one${empty.length > 1 ? 's' : ''}</button>` : ''}${HIDDEN.size ? '<button onclick="setHidden([])">Show everything</button>' : ''}</div>
+    <div class="hint" style="margin:10px 0 12px">Only on this phone. Nothing is deleted, and 🔍 still finds hidden apps.</div>`;
+}
+
+// ----- reminders: the cloud sends them (cloud/remind), so they arrive with the page closed and the PC off
+const REMIND_API = CLOUD_API.replace(/money$/, 'remind');
+let RM = {}; try { RM = JSON.parse(localStorage.mtRemind || '{}'); } catch (e) {}
+let rmBusy = false;
+const rmStore = () => { localStorage.mtRemind = JSON.stringify(RM); };
+const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+async function rmApi(body) {
+  let r;
+  try { r = await fetch(REMIND_API, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-family-key': localStorage.mtKey || '' }, body: JSON.stringify(body) }); }
+  catch (e) { throw new Error('No internet connection'); }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || 'Something went wrong');
+  return j;
+}
+function remindHTML() {
+  const hint = t => `<div class="hint" style="margin:0">${t}</div>`;
+  if (!IS_CLOUD) return hint('Reminders work when you open the app from the internet (scan the ☁️ QR code on the PC), not from the PC on home Wi-Fi.');
+  if (!('PushManager' in window) || !('Notification' in window) || !('serviceWorker' in navigator))
+    return hint(isIOS ? 'On an iPhone, put the app on the Home Screen first: tap Share → <b>Add to Home Screen</b>, open Home from there, then come back here. It needs iOS 16.4 or newer.' : 'This browser can’t show reminders. Open the page in Chrome.');
+  if (Notification.permission === 'denied') return hint('Notifications are blocked for this page. Allow them in the phone’s settings for this app or browser (Notifications), then open this again.');
+  if (!RM.on) return hint('A list of today’s tasks, bills, birthdays and plans in the morning, plus meals and plans at their time. They arrive even with the app closed and the PC off.')
+    + `<div class="tools"><button class="b-main" ${rmBusy ? 'disabled' : ''} onclick="remindOn()">${rmBusy ? 'Turning on…' : '🔔 Turn on'}</button></div>`;
+  const chk = (k, t) => `<label class="chk"><input type="checkbox" ${RM[k] !== false ? 'checked' : ''} onchange="remindSet('${k}', this.checked)"> ${t}</label>`;
+  return `<div class="chips" style="margin-bottom:10px">${META.people.map(p => `<button class="chip ${p === RM.person ? 'on' : ''}" onclick="remindSet('person', '${esc(p)}')">${p === RM.person ? 'For ' : ''}${esc(p)}</button>`).join('')}</div>
+    <div class="setrow">${chk('day', '☀️ Today’s list at')}<input type="time" aria-label="Time of the daily list" value="${esc(RM.at || '09:00')}" onchange="remindSet('at', this.value)"></div>
+    ${chk('meals', '🍽 Meals, when their time starts')}${chk('plans', '📆 Plans and appointments, one hour before')}
+    <div class="tools"><button onclick="remindTest()">Send a test</button><button onclick="remindOff()">Turn off</button></div>`;
+}
+const rmPrefs = () => ({ day: RM.day !== false, meals: RM.meals !== false, plans: RM.plans !== false, at: RM.at || '09:00' });
+async function remindSync() {   // makes sure the cloud knows this phone and what it wants
+  const reg = await navigator.serviceWorker.ready;
+  let sub = await reg.pushManager.getSubscription();
+  if (!sub) {
+    const k = (await rmApi({ op: 'key' })).key.replace(/-/g, '+').replace(/_/g, '/');
+    sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: Uint8Array.from(atob(k), c => c.charCodeAt(0)) });
+  }
+  const j = sub.toJSON();
+  if (RM.endpoint && RM.endpoint !== j.endpoint) rmApi({ op: 'off', endpoint: RM.endpoint }).catch(() => {});
+  await rmApi({ op: 'on', endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, person: RM.person, prefs: rmPrefs() });
+  RM.endpoint = j.endpoint; RM.synced = toISO(new Date()); rmStore();
+}
+async function remindOn() {
+  if (rmBusy) return;
+  const ask = Notification.requestPermission();   // must come straight from the tap (iPhone)
+  rmBusy = true; drawSettings();
+  try {
+    if (await ask !== 'granted') throw new Error('Notifications were not allowed');
+    RM.person = META.people.includes(RM.person) ? RM.person : $('person').value;
+    await remindSync(); RM.on = true; rmStore();
+    toast(`🔔 Reminders are on for ${RM.person}`);
+  } catch (e) { toast(e.message, false); }
+  rmBusy = false; drawSettings();
+}
+let rmTimer = 0;
+function remindSet(k, v) {
+  if (k === 'at' && !v) return;
+  RM[k] = v; rmStore(); if (k === 'person') drawSettings();
+  clearTimeout(rmTimer); rmTimer = setTimeout(() => remindSync().then(() => toast('✓ Saved')).catch(e => { RM.synced = ''; rmStore(); toast(e.message, false); }), 500);
+}
+async function remindTest() {
+  try { await rmApi({ op: 'test', endpoint: RM.endpoint }); toast('🔔 Sent: it should appear in a few seconds'); }
+  catch (e) { toast(e.message, false); }
+}
+async function remindOff() {
+  try {
+    await rmApi({ op: 'off', endpoint: RM.endpoint });
+    const sub = await (await navigator.serviceWorker.ready).pushManager.getSubscription(); if (sub) await sub.unsubscribe();
+    RM.on = false; RM.endpoint = ''; rmStore(); toast('Reminders are off on this phone');
+  } catch (e) { toast(e.message, false); }
+  drawSettings();
+}
+function remindCheck() {   // once a day: the phone may have changed its address, or notifications were blocked
+  if (!RM.on || !IS_CLOUD || !('PushManager' in window) || Notification.permission !== 'granted' || RM.synced === toISO(new Date())) return;
+  remindSync().catch(() => {});
+}
+// a tap on a reminder opens the right screen
+function goFrom(k) { if (!DATA) return; document.querySelectorAll('.sheet:not(.hidden)').forEach(x => x.click()); if (k === 'cal') openSec('cal'); else showTab('today'); }
+if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.go) { goFrom(e.data.go); load(); } });
+{
+  const go = new URLSearchParams(location.search).get('go');
+  if (go) { localStorage.mtTab = go === 'cal' ? 'more' : 'today'; if (go === 'cal') localStorage.mtMoreSec = 'cal'; history.replaceState(history.state, '', location.pathname + location.hash); }
 }
 
 // =============================== 🔍 FIND ANYTHING ===============================
@@ -2937,7 +3048,7 @@ function renderToday() {
     <div onclick="showTab('shop')"><small>Shopping list</small><b>${shop} item${shop === 1 ? '' : 's'}</b></div>
     <div onclick="showTab('todo')"><small>Tasks today</small><b class="${late.some(t => t.due < TODAY) ? 'red' : ''}">${late.length}</b></div>
   </div>${alert ? `<div class="ins" style="margin-top:10px">🔺 <b>${esc(alert.category)}</b> is ${alert.pct}% higher than usual this month</div>` : ''}</div>
-  ${dailyCard()}
+  ${isHidden('daily') ? '' : dailyCard()}
   ${whoWhereCard()}
   ${haCard()}
   ${useSoonCard()}
@@ -3156,9 +3267,134 @@ function whoWhereCard() {   // Today: shifts and plans of everybody, today and t
 }
 // ----- shifts: pick a shift, then tap the days in the calendar
 function startPaint(who) { paint = { who: who || (calWho !== 'all' && calWho !== 'together' ? calWho : META.people[1] || META.people[0]), key: 'm' }; renderMore(); }
+// Shifts from words ("tomorrow night, Fri-Sun off", "luni si marti zi, joi noapte"). Same rules as mt_shifts.py.
+/*SHIFTWORDS*/
+const SW_DAY = { mon: 0, monday: 0, luni: 0, lunea: 0, tue: 1, tues: 1, tuesday: 1, marti: 1, martea: 1, wed: 2, wednesday: 2, miercuri: 2, miercurea: 2, thu: 3, thur: 3, thurs: 3, thursday: 3, joi: 3, joia: 3,
+  fri: 4, friday: 4, vineri: 4, vinerea: 4, sat: 5, saturday: 5, sambata: 5, simbata: 5, sun: 6, sunday: 6, duminica: 6 };
+const SW_MON = { jan: 1, ian: 1, feb: 2, mar: 3, apr: 4, may: 5, mai: 5, jun: 6, iun: 6, jul: 7, iul: 7, aug: 8, sep: 9, oct: 10, nov: 11, noi: 11, dec: 12 };
+const SW_SHIFT = { morning: 'M', mornings: 'M', dimineata: 'M', afternoon: 'A', afternoons: 'A', evening: 'A', seara: 'A', night: 'N', nights: 'N', noapte: 'N', noaptea: 'N', nopti: 'N', day: 'D', days: 'D', zi: 'D', ziua: 'D', zile: 'D',
+  off: 'O', free: 'O', liber: 'O', libera: 'O', home: 'O', acasa: 'O', vacation: 'V', holiday: 'V', holidays: 'V', vacanta: 'V', concediu: 'V', nothing: '', clear: '', erase: '', nimic: '', sterge: '', m: 'm', n: 'n', d: 'd', z: 'z' };
+const SW_NAME = { M: /morn|dimin/, A: /aftern|even|dupa|seara/, N: /night|noapt/, D: /\b(?:day|zi|ziua)\b(?! off| lib)/, O: /\b(?:off|free|liber|libera)\b/, V: /vac|holiday|conced/ };
+const SW_SKIP = new Set('and si in on at the is are has works work working she he her his ea el lucreaza va fi de la pe cu shift shifts tura ture from then apoi will be also for pentru a next viitoare this'.split(' '));
+const SW_FIX = [[/\d{1,2}:\d{2}/g, ' '], [/\b(\d{1,2})[./](\d{1,2})(?:[./]\d{2,4})?\b/g, ' $1/$2 '], [/\bday after tomorrow\b|\bpoimaine\b/g, ' today+2 '], [/\btonight\b|\bdiseara\b/g, ' today night '],
+  [/\b(?:every|each) day\b|\ball week\b|\bwhole week\b|\bin fiecare zi\b|\btoata saptamana\b/g, ' week* '], [/\bdays? off\b|\bzi libera\b|\bzile libere\b|\bnot working\b|\bdoesn'?t work\b|\bnu lucreaza\b/g, ' off '],
+  [/\bnext week\b|\bsaptamana viitoare\b/g, ' week+ '], [/\bthis week\b|\bsaptamana asta\b|\bsaptamana aceasta\b/g, ' week0 '], [/\bdupa[ -]?(?:amiaza|masa)\b/g, ' afternoon '],
+  [/\b12 ?(?:h|hours?|ore)\b/g, ' long* '], [/\b(?:to|till|until|through|pana)\b(?: (?:la|pe|in)\b)?|[-–—]/g, ' - ']];
+function parseShifts(text, kinds, today, had = {}, people = []) {
+  let t = ' ' + fold(text).replace(/[’`]/g, "'") + ' ';
+  const names = Object.entries(kinds).map(([k, s]) => [fold(s[1]).trim(), k]).filter(([n]) => n.length > 2 && !(n in SW_SHIFT) && n !== 'day off').sort((a, b) => b[0].length - a[0].length || (a[1] < b[1] ? -1 : 1));
+  for (const [n, k] of names) t = t.split(' ' + n + ' ').join(' =' + k + ' ').split(' ' + n + ',').join(' =' + k + ' ,');
+  for (const [re, to] of SW_FIX) t = t.replace(re, to);
+  const long = t.includes(' long* '), n = k => Object.values(had).filter(x => x === k).length, unknown = [], got = {};
+  // which of the person's own shift types a word means: by its name, else by its hours (the types can be renamed)
+  const mn = h => +h.slice(0, 2) * 60 + +h.slice(3, 5), info = Object.entries(kinds).map(([k, s]) => { const a = s[2] ? mn(s[2]) : -1, b = s[2] ? mn(s[3]) || 1440 : -1;
+    return { k, f: fold(s[1]), a, len: a < 0 ? 0 : (b - a + 1440) % 1440 || 1440, over: b < a }; }).sort((x, y) => x.len - y.len || (x.k < y.k ? -1 : 1));
+  const FIT = { M: x => x.a >= 0 && x.a < 720 && !x.over && x.len < 600, A: x => x.a >= 720 && !x.over && x.a < 1200, N: x => x.over || x.a >= 1200, D: x => x.a >= 0 && x.a < 720 && !x.over, O: () => false, V: x => x.a < 0 };
+  const saysDay = /\b(?:day|days|zi|ziua|zile)\b/.test(t);
+  const shiftKey = k => {
+    if (!SW_NAME[k]) return k === '' || k in kinds ? k : undefined;
+    let c = info.filter(x => SW_NAME[k].test(x.f)); if (!c.length) c = info.filter(FIT[k]);
+    if (!c.length) return k === 'O' ? '' : undefined;   // no "day off" type: a free day has no shift
+    const top = Math.max(...c.map(x => n(x.k)));   // the one used most; else the long one for 12 h and for "day", the short one otherwise
+    if (!long) c = c.filter(x => n(x.k) === top);
+    return (long || k === 'D' || (k === 'N' && saysDay) ? c[c.length - 1] : c[0]).k;
+  };
+  let who = '', base = today, prevShift = null, pending = [], anchor = today;
+  const near = (from, i) => addDays(from, (i - wdMon(from) + 7) % 7);
+  const dim = (y, m) => new Date(y, m, 0).getDate(), mk = (y, m, d) => `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+  const dateOf = (x, from) => {   // x = {w} weekday | {d, m} date | {iso}
+    if (x.iso) return x.iso;
+    if (x.w !== undefined) return near(from, x.w);
+    let y = +from.slice(0, 4), m = x.m || +from.slice(5, 7);
+    for (let i = 0; i < 14; i++) {
+      if (x.d >= 1 && x.d <= dim(y, m) && mk(y, m, x.d) >= from) return mk(y, m, x.d);
+      if (x.m) y++; else if (++m > 12) { m = 1; y++; }
+    }
+    return null;
+  };
+  for (const seg of t.split(/[,;.\n]+/)) {
+    const toks = seg.match(/=[a-z]|week[*+0]|long\*|today\+2|\d{1,2}\/\d{1,2}|\d+(?:st|nd|rd|th)?|[a-z']+|-/g) || [], seq = [];   // seq: [days] or 'key'
+    const last = () => seq.length && Array.isArray(seq[seq.length - 1]) ? seq[seq.length - 1] : (seq.push([]), seq[seq.length - 1]);
+    for (let i = 0; i < toks.length; i++) {
+      const w = toks[i]; let m, x = null;
+      if (w === '-') { const l = seq[seq.length - 1]; if (Array.isArray(l) && l.length) l[l.length - 1].range = true; continue; }
+      if (w === 'long*') continue;
+      if (w === 'week+') { base = addDays(monday(today), 7); continue; }
+      if (w === 'week0') { base = today; continue; }
+      if (w[0] === '=') { seq.push(w[1]); continue; }
+      if (w === 'week*') { last().push({ from: 0 }); continue; }
+      if (w === 'weekend' || w === 'weekendul') { last().push({ w: 5, base, range: true }, { w: 6 }); continue; }
+      if (w === 'today' || w === 'azi') x = { iso: today };
+      else if (w === 'tomorrow' || w === 'maine') x = { iso: addDays(today, 1) };
+      else if (w === 'today+2') x = { iso: addDays(today, 2) };
+      else if (w in SW_DAY) x = { w: SW_DAY[w], base };
+      else if ((m = w.match(/^(\d+)\/(\d+)$/))) x = { d: +m[1], m: +m[2] };
+      else if (/^\d/.test(w)) x = { d: parseInt(w) };
+      else if (w in SW_SHIFT) { const k = shiftKey(SW_SHIFT[w]); if (k === undefined) unknown.push(w); else seq.push(k); continue; }
+      else {
+        const l = seq[seq.length - 1], p = Array.isArray(l) && l[l.length - 1], mo = SW_MON[w.slice(0, 3)];
+        if (p && p.d && !p.m && mo && i && /^\d/.test(toks[i - 1])) { p.m = mo; const q = l[l.length - 2]; if (q && q.range && q.d && !q.m) q.m = mo; continue; }   // 24 dec, 24-27 dec
+        const f = people.find(q => fold(q) === w || (w.length > 3 && fold(q).startsWith(w)));
+        if (f) who = f; else if (!SW_SKIP.has(w)) unknown.push(w);
+        continue;
+      }
+      last().push(x);
+    }
+    const parts = seq.map(p => Array.isArray(p) ? expand(p) : p).filter(p => !Array.isArray(p) || p.length);
+    if (!parts.length) continue;
+    const put = (days, k) => days.forEach(d => { got[d] = k; });
+    if (!Array.isArray(parts[0])) {   // "night on Monday and Tuesday": the shift comes first
+      if (pending.length && parts.length === 1) { put(pending, parts[0]); pending = []; prevShift = null; continue; }
+      let k = null; for (const p of parts) if (Array.isArray(p)) put(p, k); else k = p;
+      prevShift = k;
+    } else {
+      if (parts.length === 1 && prevShift !== null) { put(parts[0], prevShift); continue; }
+      prevShift = null;
+      for (const p of parts) if (Array.isArray(p)) pending.push(...p); else if (pending.length) { put(pending, p); pending = []; }
+    }
+  }
+  function expand(list) {
+    const out = [];
+    for (let i = 0; i < list.length; i++) {
+      const x = list[i], b = x.base && x.base > anchor ? x.base : anchor;   // days are said in order: "Monday and Tuesday" are next to each other
+      if (x.from === 0) { for (let d = base; ; d = addDays(d, 1)) { out.push(d); if (wdMon(d) === 6) break; } continue; }
+      const a = dateOf(x, x.w !== undefined ? b : today); if (!a) { unknown.push(String(x.d)); continue; }
+      if (x.range && list[i + 1]) {
+        const z = dateOf(list[++i], a);
+        if (!z || z < a || Math.round((fromISO(z) - fromISO(a)) / 86400000) > 62) { unknown.push('-'); continue; }
+        for (let d = a; d <= z; d = addDays(d, 1)) out.push(d);
+        anchor = z;
+      } else { out.push(a); anchor = a; }
+    }
+    return out;
+  }
+  return { days: Object.keys(got).sort().map(d => [d, got[d]]), noShift: pending, unknown, who };
+}
+/*SHIFTWORDS END*/
+function shiftRead() {
+  const p = parseShifts(paint.text || '', {}, TODAY, {}, META.people).who || paint.who, it = shiftsOf(p);
+  return { ...parseShifts(paint.text || '', shiftKinds(it), TODAY, (it && it.data.days) || {}, META.people), who: p, k: shiftKinds(it) };
+}
+function shiftPreview() {
+  if (!(paint.text || '').trim()) return '';
+  const r = shiftRead(), day = d => { const x = fromISO(d); return `${DAYS[x.getDay()]} ${x.getDate()}`; }, some = r.days.slice(0, 14);
+  return some.map(([d, k]) => `<span>${day(d)} ${k ? r.k[k][0] + ' ' + esc(r.k[k][1]) : '🧽 no shift'}</span>`).join('') + (r.days.length > 14 ? `<span>+${r.days.length - 14}</span>` : '')
+    + (r.noShift.length ? `<em>Which shift on ${r.noShift.slice(0, 5).map(day).join(', ')}?</em>` : '') + (r.unknown.length ? `<em>Not understood: ${esc(r.unknown.join(', '))}</em>` : '')
+    + (r.days.length ? `<button class="btn-s" onclick="shiftAdd()">✓ Add for ${esc(r.who)}</button>` : '');
+}
+function shiftAdd() {
+  const r = shiftRead(); if (!r.days.length) return;
+  const it = shiftsOf(r.who), was = (it && it.data.days) || {}, old = r.days.map(([d]) => [d, was[d] || '']);
+  const put = list => shiftSave(r.who, d => { for (const [x, k] of list) if (k) d.days[x] = k; else delete d.days[x]; });
+  behind(put(r.days)); paint.who = r.who; paint.text = ''; if ($('shiftText')) $('shiftText').value = '';
+  toast(`✓ ${r.who}: ${r.days.length} day${r.days.length > 1 ? 's' : ''} saved`, true, () => put(old)); redrawSoon();
+}
 function paintBar() {
   const it = shiftsOf(paint.who), k = shiftKinds(it);
-  return `<div class="card paint"><label>🗓 Shifts · pick, then tap the days</label>
+  return `<div class="card paint"><label>🗓 Shifts · write or say them</label>
+    <input id="shiftText" value="${esc(paint.text || '')}" placeholder="tomorrow morning, Fri afternoon, Sat-Sun off" autocomplete="off" enterkeyhint="done" oninput="paint.text = this.value; $('shiftPrev').innerHTML = shiftPreview()" onkeydown="if (event.key === 'Enter') shiftAdd()">
+    <div id="shiftPrev" class="sprev">${shiftPreview()}</div>
+    <div class="hint" style="margin:6px 0 10px">Tap 🎤 on the keyboard to speak. Or pick a shift below, then tap the days.</div>
     <div class="chips">${META.people.map(p => `<button class="chip ${p === paint.who ? 'on' : ''}" onclick="paint.who='${esc(p)}';renderMore()">${esc(p)}</button>`).join('')}</div>
     <div class="chips" style="margin-top:8px">${Object.entries(k).map(([key, s]) => `<button class="chip ${paint.key === key ? 'on' : ''}" onclick="paint.key='${key}';renderMore()">${s[0]} ${esc(s[1])}${s[2] ? `<small> ${s[2]}–${s[3]}</small>` : ''}</button>`).join('')}
       <button class="chip ${paint.key === '' ? 'on' : ''}" onclick="paint.key='';renderMore()">🧽 Erase</button></div>
@@ -3973,7 +4209,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && DA
     const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0;
     x0 = null;
     if (Math.abs(dx) < 80 || Math.abs(dy) > Math.abs(dx) * 0.5 || Date.now() - t0 > 600) return;
-    const order = ['today', 'money', 'todo', 'shop'].concat(SECTIONS.map(x => 'sec:' + x[0]));
+    const order = ['today', 'money', 'todo', 'shop'].concat(SECTIONS.filter(x => !isHidden(x[0])).map(x => 'sec:' + x[0]));
     const i = order.indexOf(screenKey()), next = order[(i + (dx < 0 ? 1 : -1) + order.length) % order.length];
     goScreen(next, () => next.startsWith('sec:') ? openSec(next.slice(4)) : showTab(next));
   }, { passive: true });
