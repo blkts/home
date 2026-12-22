@@ -226,14 +226,21 @@
   .wk { display:grid; grid-template-columns:auto repeat(7, 1fr); gap:4px 3px; align-items:center; text-align:center; } .wk small { color:var(--muted); font-size:11px; }
   .wkc { background:var(--raise); border-radius:8px; padding:4px 0; font-size:16px; line-height:18px; } .wkc small { display:block; font-size:10px; }
   .wwd > small { display:block; color:var(--muted); font-size:12px; margin:4px 0 2px; }
-  .hatiles { display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-bottom:8px; }
-  .hat { display:flex; gap:8px; align-items:center; background:var(--raise); border-radius:12px; padding:8px 10px; }
-  .hat span { font-size:20px; } .hat small { display:block; color:var(--muted); font-size:11.5px; line-height:14px; } .hat b { font-size:15px; }
-  .hat.on { box-shadow:inset 0 0 0 1px rgba(251,191,36,.5); }
-  .habtns { display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-bottom:6px; }
-  .habtns button { display:flex; flex-direction:column; align-items:center; gap:2px; padding:10px 6px; background:var(--raise); color:var(--text); border:1px solid var(--line); border-radius:12px; font-size:13.5px; font-weight:600; }
-  .habtns button span { font-size:20px; } .habtns button.on { border-color:rgba(251,191,36,.6); }
-  .habtns button.arm { background:var(--accent); border-color:var(--accent); color:#fff; } .habtns button small { font-size:11px; font-weight:500; }
+  .hah { font-size:13px; font-weight:600; color:var(--muted); margin:12px 2px 7px; } .hah b { color:var(--orange); }
+  .ha label + .hah { margin-top:2px; }
+  .hagrid { display:grid; grid-template-columns:1fr 1fr; gap:8px; } .havals { display:grid; grid-template-columns:repeat(4, 1fr); gap:6px; }
+  .hab { display:flex; align-items:center; gap:10px; min-width:0; text-align:left; padding:10px 11px; background:var(--raise); color:var(--text);
+         border:1px solid var(--line); border-radius:15px; transition:background .2s, border-color .2s, transform .1s; }
+  .hab:active { transform:scale(.97); }
+  .hab span { font-size:22px; filter:grayscale(.75) opacity(.75); } .hab.on span, .hab.arm span { filter:none; }
+  .hab div { min-width:0; } .hab b { display:block; font-size:13.5px; line-height:17px; font-weight:600; overflow:hidden; text-overflow:ellipsis; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
+  .hab small { display:block; color:var(--muted); font-size:12px; line-height:15px; }
+  .hab.on { background:linear-gradient(160deg, rgba(251,191,36,.26), rgba(251,191,36,.1)); border-color:rgba(251,191,36,.55); } .hab.on small { color:var(--orange); }
+  .hab.arm { background:var(--accent); border-color:var(--accent); color:#fff; } .hab.arm small { color:#fff; }
+  .hav { min-width:0; text-align:center; background:var(--raise); border:1px solid transparent; border-radius:13px; padding:9px 4px; }
+  .hav b { display:block; font-size:16px; line-height:20px; white-space:nowrap; } .hav small { display:block; color:var(--muted); font-size:11px; line-height:13px; overflow-wrap:anywhere; }
+  .hav.on { background:rgba(249,115,22,.13); border-color:rgba(249,115,22,.35); } .hab.na, .hav.na { opacity:.45; }
+  .ha > small { display:block; margin-top:11px; }
   .shopseg { margin:0 0 12px; } .shopseg button { font-weight:600; }
   #homeQ { margin-bottom:6px; } .lowdot { font-style:normal; font-size:11px; background:rgba(251,191,36,.2); color:#fde68a; border-radius:8px; padding:1px 6px; margin-left:3px; } .onlist { flex:none; font-size:12px; color:var(--green); width:40px; text-align:center; } .qty.tolist { font-size:16px; }
   .tvres { margin-top:10px; max-height:52vh; overflow-y:auto; }
@@ -2684,8 +2691,6 @@ function renderToday() {
     <div onclick="showTab('shop')"><small>Shopping list</small><b>${shop} item${shop === 1 ? '' : 's'}</b></div>
     <div onclick="showTab('todo')"><small>Tasks today</small><b class="${late.some(t => t.due < TODAY) ? 'red' : ''}">${late.length}</b></div>
   </div>${alert ? `<div class="ins" style="margin-top:10px">🔺 <b>${esc(alert.category)}</b> is ${alert.pct}% higher than usual this month</div>` : ''}</div>
-  <div class="qacts"><button onclick="quickAdd('money')">💸<span>Expense</span></button><button onclick="quickAdd('todo')">✅<span>Task</span></button>
-    <button onclick="quickAdd('shop')">🛒<span>Shopping</span></button><button onclick="editDay(TODAY)">🍽<span>Meals</span></button></div>
   ${whoWhereCard()}
   ${haCard()}
   ${useSoonCard()}
@@ -3106,11 +3111,21 @@ function haCard() {
   const age = d.updated ? (Date.now() - new Date(d.updated).getTime()) / 60000 : 1e9;
   const foot = age > 15 ? `<small class="orange">⚠️ The PC seems to be off: ${d.updated ? 'values from ' + esc(niceDay(d.updated.slice(0, 10), false).toLowerCase()) + ' ' + esc(d.updated.slice(11, 16)) : 'no values yet'}. Buttons run when it is back.</small>`
     : d.ok === false ? `<small class="red">⚠️ ${esc(d.msg || 'Home Assistant does not answer')}</small>` : `<small class="muted">Updated ${age < 1.5 ? 'just now' : Math.round(age) + ' min ago'}${d.last ? ` · last: ${esc((bs.find(b => b.id === d.last.id) || {}).name || '')}${d.last.by ? ' by ' + esc(d.last.by) : ''}` : ''}</small>`;
-  return `<div class="card"><label>🏠 Smart home</label>
-    ${ss.length ? `<div class="hatiles">${ss.map(x => { const v = st[x.id] || {};
-      return `<div class="hat ${v.on ? 'on' : ''}"><span>${esc(x.icon || '📟')}</span><div><small>${esc(x.name)}</small><b>${esc(v.s ?? '…')}</b></div></div>`; }).join('')}</div>` : ''}
-    ${bs.length ? `<div class="habtns">${bs.map(x => { const v = st[x.id] || {};
-      return `<button class="${haArm === x.id ? 'arm' : ''} ${v.on ? 'on' : ''}" onclick="haPress('${esc(x.id)}')"><span>${esc(x.icon || '▶️')}</span>${esc(x.name)}${haArm === x.id ? '<small>tap again to run</small>' : ''}</button>`; }).join('')}</div>` : ''}
+  // same groups as on the PC: lights, actions, heating, readings
+  const kind = x => x.id.split('.')[0], name = x => esc(x.label || x.name), off = x => (st[x.id] || {}).s === '?';
+  const act = x => ['script', 'scene', 'automation', 'button', 'input_button'].includes(kind(x));
+  const lights = bs.filter(x => !act(x)), acts = bs.filter(act), heat = ss.filter(x => kind(x) === 'climate'), read = ss.filter(x => kind(x) !== 'climate');
+  const lit = lights.filter(x => (st[x.id] || {}).on).length;
+  const btn = x => { const v = st[x.id] || {}, arm = haArm === x.id, a = act(x);
+    return `<button class="hab ${arm ? 'arm' : ''} ${v.on && !a ? 'on' : ''} ${off(x) ? 'na' : ''}" onclick="haPress('${esc(x.id)}')"><span>${esc(x.icon || '▶️')}</span><div><b>${name(x)}</b><small>${arm ? 'tap again' : off(x) ? 'Not available' : a ? 'Run' : esc(v.s ?? '…')}</small></div></button>`; };
+  const val = x => { const v = st[x.id] || {}, p = String(v.s ?? '…').split(' · ');
+    return `<div class="hav ${kind(x) === 'climate' && v.on ? 'on' : ''} ${off(x) ? 'na' : ''}"><b>${off(x) ? '–' : esc((p[1] || p[0]).replace(' °C', '°'))}</b><small>${name(x).replace(/^Termostat /, '')}</small></div>`; };
+  const part = (t, xs, f, cls) => xs.length ? `<div class="hah">${t}</div><div class="${cls}">${xs.map(f).join('')}</div>` : '';
+  return `<div class="card ha"><label>🏠 Smart home</label>
+    ${part('💡 Lights' + (lit ? ` · <b>${lit} on</b>` : ''), lights, btn, 'hagrid')}
+    ${part('⚡ Actions', acts, btn, 'hagrid')}
+    ${part('🔥 Heating', heat, val, 'havals')}
+    ${part('🌡 Readings', read, val, 'havals')}
     ${foot}</div>`;
 }
 async function haPress(id) {   // two taps, so a pocket tap never turns the heating on
