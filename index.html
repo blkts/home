@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0f1419">
+<meta name="theme-color" content="#0b1016">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -316,9 +316,6 @@
   .tick { width:26px; height:26px; border-radius:50%; border:2px solid var(--muted); background:none; flex:none; padding:0; }
   .tstats { display:grid; grid-template-columns:1fr 1fr; gap:10px; } .tstats div { background:var(--field); border-radius:12px; padding:10px; }
   .tstats b { display:block; font-size:18px; } .tstats small { color:var(--muted); }
-  .qacts { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin-bottom:12px; }
-  .qacts button { background:var(--card); border:1px solid var(--line); color:var(--text); border-radius:14px; padding:10px 0 8px; font-size:22px; }
-  .qacts button span { display:block; font-size:12px; color:var(--muted); margin-top:2px; }
   /* insights */
   .ins { font-size:14px; padding:6px 0; } .ins b { font-weight:600; }
   /* cooking mode */
@@ -428,6 +425,23 @@
   #appbar button span { filter:none; }
   #appbar button.on { background:linear-gradient(160deg, var(--c), color-mix(in srgb, var(--c) 55%, #000));
                       border-color:transparent; box-shadow:0 6px 16px -8px var(--c); }
+  /* scrolled down: the top bar becomes one thin row you can swipe */
+  #appbar.mini { display:flex; overflow-x:auto; scrollbar-width:none; padding-bottom:6px; padding-top:calc(6px + env(safe-area-inset-top)); }
+  #appbar.mini::-webkit-scrollbar { display:none; }
+  #appbar.mini button { flex:0 0 46px; height:38px; padding:0; justify-content:center; font-size:0; }
+  #appbar.mini button span { font-size:20px; } #appbar.mini button i { top:-2px; right:-1px; }
+  .stats { gap:7px; } .stats > div { min-width:0; } .stats b { font-size:clamp(13px, 4.1vw, 16px); overflow:hidden; text-overflow:ellipsis; display:block; }
+  .irow .rc { display:flex; flex-direction:column; align-items:flex-end; gap:6px; flex:none; }
+  #planBox:not(:empty), #budgetBox:not(:empty) { margin-top:4px; }
+  #view-money .more { display:block; text-align:left; font-weight:600; }
+  .hbtns { display:flex; gap:8px; align-items:center; }
+  /* find anything */
+  #findSheet { align-items:flex-start; } #findSheet .card { border-radius:0 0 20px 20px; padding:calc(14px + env(safe-area-inset-top)) 14px 14px; max-height:80vh; }
+  #findSheet input { margin:0; } #findList { margin-top:8px; }
+  .fr { display:flex; align-items:center; gap:12px; width:100%; text-align:left; background:none; border:0; border-bottom:1px solid var(--line);
+        color:var(--text); padding:11px 4px; font-size:16px; }
+  .fr:last-child { border-bottom:0; } .fr > span { font-size:22px; width:28px; text-align:center; flex:none; } .fr div { min-width:0; overflow-wrap:anywhere; }
+  .fr small { display:block; color:var(--muted); font-size:13px; } .fr:active { background:var(--raise); }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation:none !important; transition:none !important; } }
 </style>
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -454,7 +468,7 @@
   <nav id="appbar"></nav>
   <header>
     <div><h1 id="pageTitle">💰 Expenses</h1><small id="dateLine"></small></div>
-    <div style="display:flex;gap:8px;align-items:center"><button class="notebtn" onclick="quickNote()" title="Write a note: bug, idea, improvement">📝</button>
+    <div class="hbtns"><button class="notebtn" onclick="openFind()" title="Find anything" aria-label="Find anything">🔍</button><button class="notebtn" onclick="quickNote()" aria-label="Write a note" title="Write a note: bug, idea, improvement">📝</button>
     <select id="person" class="hidden" onchange="setPerson(this.value)"></select></div>
   </header>
   <div id="offline" class="hidden">Offline: showing saved data</div>
@@ -474,7 +488,7 @@
       <div id="insBox"></div>
       <div id="catBars" style="margin-top:8px"></div>
       <button id="catMore" class="more hidden" onclick="showAllCats=!showAllCats; renderMoney()"></button>
-      <button class="more" style="padding-bottom:0" onclick="openReport()">📊 Monthly report</button>
+      <button class="more" style="padding-bottom:0" onclick="openReport()">📊 Monthly report ›</button>
     </div>
 
     <div class="card">
@@ -593,6 +607,9 @@
   </div>
 </div>
 
+<div id="findSheet" class="sheet hidden" onclick="if (event.target === this) closeFind()"><div class="card">
+  <input id="findText" type="search" placeholder="Find a task, bill, recipe, light…" autocomplete="off" enterkeyhint="go" oninput="drawFind()" onkeydown="if (event.key === 'Enter' && FOUND[0]) pickFind(0)">
+  <div id="findList"></div></div></div>
 <div id="menuSheet" class="sheet hidden" onclick="if (event.target === this) closeMenu()"><div class="card menu">
   <div class="mgrab"></div><div class="tiles" id="menuTiles"></div></div></div>
 <div id="cook" class="cook hidden"><div class="wrap" id="cookBody"></div></div>
@@ -620,7 +637,7 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
-const money = (v, c) => Number(v).toLocaleString('ro-RO', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ' + c;
+const money = (v, c) => { const d = Math.abs(Number(v) * 100 % 100) < .5 ? 0 : 2; return Number(v).toLocaleString('ro-RO', { minimumFractionDigits: d, maximumFractionDigits: d }) + ' ' + c; };   // 90 RON, 210,50 RON
 
 // ---------- where the data lives ----------
 // Opened from the internet (GitHub Pages) -> the cloud. Opened from the PC on home Wi-Fi -> the PC.
@@ -827,7 +844,7 @@ function showTab(t) {
   if (t === 'todo' && DATA) try { renderTaskLinked(); } catch (e) {}
   if (t === 'money' && moneyStale) renderMoney();
   renderAppBar(true);
-  window.scrollTo(0, 0);
+  window.scrollTo(0, 0); shrinkAppBar();
 }
 // the top bar: main tabs, then every section, then the report
 const APP_COLORS = { cal: '#8b5cf6', care: '#0ea5e9', health: '#ef4444', today: '#f59e0b', money: '#22c55e', todo: '#3b82f6', shop: '#06b6d4', plan: '#a16207', bills: '#6366f1', meals: '#f97316',
@@ -848,7 +865,71 @@ function renderAppBar(scroll) {
   if (html !== appBarHTML) { appBarHTML = html; $('appbar').innerHTML = html; }   // only touch the page when something changed
   if (scroll) centerAppBar();
 }
-function centerAppBar() {}
+function centerAppBar() {
+  const bar = $('appbar'), on = bar.querySelector('.on');
+  if (bar.classList.contains('mini') && on) bar.scrollLeft = on.offsetLeft - bar.clientWidth / 2 + on.offsetWidth / 2;
+}
+// Scrolled down: the bar takes one thin row. The space below it grows by the same amount, so the page does not jump.
+let barMini = false;
+function shrinkAppBar() {
+  const mini = scrollY > (barMini ? 40 : 90); if (mini === barMini) return;
+  const bar = $('appbar'), h = bar.offsetHeight;
+  barMini = mini; bar.style.marginBottom = '';
+  bar.classList.toggle('mini', mini);
+  if (mini) { bar.style.marginBottom = 10 + h - bar.offsetHeight + 'px'; centerAppBar(); }
+}
+addEventListener('scroll', shrinkAppBar, { passive: true });
+
+// =============================== 🔍 FIND ANYTHING ===============================
+let FOUND = [];
+const FIND_KIND = { bill: ['📅', 'Bill'], recipe: ['🍽️', 'Recipe'], goal: ['🎯', 'Savings goal'], meter: ['🔢', 'Meter'], car: ['🚗', 'Car'], birthday: ['🎂', 'Birthday'],
+  pantry: ['🏠', 'At home'], show: ['📺', 'TV series'], care: ['🔧', 'Home care'], health: ['🩺', 'Health'], event: ['📆', 'Plan'] };
+function openFind() { $('findSheet').classList.remove('hidden'); $('findText').value = ''; drawFind(); $('findText').focus(); }
+function closeFind() { $('findSheet').classList.add('hidden'); $('findText').blur(); }
+function findAll(q) {
+  const words = fold(q).split(/\s+/).filter(Boolean), out = [];
+  const add = (bonus, icon, title, sub, more, go) => {
+    const t = fold(String(title || '')), rest = fold(String(more || ''));
+    if (!t || !words.every(w => t.includes(w) || rest.includes(w))) return;
+    const f = words[0] || '';
+    out.push({ icon, title, sub, go, n: bonus + (t.startsWith(f) ? 4 : (' ' + t).includes(' ' + f) ? 3 : t.includes(f) ? 2 : 1) });
+  };
+  [['today', '☀️', 'Today'], ['money', '💰', 'Expenses'], ['todo', '✅', 'Tasks'], ['shop', '🛒', 'Shopping & pantry']].forEach(([k, i, n]) => add(.5, i, n, 'Open', '', () => showTab(k)));
+  SECTIONS.forEach(([k, i, n, short]) => add(.5, i, n, 'Open', short, () => openSec(k)));
+  if (!words.length) return out;
+  for (const t of TASKS) if (!t.done && !t.pending) add(.2, t.list === 'shop' ? '🛒' : '✅', t.title,
+    [t.list === 'shop' ? 'Shopping list' : 'Task', t.due ? niceDay(t.due) : '', t.person].filter(Boolean).join(' · '), t.note, () => { showTab(t.list === 'shop' ? 'shop' : 'todo'); openTask(t.id); });
+  for (const it of ITEMS()) {
+    const k = FIND_KIND[it.kind], d = it.data; if (!k) continue;
+    const due = d.due || d.expires || (it.kind === 'event' ? d.date : '');
+    add(0, d.icon || k[0], d.name || d.title, k[1] + (/^\d{4}-\d\d-\d\d$/.test(due || '') ? ' · ' + niceDay(due) : ''), [d.ingredients, d.note, d.collections].join(' '),
+      () => it.kind === 'recipe' ? (openSec('meals'), openCook(it.id)) : it.kind === 'goal' ? openSec('goals') : it.kind === 'pantry' ? showTab('shop') : jumpTo(it.id));
+  }
+  const ha = ((of('ha')[0] || {}).data || {}), hst = ha.states || {};
+  for (const x of [...(ha.buttons || []), ...(ha.status || [])]) add(.3, x.icon || '🏠', x.label || x.name, 'Smart home · ' + ((hst[x.id] || {}).s === '?' ? 'not available' : (hst[x.id] || {}).s || ''), 'smart home ' + x.name,
+    () => { showTab('today'); document.querySelector('.card.ha')?.scrollIntoView({ block: 'start' }); scrollBy(0, -70); });
+  for (const r of DATA.recent || []) add(-.5, '💰', r.note || r.category, [niceDay(r.date, false), r.category, money(r.amount, r.currency)].join(' · '), r.category + ' ' + r.amount, () => { showTab('money'); openTx(r.id); });
+  out.sort((a, b) => b.n - a.n);
+  const res = out.slice(0, 12), t = q.trim(), put = (tab, id, fn) => () => { showTab(tab); $(id).value = t; $(id).dispatchEvent(new Event('input')); fn(); };
+  if (/^\d/.test(t)) res.unshift({ icon: '💸', title: t, sub: 'Add as an expense', go: put('money', 'text', addText) });
+  else res.push({ icon: '✅', title: '“' + t + '”', sub: 'New task', go: put('todo', 'taskText', addTask) }, { icon: '🛒', title: '“' + t + '”', sub: 'Put on the shopping list', go: put('shop', 'shopText', addShop) });
+  return res;
+}
+function drawFind() {
+  FOUND = findAll($('findText').value);
+  $('findList').innerHTML = FOUND.map((r, i) => `<button class="fr" onclick="pickFind(${i})"><span>${esc(r.icon)}</span><div>${esc(r.title)}<small>${esc(r.sub)}</small></div></button>`).join('');
+}
+function pickFind(i) { const r = FOUND[i]; closeFind(); if (r) r.go(); }
+
+// The phone's back button: close what is open, then go to Today, and only then leave the app.
+function goBack() {
+  const open = [...document.querySelectorAll('.sheet:not(.hidden)')].pop();
+  if (open) { open.click(); return true; }   // the same as tapping next to it
+  if (localStorage.mtTab !== 'today') { showTab('today'); return true; }
+  return false;
+}
+history.replaceState({ home: 0 }, ''); history.pushState({ home: 1 }, '');
+addEventListener('popstate', () => { if (goBack()) history.pushState({ home: 1 }, ''); else history.back(); });
 
 // =============================== MONEY ===============================
 // "90 food lidl" parser: same rules as the PC and the cloud, so the preview needs no internet.
@@ -1775,7 +1856,7 @@ function secBills() {
     const d = b.data, n = d.due ? daysTo(d.due) : null, late = !d.done && n !== null && n < 0, soon = !d.done && n !== null && n <= N(d.remind, 7);
     return `<div class="irow ${d.done ? 'done' : ''}"><span class="bic">${d.icon || guessIcon(d.name, '🧾')}</span><div class="t" onclick="editBill('${esc(b.id)}')">${esc(d.name)}
       <small class="${late ? 'red' : soon ? 'orange' : ''}">${d.done ? '✓ done' + (d.paid ? ' · paid ' + esc(niceDay(d.paid, false).toLowerCase()) : '') : (d.due ? esc(niceDay(d.due)) : '')}${d.repeat ? ' · ' + BILL_REP[d.repeat].toLowerCase() : ''}</small></div>
-      <div class="r">${N(d.amount) ? money(N(d.amount), cur()) : ''}</div>${d.done ? '' : `<button class="btn-s" onclick="payBill('${esc(b.id)}')">✓ Paid</button>`}</div>`;
+      <div class="rc">${N(d.amount) ? `<div class="r">${money(N(d.amount), cur())}</div>` : ''}${d.done ? '' : `<button class="btn-s" onclick="payBill('${esc(b.id)}')">✓ Paid</button>`}</div></div>`;
   }).join('') : '<div class="empty">Add your bills and things that expire (RCA, ITP, ID…). They show in Coming up before they are due.</div>'}</div>
   <div class="card"><span class="lbl">Quick add</span><div class="chips">${BILL_PRESETS.map(([n], i) => `<button class="chip" onclick="editBill(null,${i})">${esc(n)}</button>`).join('')}
     <button class="chip" onclick="editBill(null,-1)">＋ Other</button></div></div>`;
@@ -3363,7 +3444,7 @@ document.addEventListener('pointerdown', e => {
 });
 function renderPlanBox() {
   const st = planStats(), c = DATA.summary.currency;
-  if (!st) { $('planBox').innerHTML = `<button class="more" style="padding:6px 0 0" onclick="openSec('plan')">💼 Plan your month: income − fixed costs = what's left</button>`; return; }
+  if (!st) { $('planBox').innerHTML = `<button class="more" style="padding:6px 0 0" onclick="openSec('plan')">💼 Plan your month ›</button>`; return; }
   const pct = Math.min(Math.max((st.spent + st.toPay + st.saving) / Math.max(st.income, st.received), 0), 1);
   $('planBox').innerHTML = `<div class="budget" onclick="openSec('plan')"><div class="bt"><span>💼 Left this month</span><span class="${st.left < 0 ? 'red' : 'green'}" style="font-weight:700">${money(st.left, c)}</span></div>
     <div class="track bud"><div style="width:${pct * 100}%;background:${st.left < 0 ? 'var(--red)' : pct > .85 ? 'var(--orange)' : 'var(--accent)'}"></div></div>
@@ -3434,7 +3515,7 @@ function planToBudget() {
 const BUDGET_ID = 'month_budget';
 function renderBudget() {
   const it = getItem(BUDGET_ID), amount = it ? N(it.data.amount) : 0, s = DATA.summary, c = s.currency;
-  if (!amount) { $('budgetBox').innerHTML = `<button class="more" style="padding:6px 0 0" onclick="editBudget()">💰 Set a monthly budget</button>`; return; }
+  if (!amount) { $('budgetBox').innerHTML = `<button class="more" style="padding:6px 0 0" onclick="editBudget()">💰 Set a monthly budget ›</button>`; return; }
   const t = fromISO(TODAY), last = new Date(t.getFullYear(), t.getMonth() + 1, 0).getDate(), day = t.getDate();
   const spent = N(s.spent), left = amount - spent, pct = spent / amount, pace = day / last, daysLeft = last - day + 1;
   const level = pct >= 1 ? 'red' : (pct >= 0.8 || pct > pace + 0.1) ? 'orange' : 'green';
