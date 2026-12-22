@@ -438,6 +438,7 @@
   /* find anything */
   #findSheet { align-items:flex-start; } #findSheet .card { border-radius:0 0 20px 20px; padding:calc(14px + env(safe-area-inset-top)) 14px 14px; max-height:80vh; }
   #findSheet input { margin:0; } #findList { margin-top:8px; }
+  .b-main.wide { width:100%; border:0; border-radius:12px; padding:14px; font-size:16px; font-weight:700; }
   .fr { display:flex; align-items:center; gap:12px; width:100%; text-align:left; background:none; border:0; border-bottom:1px solid var(--line);
         color:var(--text); padding:11px 4px; font-size:16px; }
   .fr:last-child { border-bottom:0; } .fr > span { font-size:22px; width:28px; text-align:center; flex:none; } .fr div { min-width:0; overflow-wrap:anywhere; }
@@ -1925,11 +1926,12 @@ function secMeals() {
     const parts = ms.map(m => { const r = dishes(m.data.title).map(recipeByName).find(Boolean);
       return `<div class="mrow"><span class="tm">${esc(span(m.data))}</span><b>${esc(m.data.slot || 'Meal')}</b>${m.data.title ? ' · ' + withIcons(m.data.title) : ''}${r ? ` <button class="rbook sm" onclick="event.stopPropagation();openCook('${esc(r.id)}')" title="Open the recipe">📖</button>` : ''}<button class="x" onclick="event.stopPropagation();delMeal('${esc(m.id)}')" title="Remove this meal">✕</button></div>`; }).join('');
     days += `<div class="irow" onclick="editDay('${iso}')"><div class="t">${i === 0 ? '<b>Today</b>' : esc(niceDay(iso))}${ms.length ? ` <small style="display:inline">· ${ms.length} meal${ms.length > 1 ? 's' : ''}</small>` : ''}
-      ${parts || '<small>Tap to plan</small>'}</div><span class="go">›</span></div>`;
+      ${parts || '<small>Tap to plan</small>'}</div>${!ms.length && dayMeals(addDays(iso, -1), who).some(m => m.data.title) ? `<button class="btn-s" onclick="event.stopPropagation();sameAsBefore('${iso}')">↑ Same</button>` : ''}<span class="go">›</span></div>`;
   }
   return `<div class="card"><span class="lbl">Whose plan</span><div class="chips">${opts.map(([v, l]) => `<button class="chip ${v === who ? 'on' : ''}" onclick="mealFor=${JSON.stringify(v).replace(/"/g, '&quot;')};renderMore()">${esc(l)}</button>`).join('')}</div></div>
-  <div class="card"><label>This week · tap a day</label>${days}
-    <div class="tools"><button onclick="shopWeek()">🛒 Shop for this week</button></div></div>
+  <div class="card"><button class="b-main wide" onclick="editDay(TODAY, true)">🗓 Fill the week</button>
+    <label style="margin-top:14px">This week · tap a day</label>${days}
+    <div class="tools"><button onclick="shopWeek()">🛒 Shop for this week</button><button onclick="clearWeek()">🗑 Clear week</button></div></div>
   ${recipeCards()}`;
 }
 // ---------- recipes: cards, collections, search ----------
@@ -1981,21 +1983,66 @@ async function recipeFav(id) {
   const before = it.data; it.data = { ...it.data, fav: !it.data.fav }; renderMore();
   try { await saveItem('recipe', it.data, it.id); load(); } catch (e) { it.data = before; renderMore(); fail(e); }
 }
-let dayRows = [], dayRepeat = '', dayWho = '';
+let dayRows = [], dayWho = '', dayFirst = '', dayOn = new Set(), dayWeeks = 1, dayWeek = false;
 const whoName = w => w || 'Together';
-const REPEAT_PLAN = { '': 'Just this day', daily: 'Every day for the next week', weekly: 'Same day every week (next 4 weeks)' };
+// the days that get these meals: tap to choose (the day you opened is always saved)
+function dayPickHtml() {
+  const ds = [0, 1, 2, 3, 4, 5, 6].map(k => addDays(dayFirst, k)), wd = d => fromISO(d).getDay();
+  const set = (l, f) => `<button type="button" class="btn-s" onclick="dayOn=new Set([${ds.filter(f).concat(dayWeek ? [] : [dayFirst]).map(d => `'${d}'`)}]);drawDayPick()">${l}</button>`;
+  return `<label>${dayWeek ? 'Eat this on' : 'Also eat this on'}</label>
+    <div class="chips">${ds.map(d => `<button type="button" class="chip ${dayOn.has(d) ? 'on' : ''}" onclick="dayTap('${d}')">${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][wd(d)]} ${+d.slice(8)}${dayMeals(d, dayWho).length ? ' •' : ''}</button>`).join('')}</div>
+    <div class="chips" style="margin:8px 0">${set('Whole week', () => true)}${set('Mon to Fri', d => wd(d) % 6)}${set('Weekend', d => !(wd(d) % 6))}</div>
+    <div class="segment">${[[1, 'This week'], [2, 'For 2 weeks']].map(([n, l]) => `<button type="button" class="${dayWeeks === n ? 'on' : ''}" onclick="dayWeeks=${n};drawDayPick()">${l}</button>`).join('')}</div>
+    <div class="hint">• has a plan already: a meal with the same name is replaced. A meal you leave empty here stays as it was there.</div>`;
+}
+function drawDayPick() { $('dayPick').innerHTML = dayPickHtml(); }
+function dayTap(d) { if (!dayWeek && d === dayFirst) return; dayOn.has(d) ? dayOn.delete(d) : dayOn.add(d); drawDayPick(); }
+// Put meals on a day that may have a plan (same rules as merge_meals on the PC): [[item or null, new data]] to save
+function mergeMeals(ex, rows, iso, who) {
+  const plan = ex.map(m => [m, { ...m.data }]), used = new Set(); let added = false;
+  rows.forEach((r, i) => {
+    if (!r[3]) return;
+    const name = r[0] || 'Meal ' + (i + 1);
+    let k = plan.findIndex((p, x) => !used.has(x) && fold(p[1].slot || 'Meal') === fold(name));
+    if (k < 0) { k = plan.length; added = true; plan.push([null, { date: iso, person: who, n: k + 1, slot: name }]); }
+    used.add(k); Object.assign(plan[k][1], { from: r[1], to: r[2], title: r[3] });
+  });
+  if (added) { const at = d => d.from || { breakfast: '08', lunch: '13', dinner: '19' }[fold(d.slot || '')] || '99'; plan.sort((a, b) => at(a[1]).localeCompare(at(b[1])) || N(a[1].n, 99) - N(b[1].n, 99)); plan.forEach((p, i) => { p[1].n = i + 1; }); }
+  return plan.filter(([m, d]) => !m || ['n', 'from', 'to', 'title'].some(k => (m.data[k] ?? '') !== (d[k] ?? '')));
+}
+async function fillDays(days, who, rows, undo = []) {   // on screen at once; saved 15 at a time
+  const todo = []; let n = 0;
+  for (const d of days) { const t = mergeMeals(dayMeals(d, who), rows, d, who); if (t.length) n++; for (const [m, data] of t) todo.push([m, data, m ? m.id : newId()]); }
+  for (const [, data, id] of todo) localPut('meal', data, id);
+  for (let i = 0; i < todo.length; i += 15) await Promise.all(todo.slice(i, i + 15).map(([m, data, id]) => saveItem('meal', data, id).then(() => undo.push(m ? putBack(m) : () => delItem({ id })))));
+  return n;
+}
+async function fillNow(days, who, rows) {
+  const undo = [];
+  try {
+    const n = await fillDays(days, who, rows, undo);
+    if (n) toast(`✓ Meals planned for ${n} day${n > 1 ? 's' : ''}`, true, () => Promise.all(undo.map(f => f())).then(() => load())); else toast('Those days already look like that', false);
+    load();
+  } catch (e) { fail(e); load(); }
+}
+const rowsOf = ms => ms.map(m => [m.data.slot || '', m.data.from || '', m.data.to || '', m.data.title || '']);
+function sameAsBefore(iso) { fillNow([iso], mealWho(), rowsOf(dayMeals(addDays(iso, -1), mealWho()))); }
+function clearWeek() {
+  const ms = [0, 1, 2, 3, 4, 5, 6].flatMap(k => dayMeals(addDays(TODAY, k), mealWho()));
+  if (!ms.length) return toast('Nothing is planned this week', false);
+  deleteMeals(ms, `🗑 ${ms.length} meal${ms.length > 1 ? 's' : ''} removed`);
+}
 function dayRowsHtml() {
   const opts = [''].concat(META.people.includes(dayWho) || !dayWho ? META.people : META.people.concat([dayWho]));
-  return `<label>Whose plan</label><select onchange="dayWho=this.value">${opts.map(p => `<option value="${esc(p)}" ${p === dayWho ? 'selected' : ''}>${esc(whoName(p))}</option>`).join('')}</select>
-  <div class="mcount"><span>Meals this day</span><button class="qty" onclick="setMealCount(-1)">−</button><b>${dayRows.length}</b><button class="qty" onclick="setMealCount(1)">+</button></div>`
+  return `<label>Whose plan</label><select onchange="dayWho=this.value;drawDayPick()">${opts.map(p => `<option value="${esc(p)}" ${p === dayWho ? 'selected' : ''}>${esc(whoName(p))}</option>`).join('')}</select>
+  <div class="mcount"><span>${dayWeek ? 'Meals a day' : 'Meals this day'}</span><button class="qty" onclick="setMealCount(-1)">−</button><b>${dayRows.length}</b><button class="qty" onclick="setMealCount(1)">+</button></div>`
     + dayRows.map((r, i) => `<div class="mslot"><div class="mhead"><input id="ms_name_${i}" value="${esc(r[0])}" placeholder="Meal ${i + 1}" oninput="dayRows[${i}][0]=this.value">
       <input id="ms_from_${i}" class="tm" inputmode="numeric" placeholder="07:30" value="${esc(r[1])}" oninput="dayRows[${i}][1]=this.value" onblur="this.value=hm(this.value)||this.value;dayRows[${i}][1]=this.value"><span>–</span><input id="ms_to_${i}" class="tm" inputmode="numeric" placeholder="08:00" value="${esc(r[2])}" oninput="dayRows[${i}][2]=this.value" onblur="this.value=hm(this.value)||this.value;dayRows[${i}][2]=this.value"><button type="button" class="mdel" onclick="delMealRow(${i})" title="Remove this meal">✕</button></div>
       <div class="mwhat"><input id="ms_title_${i}" value="${esc(r[3])}" placeholder="What: type, or 📖 pick a recipe" autocomplete="off"
         onfocus="recSug(${i})" oninput="dayRows[${i}][3]=this.value;recSug(${i})" onblur="setTimeout(()=>hideSug(${i}),200)">
         ${of('recipe').length ? `<button class="rbook" onpointerdown="event.preventDefault()" onclick="recSug(${i},true)" title="Pick a recipe">📖</button>` : ''}</div>
       <div class="chips rsug hidden" id="rs_${i}"></div></div>`).join('')
-    + `<label>Repeat this plan</label><select onchange="dayRepeat=this.value">${Object.entries(REPEAT_PLAN).map(([k, l]) => `<option value="${k}" ${k === dayRepeat ? 'selected' : ''}>${l}</option>`).join('')}</select>`
-    ;
+    + `<div id="dayPick">${dayPickHtml()}</div>`;
 }
 // ---------- recipe suggestions under a meal's "What" box ----------
 const dishes = t => String(t || '').split('+').map(x => x.trim()).filter(Boolean);
@@ -2033,14 +2080,15 @@ function setMealCount(step) {
   if (step > 0 && dayRows.length < 12) dayRows.push(['Meal ' + (dayRows.length + 1), '', '', '']);
   $('iBody').innerHTML = dayRowsHtml();
 }
-function editDay(iso) {
+function editDay(iso, week = false) {   // week: write the meals once, for all the days that are ticked
   const who = mealWho(), ex = dayMeals(iso, who);
-  dayRepeat = ''; dayWho = who;
+  dayWho = who; dayFirst = iso; dayWeek = week; dayWeeks = 1;
+  dayOn = new Set(week ? [0, 1, 2, 3, 4, 5, 6].map(k => addDays(iso, k)) : [iso]);
   dayRows = ex.length ? ex.map(m => [m.data.slot || '', m.data.from || '', m.data.to || '', m.data.title || ''])
                       : mealTemplate(iso, who).map(t => [t[0], t[1], t[2], '']);
   openSheet({
-    title: 'Meals · ' + niceDay(iso) + ' · ' + whoName(who), fields: [],
-    note: (ex.length ? '' : 'Times are copied from your nearest planned day. ') + 'Tap 📖 to pick a recipe (Soup + Salad works too). 🛒 Shop for this week adds their ingredients.',
+    title: week ? '🗓 Fill the week' : 'Meals · ' + niceDay(iso) + ' · ' + whoName(who), fields: [],
+    note: 'Tap 📖 to pick a recipe (Soup + Salad works too). 🛒 Shop for this week adds their ingredients.',
     onSave: async () => {
       const rows = dayRows.map(r => [r[0].trim(), hm(r[1]), hm(r[2]), r[3].trim()]);
       const wrong = dayRows.findIndex(r => (r[1].trim() && !hm(r[1])) || (r[2].trim() && !hm(r[2])));
@@ -2048,6 +2096,13 @@ function editDay(iso) {
       const bad = rows.findIndex(r => r[1] && r[2] && r[2] < r[1]);
       if (bad >= 0) return toast(`Meal ${bad + 1} ends before it starts`, false), false;
       const to = dayWho, moved = to !== who;
+      const days = Array.from({ length: dayWeeks }, (_, w) => [...dayOn].sort().map(d => addDays(d, w * 7))).flat();
+      if (week) {
+        if (!days.length) return toast('Tap at least one day', false), false;
+        if (!rows.some(r => r[3])) return toast('Write what you eat in at least one meal', false), false;
+        mealFor = to; closeISheet(); fillNow(days, to, rows);
+        return;
+      }
       const theirs = moved ? dayMeals(iso, to) : [];
       if (theirs.length && !confirm(`${whoName(to)} already has a plan for this day. Replace it?`)) return false;
       try {
@@ -2060,22 +2115,15 @@ function editDay(iso) {
           jobs.push(saveItem('meal', data, m && m.id).then(res => undo.push(m ? putBack(m) : removeNew(res))));
         });
         for (const m of ex.slice(rows.length)) jobs.push(delItem(m).then(() => undo.push(putBack(m))));
-        let copied = 0;
-        const targets = dayRepeat === 'daily' ? [1, 2, 3, 4, 5, 6].map(k => addDays(iso, k)) : dayRepeat === 'weekly' ? [7, 14, 21, 28].map(k => addDays(iso, k)) : [];
-        for (const d of targets) {
-          if (!rows.length || dayMeals(d, to).length) continue;
-          copied++;
-          rows.forEach((r, i) => jobs.push(saveItem('meal', { date: d, person: to, n: i + 1, slot: r[0] || 'Meal ' + (i + 1), from: r[1], to: r[2], title: r[3] })
-            .then(res => undo.push(removeNew(res)))));
-        }
+        const copied = await fillDays(days.filter(d => d !== iso), to, rows, undo);
         await Promise.all(jobs);
         if (moved) mealFor = to;   // follow the plan to its new owner
-        if (undo.length) toast((moved ? `✓ Moved to ${whoName(to)}'s plan` : '✓ ' + rows.length + ' meal' + (rows.length === 1 ? '' : 's') + ' planned') + (copied ? ` · copied to ${copied} more day${copied > 1 ? 's' : ''}` : ''), true, () => Promise.all(undo.map(f => f())));
-        else if (dayRepeat) toast('Those days already have a plan', false);
+        if (undo.length) toast((moved ? `✓ Moved to ${whoName(to)}'s plan` : '✓ ' + rows.length + ' meal' + (rows.length === 1 ? '' : 's') + ' planned') + (copied ? ` · also on ${copied} more day${copied > 1 ? 's' : ''}` : ''), true, () => Promise.all(undo.map(f => f())));
+        else if (days.length > 1) toast('Those days already look like that', false);
         load();
       } catch (e) { fail(e); load(); }
     },
-    onDelete: ex.length ? () => deleteMeals(ex, `🗑 ${niceDay(iso)} cleared`) : null,
+    onDelete: ex.length && !week ? () => deleteMeals(ex, `🗑 ${niceDay(iso)} cleared`) : null,
   });
   $('iBody').innerHTML = dayRowsHtml();
   $('iDel').textContent = '🗑 Clear day';
