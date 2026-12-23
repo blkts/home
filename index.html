@@ -202,8 +202,10 @@
   .epnow { margin:10px 0 14px; font-size:14px; color:var(--muted); } .epnow b { color:var(--text); }
   .calday { flex:none; width:44px; text-align:center; background:rgba(225,29,72,.12); border-radius:10px; padding:4px 0; font-size:11px; color:#fda4af; line-height:1.15; }
   .calday b { display:block; font-size:18px; color:var(--text); }
+  .dline { display:flex; align-items:center; gap:7px; white-space:nowrap; min-height:24px; }
+  #wxNow { background:rgba(56,189,248,.13); border:1px solid rgba(56,189,248,.25); color:var(--text); border-radius:10px; padding:2px 8px; font-size:13px; font-weight:700; line-height:18px; }
   .wx { padding:14px; background:linear-gradient(160deg, rgba(56,189,248,.16), rgba(99,102,241,.08) 60%, rgba(255,255,255,.02)); border-color:rgba(56,189,248,.22); }
-  .wxtop { display:flex; align-items:center; gap:12px; cursor:pointer; position:relative; }
+  .wxtop { display:flex; align-items:center; gap:12px; position:relative; }
   .wxbig { font-size:46px; line-height:1; filter:drop-shadow(0 4px 10px rgba(0,0,0,.35)); }
   .wxt { font-size:34px; font-weight:800; letter-spacing:-1px; line-height:1; } .wxtop small { display:block; color:var(--muted); font-size:13px; margin-top:3px; }
   .wxplace { position:absolute; top:0; right:0; font-size:12px; color:var(--muted); max-width:40%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
@@ -507,7 +509,7 @@
 <div id="app" class="wrap hidden">
   <nav id="appbar"><div id="appStrip"></div></nav>
   <header>
-    <div><h1 id="pageTitle">💰 Expenses</h1><small id="dateLine"></small></div>
+    <div><h1 id="pageTitle">💰 Expenses</h1><div class="dline"><small id="dateLine"></small><button id="wxNow" onclick="wxOpen()"></button></div></div>
     <div class="hbtns"><button class="notebtn" onclick="openFind()" title="Find anything" aria-label="Find anything">🔍</button><button class="notebtn" onclick="quickNote()" aria-label="Write a note" title="Write a note: bug, idea, improvement">📝<i id="noteBadge" class="hidden"></i></button><button class="notebtn" onclick="openSettings()" title="Settings: reminders and apps" aria-label="Settings">⚙️</button>
     <select id="person" class="hidden" onchange="setPerson(this.value)"></select></div>
   </header>
@@ -662,6 +664,14 @@
     <div id="iBody"></div>
     <div id="iNote" class="hint" style="margin:0 0 8px"></div>
     <div class="btnrow"><button class="b-del" id="iDel" onclick="sheetDelete()">Delete</button><button class="b-sec" onclick="dropSheet()">Cancel</button><button class="b-sec hidden" id="iMore" onclick="sheetSave(true)">＋ Another</button><button class="b-main" onclick="sheetSave()">Save</button></div>
+  </div>
+</div>
+
+<div id="wxSheet" class="sheet hidden" onclick="if (event.target === this) wxClose()">
+  <div class="card">
+    <div id="wx"></div>
+    <div class="tools" style="margin:14px 0 0"><button onclick="wxClose();wxLocate()">📍 My location</button><button onclick="wxClose();wxCity()">🏙 Change city</button></div>
+    <div class="btnrow"><button class="b-sec" onclick="wxClose()">Close</button></div>
   </div>
 </div>
 
@@ -843,7 +853,7 @@ function apply(d) {
     renderMe();
   }
   const dt = fromISO(TODAY);
-  $('dateLine').textContent = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][dt.getDay()] + ', ' + dt.getDate() + ' ' + MON[dt.getMonth()];
+  $('dateLine').textContent = (innerWidth < 370 ? DAYS : ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'])[dt.getDay()] + ', ' + dt.getDate() + ' ' + MON[dt.getMonth()];
   renderMoney(); renderTasks(); renderMore(); renderToday();
   if (firstTime) setTimeout(remindCheck, 3000);
   if (firstTime) setTimeout(() => checkShows(), 4000);   // new seasons: once a day, in the background
@@ -3235,8 +3245,8 @@ function renderToday() {
   const hour = new Date().getHours(), hi = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
   const alert = ((s.insights || {}).alerts || [])[0], pl = planStats();
   const soon = comingUp().filter(e => e.days > 0 && e.days <= 7);
+  wxDraw();
   $('todayBody').innerHTML = `<div class="tday"><h2>${hi}${me ? ', ' + esc(me) : ''} 👋</h2><div class="sub">${n ? n + ' thing' + (n > 1 ? 's' : '') + ' to do today' : 'All clear for today ✨'}</div></div>
-  <div id="wx" class="card wx">${wxHTML()}</div>
   <div class="card"><div class="tstats">
     <div onclick="showTab('money')"><small>Spent today</small><b>${money(s.today, c)}</b></div>
     ${pl ? `<div onclick="openSec('plan')"><small>Left this month</small><b class="${pl.left < 0 ? 'red' : 'green'}">${money(pl.left, c)}</b>${pl.left > 0 ? `<small>${money(pl.perDay, c)} a day</small>` : ''}</div>`
@@ -3270,10 +3280,8 @@ let wxLoading = false;
 function wxPlace() { try { return JSON.parse(localStorage.mtWxPlace || 'null'); } catch (e) { return null; } }
 function wxHTML() {
   const p = wxPlace();
-  if (!p) return `<label>🌤 Weather</label><div class="hint" style="margin:0 0 10px">Show the weather here every morning.</div>
-    <div class="tools" style="margin:0"><button onclick="wxLocate()">📍 Use my location</button><button onclick="wxCity()">🏙 Type a city</button></div>`;
+  if (!p) return `<label>🌤 Weather</label><div class="hint" style="margin:0">Choose the place once: the temperature then shows next to the date.</div>`;
   let w = null; try { w = JSON.parse(localStorage.mtWx || 'null'); } catch (e) {}
-  if (!w || w.key !== p.lat + ',' + p.lon || Date.now() - w.at > 30 * 60000) setTimeout(wxLoad, 0);
   if (!w || w.key !== p.lat + ',' + p.lon) return `<label>🌤 Weather · ${esc(p.name)}</label><div class="hint" style="margin:0">Loading…</div>`;
   const c = w.data.current, dl = w.data.daily, hr = w.data.hourly, now = new Date();
   const hours = []; for (let i = 0; i < hr.time.length && hours.length < 8; i++) if (new Date(hr.time[i]) >= new Date(now - 3600000) && hours.length < 8) hours.push(i);
@@ -3284,7 +3292,7 @@ function wxHTML() {
   else if (dl.temperature_2m_max[0] <= 5) tips.push('🧥 Cold: dress warm');
   if (dl.temperature_2m_max[0] >= 30) tips.push('🥵 Hot: drink water');
   if (c.wind_speed_10m >= 40) tips.push('💨 Strong wind');
-  return `<div class="wxtop" onclick="wxMenu()"><span class="wxbig">${wxIcon(c.weather_code, c.is_day)}</span>
+  return `<div class="wxtop"><span class="wxbig">${wxIcon(c.weather_code, c.is_day)}</span>
       <div><b class="wxt">${Math.round(c.temperature_2m)}°</b><small>${esc((WX[c.weather_code] || ['', ''])[1])} · feels ${Math.round(c.apparent_temperature)}°</small>
       <small>↑${Math.round(dl.temperature_2m_max[0])}° ↓${Math.round(dl.temperature_2m_min[0])}° · 🌧 ${dl.precipitation_probability_max[0] ?? 0}% · 💨 ${Math.round(c.wind_speed_10m)} km/h</small></div>
       <span class="wxplace">📍 ${esc(p.name)}</span></div>
@@ -3292,8 +3300,19 @@ function wxHTML() {
     <div class="wxhours">${hours.map(i => `<div><small>${hr.time[i].slice(11, 13)}h</small><span>${wxIcon(hr.weather_code[i], hr.is_day[i])}</span><b>${Math.round(hr.temperature_2m[i])}°</b>${hr.precipitation_probability[i] >= 30 ? `<em>${hr.precipitation_probability[i]}%</em>` : ''}</div>`).join('')}</div>
     <div class="wxdays">${dl.time.slice(1, 4).map((t, k) => `<div><small>${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][fromISO(t).getDay()]}</small><span>${wxIcon(dl.weather_code[k + 1])}</span><b>${Math.round(dl.temperature_2m_max[k + 1])}°</b><small>${Math.round(dl.temperature_2m_min[k + 1])}°</small></div>`).join('')}</div>`;
 }
+function wxDraw() {   // the temperature next to the date; a tap opens the whole forecast
+  const p = wxPlace(); let w = null; try { w = JSON.parse(localStorage.mtWx || 'null'); } catch (e) {}
+  const mine = p && w && w.key === p.lat + ',' + p.lon, age = mine ? Date.now() - w.at : Infinity, c = mine && w.data.current;
+  $('wxNow').textContent = c && age < 3 * 3600000 ? `${wxIcon(c.weather_code, c.is_day)} ${Math.round(c.temperature_2m)}°` : p ? '🌤 …' : '🌤';   // older than 3 hours is not "now"
+  $('wxNow').setAttribute('aria-label', 'Weather');
+  if (p && age > 30 * 60000 && Date.now() - wxTried > 60000) setTimeout(wxLoad, 0);
+  if (!$('wxSheet').classList.contains('hidden')) $('wx').innerHTML = wxHTML();
+}
+let wxTried = 0;
+function wxOpen() { $('toast').className = ''; $('wxSheet').classList.remove('hidden'); wxDraw(); }
+function wxClose() { $('wxSheet').classList.add('hidden'); }
 async function wxLoad() {
-  const p = wxPlace(); if (!p || wxLoading) return; wxLoading = true;
+  const p = wxPlace(); if (!p || wxLoading) return; wxLoading = true; wxTried = Date.now();
   try {
     const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${p.lat}&longitude=${p.lon}&timezone=auto&forecast_days=4`
       + '&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m,is_day'
@@ -3301,12 +3320,11 @@ async function wxLoad() {
     if (!r.ok) throw new Error('weather ' + r.status);
     localStorage.mtWx = JSON.stringify({ key: p.lat + ',' + p.lon, at: Date.now(), data: await r.json() });
   } catch (e) { /* offline: keep the last one */ }
-  wxLoading = false;
-  if ($('wx')) $('wx').innerHTML = wxHTML();
+  wxLoading = false; wxDraw();
 }
 function wxSet(name, lat, lon) {
   localStorage.mtWxPlace = JSON.stringify({ name, lat: Math.round(lat * 100) / 100, lon: Math.round(lon * 100) / 100 });   // ~1 km is enough
-  delete localStorage.mtWx; if ($('wx')) $('wx').innerHTML = wxHTML();
+  delete localStorage.mtWx; wxTried = 0; wxDraw();
 }
 function wxLocate() {
   if (!navigator.geolocation) return wxCity();
@@ -3332,12 +3350,7 @@ async function wxSearch() {
   } catch (e) { $('wxRes').innerHTML = '<div class="hint red">No internet?</div>'; }
 }
 function wxPick(i) { const c = wxFound[i]; if (!c) return; closeISheet(); wxSet(c.name, c.latitude, c.longitude); }
-function wxMenu() {
-  openSheet({ title: '🌤 Weather', fields: [], onSave: () => closeISheet(), note: 'Weather from Open-Meteo. The place is kept on this phone only.' });
-  $('iBody').innerHTML = `<div class="tools" style="margin:0 0 12px"><button onclick="closeISheet();wxLocate()">📍 Use my location</button><button onclick="closeISheet();wxCity()">🏙 Change city</button></div>
-    <button class="b-sec" style="width:100%" onclick="delete localStorage.mtWxPlace;delete localStorage.mtWx;closeISheet();renderToday()">Hide the weather</button>`;
-}
-setInterval(() => { if ($('wx') && !$('view-today').classList.contains('hidden')) wxLoad(); }, 30 * 60000);
+setInterval(() => { if (!document.hidden) wxDraw(); }, 5 * 60000);
 
 // ---------- 📆 calendar: shifts, gym & co, and everything else that has a date ----------
 const DEF_SHIFTS = { m: ['☀️', 'Morning', '07:00', '15:00'], a: ['🌆', 'Afternoon', '15:00', '23:00'], n: ['🌙', 'Night', '23:00', '07:00'],
