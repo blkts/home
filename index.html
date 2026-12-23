@@ -160,7 +160,7 @@
   .nums > div:last-child:nth-child(odd) { grid-column:1/-1; } .nums span { grid-row:1/3; font-size:19px; } .nums small { color:var(--muted); font-size:11.5px; line-height:1.25; } .nums b { font-size:15px; overflow-wrap:anywhere; }
   .chips.two { display:grid; grid-template-columns:1fr 1fr; } .chips.two .chip { display:block; text-align:left; border-radius:12px; padding:9px 11px; font-size:13.5px; line-height:1.3; } .chips.two small { display:block; font-size:11.5px; }
   .whorow { display:flex; gap:7px; margin-bottom:12px; } .whorow button { flex:1; min-width:0; padding:9px 4px; font-size:13.5px; font-weight:600; border-radius:12px; border:1px solid var(--line); background:var(--card); color:var(--text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  .whorow button.on { background:color-mix(in srgb, var(--pc) 26%, var(--card)); border-color:var(--pc); } .whorow .av.sm { width:18px; height:18px; font-size:9px; vertical-align:-4px; }
+  .whorow button { display:flex; align-items:center; justify-content:center; gap:6px; line-height:1; } .whorow button.on { background:color-mix(in srgb, var(--pc) 26%, var(--card)); border-color:var(--pc); } .whorow .av.sm { width:20px; height:20px; font-size:10px; line-height:1; letter-spacing:0; }
   .mbars.tall { height:104px; } .stile.on { border-color:var(--c); box-shadow:0 0 0 1px var(--c); } .sfind .tools { margin-top:10px; }
   .billsum { display:grid; grid-template-columns:1fr 1fr; gap:10px; } .billsum > div { background:rgba(255,255,255,.03); border-radius:12px; padding:10px 12px; }
   .billsum small { display:block; color:var(--muted); font-size:12px; } .billsum b { display:block; font-size:19px; margin:2px 0; }
@@ -284,9 +284,9 @@
         box-shadow:0 2px 8px -3px var(--pc); letter-spacing:-.3px; }
   .av.both { background:rgba(255,255,255,.07); box-shadow:none; font-size:13px; }
   .task.done .av { opacity:.4; }
-  #tabs #meAv { width:34px; height:34px; line-height:34px; border-radius:50%; font-size:13px; font-weight:800; color:#fff; letter-spacing:-.3px;
+  #tabs #meAv { width:28px; height:28px; line-height:1; display:flex; align-items:center; justify-content:center; border-radius:50%; font-size:12.5px; font-weight:800; color:#fff; letter-spacing:0;
                 background:linear-gradient(145deg, var(--pc, #4f8cff), color-mix(in srgb, var(--pc, #4f8cff) 55%, #000));
-                box-shadow:0 0 0 2px #0c1117, 0 0 0 4px color-mix(in srgb, var(--pc, #4f8cff) 55%, transparent); margin-top:-2px; }
+                box-shadow:0 0 0 2px #0c1117, 0 0 0 4px color-mix(in srgb, var(--pc, #4f8cff) 55%, transparent); margin:1px 0; }
   #tabs #tab-me em { color:var(--text); font-weight:600; }
   #meAv.flip { animation:flip .35s ease; }
   @keyframes flip { 0% { transform:rotateY(0); } 50% { transform:rotateY(90deg) scale(.9); } 100% { transform:rotateY(0); } }
@@ -364,7 +364,15 @@
   .appbtn.on { background:linear-gradient(160deg, var(--c), color-mix(in srgb, var(--c) 55%, #000)); border-color:transparent; color:#fff; font-weight:700; }
   .appbtn i { position:absolute; top:-4px; right:-3px; font-style:normal; background:var(--red); color:#fff; border-radius:9px; font-size:10px; font-weight:700; min-width:16px; height:16px; line-height:16px; padding:0 4px; }
   .appbtn i.blue { background:var(--accent); } .appbtn.on i { background:#fff; color:#111; }
-  #appbar .appbtn { height:38px; padding:0; border-radius:11px; font-size:0; } #appbar .appbtn span { font-size:20px; line-height:24px; } #appbar .appbtn i { top:-3px; right:-2px; }   /* the name is there for screen readers */
+  #appbar .appbtn { height:45px; padding:0; gap:1px; border-radius:12px; font-size:11px; } #appbar .appbtn span { font-size:19px; line-height:22px; } #appbar .appbtn i { top:-3px; right:-2px; }
+  .subtabs { display:flex; gap:4px; margin:0 0 12px; padding:4px; background:var(--card); border:1px solid var(--line); border-radius:14px; }
+  .subtabs button { position:relative; flex:1 1 auto; min-width:0; padding:9px 2px; border:0; border-radius:10px; background:none; color:#b4c0cc; font-size:13.5px; font-weight:600; white-space:nowrap; }
+  .subtabs button.on { background:color-mix(in srgb, var(--c) 34%, var(--card)); color:#fff; } .subtabs button:active { transform:scale(.96); }
+  .subtabs i { display:inline-block; margin-left:4px; font-style:normal; background:var(--red); color:#fff; border-radius:8px; font-size:10px; min-width:15px; line-height:15px; padding:0 4px; vertical-align:1px; } .subtabs i.blue { background:var(--accent); }
+  @media (max-width: 350px) { .subtabs button { font-size:12px; } #appbar .appbtn { font-size:10px; } }
+  .mtools { display:flex; gap:8px; margin-top:10px; } .mtools .btn-s { font-size:12.5px; padding:6px 11px; }
+  .mplace { display:flex; align-items:center; gap:8px; margin:18px 4px 8px; font-weight:700; font-size:15px; }
+  .blk { display:grid; grid-template-columns:auto minmax(0, 1fr) auto; gap:9px 10px; align-items:center; font-size:14px; } .blk u { height:8px; border-radius:6px; background:linear-gradient(90deg, #facc15, #f59e0b); }
   #tabs button, button, .chip, .irow, .tile { touch-action:manipulation; -webkit-tap-highlight-color:transparent; }
   #tabs b { position:absolute; top:-3px; left:calc(50% + 9px); background:var(--red); color:#fff; font-size:10.5px; font-style:normal;
             border-radius:10px; padding:1px 5px; min-width:17px; line-height:15px; border:2px solid #10151b; }
@@ -503,6 +511,7 @@
     <select id="person" class="hidden" onchange="setPerson(this.value)"></select></div>
   </header>
   <div id="offline" class="hidden">Offline: showing saved data</div>
+  <div id="subTabs" class="subtabs hidden" role="navigation" aria-label="Parts of this app"></div>
 
   <!-- ===================== MONEY ===================== -->
   <section id="view-today" class="hidden"><div id="todayBody"></div></section>
@@ -520,7 +529,6 @@
       <div id="insBox"></div>
       <div id="catBars" style="margin-top:8px"></div>
       <button id="catMore" class="more hidden" onclick="showAllCats=!showAllCats; renderMoney()"></button>
-      <button class="more" style="padding-bottom:0" onclick="openReport()">📊 Monthly report ›</button>
     </div>
 
     <div class="card">
@@ -642,8 +650,6 @@
 <div id="findSheet" class="sheet hidden" onclick="if (event.target === this) closeFind()"><div class="card">
   <input id="findText" type="search" placeholder="Find a task, bill, recipe, light…" autocomplete="off" enterkeyhint="go" oninput="drawFind()" onkeydown="if (event.key === 'Enter' && FOUND[0]) pickFind(0)">
   <div id="findList"></div></div></div>
-<div id="menuSheet" class="sheet hidden" onclick="if (event.target === this) closeMenu()"><div class="card menu">
-  <div class="mgrab"></div><div class="tiles" id="menuTiles"></div></div></div>
 <div id="setSheet" class="sheet hidden" onclick="if (event.target === this) closeSettings()"><div class="card"><div class="mgrab"></div><div id="setBody"></div>
   <div class="btnrow"><button class="b-main" onclick="closeSettings()">Done</button></div></div></div>
 <div id="cook" class="cook hidden"><div class="wrap" id="cookBody"></div></div>
@@ -884,22 +890,44 @@ function showTab(t) {
   window.scrollTo(0, 0);
 }
 // the top bar: main tabs, then every section, then the report
-const APP_COLORS = { daily: '#facc15', cal: '#8b5cf6', care: '#0ea5e9', health: '#ef4444', today: '#f59e0b', money: '#22c55e', todo: '#3b82f6', shop: '#06b6d4', plan: '#a16207', bills: '#6366f1', meals: '#f97316',
+const APP_COLORS = { house: '#14b8a6', daily: '#facc15', cal: '#8b5cf6', care: '#0ea5e9', health: '#ef4444', today: '#f59e0b', money: '#22c55e', todo: '#3b82f6', shop: '#06b6d4', plan: '#a16207', bills: '#6366f1', meals: '#f97316',
   goals: '#ef4444', pantry: '#d97706', car: '#0ea5e9', meters: '#14b8a6', birthdays: '#ec4899', series: '#e11d48', notes: '#8b5cf6', report: '#64748b' };
-let appBarHTML = '';
+// what belongs together is one icon; its parts are the tabs under the title (same groups as GROUPS in mt_home.py)
+const APP_GROUPS = [['today', '☀️', 'Today', ['today']], ['money', '💰', 'Expenses', ['money', 'bills', 'goals', 'plan', 'report']], ['todo', '✅', 'Tasks', ['todo']],
+  ['shop', '🛒', 'Shopping', ['shop']], ['cal', '📆', 'Calendar', ['cal', 'birthdays']], ['meals', '🍽', 'Meals', ['meals']], ['house', '🏠', 'House', ['meters', 'care', 'car']],
+  ['daily', '🏆', 'Daily', ['daily', 'health']], ['series', '📺', 'Series', ['series']], ['notes', '📝', 'Notes', ['notes']]];
+const MAIN_TABS = ['today', 'money', 'todo', 'shop'];
+const partsOf = g => g[3].filter(k => !isHidden(k));
+const curPart = () => localStorage.mtTab === 'more' ? moreSec : localStorage.mtTab;
+const partName = k => k === 'money' ? 'Expenses' : k === 'report' ? 'Report' : (SECTIONS.find(x => x[0] === k) || [])[3] || '';
+function openPart(k) {
+  if (k === 'report') return openReport();
+  goScreen(MAIN_TABS.includes(k) ? k : 'sec:' + k, () => MAIN_TABS.includes(k) ? showTab(k) : openSec(k));
+}
+function badges() {   // how many things wait in each part: [number, red]
+  const out = {}, put = (k, n, red) => { if (n > 0) out[k] = [(out[k] ? out[k][0] : 0) + n, red || !!(out[k] && out[k][1])]; };
+  for (const [k, id, red] of [['today', 'badgeToday', true], ['todo', 'badgeTodo', true], ['shop', 'badgeShop', false]]) { const b = $(id); if (b && !b.classList.contains('hidden')) put(k, parseInt(b.textContent) || 0, red); }
+  if (!DATA) return out;
+  const KIND = { bill: 'bills', birthday: 'birthdays', meter: 'meters', car: 'car', care: 'care', health: 'health' };
+  for (const e of comingUp()) if (KIND[e.it.kind] && e.days <= 3) put(KIND[e.it.kind], 1, e.late);
+  const answered = of('note').filter(n => n.data.reply && !n.data.seen).length;
+  put('notes', answered || of('note').filter(n => n.data.status !== 'done').length, !!answered);
+  put('series', newShows(), true);
+  return out;
+}
+let appBarHTML = '', subTabsHTML = '';
 function renderAppBar() {
-  const cur = localStorage.mtTab === 'more' ? 'sec:' + moreSec : localStorage.mtTab;
-  const badge = (id, cls = '') => { const b = $(id); return b && !b.classList.contains('hidden') && b.textContent ? `<i class="${cls}">${esc(b.textContent)}</i>` : ''; };
-  const openNotes = of('note').filter(n => n.data.status !== 'done').length, answered = of('note').filter(n => n.data.reply && !n.data.seen).length;
-  const btn = (key, icon, label, click, b = '') => `<button class="appbtn ${key === cur ? 'on' : ''}" title="${label}" style="--c:${APP_COLORS[key.replace('sec:', '')] || '#4f8cff'}" onclick="goScreen('${key}', () => ${click})"><span>${icon}</span>${label}${b}</button>`;
-  const html = btn('today', '☀️', 'Today', "showTab('today')", badge('badgeToday'))
-    + btn('money', '💰', 'Expenses', "showTab('money')") + btn('todo', '✅', 'Tasks', "showTab('todo')", badge('badgeTodo'))
-    + btn('shop', '🛒', 'Shopping', "showTab('shop')", badge('badgeShop', 'blue'))
-    + SECTIONS.filter(x => !isHidden(x[0])).map(([k, i, , short]) => btn('sec:' + k, i, short, `openSec('${k}')`,
-        k === 'notes' && (answered || openNotes) ? `<i class="${answered ? '' : 'blue'}">${answered || openNotes}</i>`
-        : k === 'series' && newShows() ? `<i>${newShows()}</i>` : '')).join('')
-    + (isHidden('report') ? '' : btn('report', '📊', 'Report', 'openReport()'));
-  if (html !== appBarHTML) { appBarHTML = html; $('appStrip').innerHTML = html; $('appStrip').style.setProperty('--n', Math.max(5, Math.ceil($('appStrip').children.length / 2))); }   // only touch the page when something changed
+  const cur = curPart(), n = badges(), dot = b => b ? `<i class="${b[1] ? '' : 'blue'}">${b[0]}</i>` : '';
+  const shown = APP_GROUPS.filter(g => partsOf(g).length), here = APP_GROUPS.find(g => g[3].includes(cur));
+  const html = shown.map(g => {
+    const parts = partsOf(g), have = parts.map(k => n[k]).filter(Boolean), sum = have.length ? [have.reduce((t, x) => t + x[0], 0), have.some(x => x[1])] : null;
+    return `<button class="appbtn ${g === here ? 'on' : ''}" title="${g[2]}" style="--c:${APP_COLORS[g[0]] || '#4f8cff'}" onclick="openPart('${parts[0]}')"><span>${g[1]}</span>${g[2]}${dot(sum)}</button>`;
+  }).join('');
+  if (html !== appBarHTML) { appBarHTML = html; $('appStrip').innerHTML = html; $('appStrip').style.setProperty('--n', Math.max(5, Math.ceil(shown.length / 2))); }   // only touch the page when something changed
+  const parts = here ? here[3].filter(k => k === cur || !isHidden(k)) : [];
+  const sub = parts.length < 2 ? '' : parts.map(k => `<button class="${k === cur ? 'on' : ''}" ${k === cur ? 'aria-current="page"' : ''} onclick="openPart('${k}')">${partName(k)}${dot(n[k])}</button>`).join('');
+  if (sub !== subTabsHTML) { subTabsHTML = sub; $('subTabs').innerHTML = sub; $('subTabs').classList.toggle('hidden', !sub); }
+  if (here) $('subTabs').style.setProperty('--c', APP_COLORS[here[0]]);
 }
 
 // =============================== ⚙️ SETTINGS OF THIS PHONE: reminders, and which apps are on top ===============================
@@ -915,7 +943,7 @@ function drawSettings() {
   if ($('setSheet').classList.contains('hidden')) return;
   const empty = emptyApps().filter(k => !isHidden(k));
   $('setBody').innerHTML = `<label>🔔 Reminders on this phone</label>${remindHTML()}
-    <label style="margin-top:18px">🧩 Apps at the top · tap to hide or show</label>
+    <label style="margin-top:18px">🧩 Apps and tabs · tap to hide or show</label>
     <div class="setapps">${SECTIONS.map(([k, i, , short]) => [k, i, short]).concat([['report', '📊', 'Report']]).map(([k, i, n]) =>
       `<button class="${isHidden(k) ? 'off' : ''}" aria-pressed="${!isHidden(k)}" onclick="toggleApp('${k}')"><span>${i}</span>${n}</button>`).join('')}</div>
     <div class="tools">${empty.length ? `<button onclick="setHidden([...HIDDEN, ...emptyApps()])">Hide the ${empty.length} empty one${empty.length > 1 ? 's' : ''}</button>` : ''}${HIDDEN.size ? '<button onclick="setHidden([])">Show everything</button>' : ''}</div>
@@ -1007,7 +1035,7 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('mess
 
 // =============================== 🔍 FIND ANYTHING ===============================
 let FOUND = [];
-const FIND_KIND = { bill: ['📅', 'Bill'], recipe: ['🍽️', 'Recipe'], goal: ['🎯', 'Savings goal'], meter: ['🔢', 'Meter'], car: ['🚗', 'Car'], birthday: ['🎂', 'Birthday'],
+const FIND_KIND = { bill: ['📅', 'Bill'], recipe: ['🍽️', 'Recipe'], goal: ['🎯', 'Goal or debt'], meter: ['🔢', 'Meter'], car: ['🚗', 'Car'], birthday: ['🎂', 'Birthday'],
   pantry: ['🏠', 'At home'], show: ['📺', 'TV series'], care: ['🔧', 'Home care'], health: ['🩺', 'Health'], event: ['📆', 'Plan'], habit: ['🏆', 'Daily'] };
 function openFind() { $('findSheet').classList.remove('hidden'); $('findText').value = ''; drawFind(); $('findText').focus(); }
 function closeFind() { $('findSheet').classList.add('hidden'); $('findText').blur(); }
@@ -1717,7 +1745,9 @@ const LOGT = { fuel: '⛽ Fuel', service: '🔧 Service', repair: '🛠 Repair',
 const BILL_PRESETS = [['Rent', 'monthly'], ['Electricity', 'monthly'], ['Gas', 'monthly'], ['Water', 'monthly'], ['Internet / TV', 'monthly'],
   ['Phone', 'monthly'], ['Car insurance (RCA)', 'yearly'], ['Car inspection (ITP)', 'yearly'], ['Rovinieta', 'yearly'],
   ['Home insurance (PAD)', 'yearly'], ['ID card expires', ''], ['Passport expires', ''], ['Driving licence expires', '']];
-const METER_PRESETS = [['Water', 'm³'], ['Gas', 'm³'], ['Electricity', 'kWh']];
+const METER_PRESETS = [['Water', 'm³', ''], ['Gas', 'm³', ''], ['Electricity', 'kWh', ''], ['Box electricity', 'kWh', 'box'], ['Box water', 'm³', 'box'], ['Garage electricity', 'kWh', 'garage'],
+  ['Block garage', 'kWh', 'block'], ['Block hall', 'kWh', 'block'], ['All boxes', 'kWh', 'block']];
+const METER_PLACES = [['', '🏠', 'Home'], ['box', '📦', 'My box'], ['garage', '🚗', 'My garage'], ['block', '🏢', 'Whole block']];
 const ICON_RULES = [[/electric|curent|energie|lumina|enel|kwh/, '⚡'], [/apa calda|hot water|caldura|heat|termo|incalzire|gcal|radiator/, '♨️'],
   [/water|\bapa\b|canal/, '💧'], [/\bgas\b|\bgaz/, '🔥'], [/internet|wifi|\bdigi\b|\brcs\b|\btv\b|cablu/, '🌐'], [/phone|telefon|mobil/, '📱'],
   [/rent|chirie|\brata\b|mortgage|ipotec|intretinere|admin/, '🏠'], [/\brca\b|casco|asigur|insurance/, '🛡️'], [/\bitp\b|rovinieta|\bcar\b|masina|service|auto/, '🚗'],
@@ -1728,9 +1758,9 @@ const guessIcon = (name, fb = '') => { const f = fold(name || ''); for (const [r
 const METER_ICONS = ['⚡', '💧', '♨️', '🔥', '🚿', '🔢'];
 const METER_TINT = { '⚡': '#facc15', '💧': '#38bdf8', '♨️': '#ef4444', '🔥': '#f97316', '🚿': '#22d3ee' };
 const meterIcon = d => d.icon || guessIcon(d.name + ' ' + (d.unit || ''), '🔢');
-const SECTIONS = [['daily', '🏆', 'Daily', 'Daily'], ['cal', '📆', 'Calendar', 'Calendar'], ['plan', '💼', 'Money planner', 'Planner'], ['bills', '🧾', 'Bills & renewals', 'Bills'], ['meals', '🍽', 'Meals & recipes', 'Meals'],
-  ['goals', '🎯', 'Goals & debts', 'Goals'], ['car', '🚗', 'Car', 'Car'],
-  ['meters', '🔢', 'Meter readings', 'Meters'], ['care', '🔧', 'Home care', 'Home care'], ['health', '🩺', 'Health', 'Health'], ['birthdays', '🎂', 'Birthdays', 'Birthdays'], ['series', '📺', 'TV series', 'Series'], ['notes', '📝', 'Notes for Claude', 'Notes']];
+const SECTIONS = [['bills', '🧾', 'Bills & renewals', 'Bills'], ['goals', '🎯', 'Goals & debts', 'Goals'], ['plan', '💼', 'Money planner', 'Planner'], ['cal', '📆', 'Calendar', 'Calendar'], ['birthdays', '🎂', 'Birthdays', 'Birthdays'],
+  ['meals', '🍽', 'Meals & recipes', 'Meals'], ['meters', '🔢', 'Meter readings', 'Meters'], ['care', '🔧', 'Home care', 'Home care'], ['car', '🚗', 'Car', 'Car'],
+  ['daily', '🏆', 'Daily', 'Daily'], ['health', '🩺', 'Health', 'Health'], ['series', '📺', 'TV series', 'Series'], ['notes', '📝', 'Notes for Claude', 'Notes']];
 
 function nextBirthday(md) {
   const p = String(md).split('-'), y = p.length === 3 ? +p[0] : null, mo = +p[p.length - 2], d = +p[p.length - 1];
@@ -1753,10 +1783,25 @@ function meterStats(d) {
   const use = uses.length ? uses[uses.length - 1] : null;
   return { rd, last: rd[rd.length - 1] || null, use, avg, high: use != null && avg > 0 && use > avg * 1.4 };
 }
+function meterMonth(d) {   // use in 30 days, from the last two readings (null = not known yet)
+  const rd = meterStats(d).rd; if (rd.length < 2) return null;
+  const [a, b] = rd.slice(-2);
+  return (N(b.value) - N(a.value)) / Math.max(daysTo(b.date) - daysTo(a.date), 1) * 30;
+}
+function blockShares() {   // [text, percent]: my box compared with all boxes, my garage with the block's
+  const ms = of('meter').filter(m => m.data.unit === 'kWh').map(m => [m.data, meterMonth(m.data)]).filter(x => x[1] !== null), out = [];
+  for (const [place, word, text] of [['box', 'box', 'Your box uses {} of all boxes'], ['garage', 'gara', 'Your garage uses {} of the block garage']]) {
+    const mine = ms.filter(x => x[0].place === place), all = ms.find(x => x[0].place === 'block' && String(x[0].name || '').toLowerCase().includes(word) && x[1] > 0);
+    if (mine.length && all) out.push([text, Math.round(mine.reduce((t, x) => t + x[1], 0) / all[1] * 1000) / 10]);
+  }
+  return out;
+}
 function meterDue(d) {
+  if (d.day === '' || d.day === 0) return null;   // no reminder wanted
   if ((d.readings || []).some(r => String(r.date).slice(0, 7) === TODAY.slice(0, 7))) return null;
   const t = fromISO(TODAY), last = new Date(t.getFullYear(), t.getMonth() + 1, 0).getDate();
-  return TODAY.slice(0, 8) + String(Math.min(Math.max(Math.round(N(d.day, 25)) || 25, 1), last)).padStart(2, '0');
+  const due = TODAY.slice(0, 8) + String(Math.min(Math.max(Math.round(N(d.day, 25)) || 25, 1), last)).padStart(2, '0');
+  return due < TODAY && !(d.readings || []).length ? null : due;   // a meter you just added is not late
 }
 function carStats(car) {
   const d = car.data;
@@ -1962,17 +2007,11 @@ let moreSec = localStorage.mtMoreSec === 'pantry' ? 'plan' : localStorage.mtMore
 if (moreSec && !SECTIONS.some(x => x[0] === moreSec)) moreSec = '';
 function openSec(k) {
   if (!k) k = 'plan';
-  if (k === 'pantry') { shopView = 'home'; localStorage.mtShopView = 'home'; closeMenu(); showTab('shop'); renderTasks(); return window.scrollTo(0, 0); }   // the pantry lives in Shopping
-  moreSec = k; localStorage.mtMoreSec = k; closeMenu();
+  if (k === 'pantry') { shopView = 'home'; localStorage.mtShopView = 'home'; showTab('shop'); renderTasks(); return window.scrollTo(0, 0); }   // the pantry lives in Shopping
+  moreSec = k; localStorage.mtMoreSec = k;
   if ($('view-more').classList.contains('hidden')) showTab('more'); else renderMore();
   window.scrollTo(0, 0);
 }
-function openMenu() {
-  $('menuTiles').innerHTML = SECTIONS.map(([k, i, t]) => `<button class="tile ${k === moreSec && localStorage.mtTab === 'more' ? 'on' : ''}" onclick="openSec('${k}')"><span>${i}</span><b>${t}</b><small>${tileInfo(k)}</small></button>`).join('')
-    + `<button class="tile" onclick="closeMenu();openReport()"><span>📊</span><b>Monthly report</b><small>Where the money went</small></button>`;
-  $('menuSheet').classList.remove('hidden');
-}
-function closeMenu() { $('menuSheet').classList.add('hidden'); }
 function renderMore() {
   if (!DATA) return;
   const sec = SECTIONS.find(x => x[0] === moreSec);
@@ -1990,48 +2029,6 @@ function jumpTo(id) {
   if (it.kind === 'car') { carId = it.id; localStorage.mtCar = carId; }
   openSec({ bill: 'bills', birthday: 'birthdays', meter: 'meters', car: 'car', pantry: 'pantry', show: 'series', care: 'care', health: 'health', event: 'cal', habit: 'daily' }[it.kind] || '');
 }
-function tileInfo(k) {
-  switch (k) {
-    case 'daily': { const [now] = hbBoard($('person').value, TODAY); return now.length ? `${now.filter(x => x[1].done).length} of ${now.length} done` : 'Points for everyday things'; }
-    case 'notes': {
-      const open = of('note').filter(n => n.data.status !== 'done').length, answered = of('note').filter(n => n.data.reply && !n.data.seen).length;
-      return answered ? `<b class="green">${answered} answered</b>` : open ? open + ' open' : 'Bugs, ideas, improvements';
-    }
-    case 'plan': {
-      const st = planStats();
-      return st ? `Left: <span class="${st.left < 0 ? 'red' : 'green'}" style="font-weight:600">${money(st.left, cur())}</span>` : 'Income − fixed costs = left';
-    }
-    case 'bills': {
-      const open = of('bill').filter(b => !b.data.done), due = open.filter(b => b.data.due && daysTo(b.data.due) <= N(b.data.remind, 7)).length;
-      return due ? `<b class="orange">${due} due soon</b>` : open.length ? open.length + ' tracked' : 'Rent, internet, RCA, ITP…';
-    }
-    case 'meals': {
-      const ms = dayMeals(TODAY, mealWho()), now = new Date().toTimeString().slice(0, 5);
-      const next = ms.find(m => (m.data.to || m.data.from || '99') >= now);
-      if (next) return `Next: <span style="color:var(--text);font-weight:600">${esc(next.data.from || '')} ${esc(next.data.slot || '')}</span>${next.data.title ? ' · ' + esc(next.data.title) : ''}`;
-      return ms.length ? 'Done for today ✓' : 'Plan the week';
-    }
-    case 'goals': {
-      const g = of('goal').find(g => goalStats(g.data).pct < 1);
-      return g ? esc(g.data.name) + ' · ' + Math.round(goalStats(g.data).pct * 100) + '%' : of('goal').length ? 'All reached 🎉' : 'Save up or pay back';
-    }
-    case 'meters': {
-      const due = of('meter').filter(m => { const d = meterDue(m.data); return d && daysTo(d) <= 3; }).length;
-      return due ? `<b class="orange">${due} reading${due > 1 ? 's' : ''} due</b>` : of('meter').length ? 'Up to date' : 'Water, gas, electricity';
-    }
-    case 'car': { const c = of('car')[0]; return c ? kmf(carStats(c).km) + ' km' : 'Fuel & service'; }
-    case 'birthdays': {
-      const r = of('birthday').filter(b => b.data.date).map(b => ({ n: daysTo(nextBirthday(b.data.date).date), name: b.data.name })).sort((a, b) => a.n - b.n)[0];
-      return r ? esc(r.name) + ' ' + (r.n === 0 ? 'today 🎉' : r.n === 1 ? 'tomorrow' : 'in ' + r.n + ' days') : 'Never forget one';
-    }
-    case 'pantry': {
-      const low = of('pantry').filter(p => N(p.data.qty) <= N(p.data.min)).length;
-      return low ? `<b class="orange">${low} running low</b>` : of('pantry').length ? of('pantry').length + ' items' : 'What you have at home';
-    }
-  }
-  return '';
-}
-
 // ---------- the numbers on top of every app (same rules as "numbers" in mt_home.py on the PC) ----------
 function numbers(key) {
   const out = [], add = (icon, name, value, id = null, tone = null) => out.push({ icon, name, value: String(value), id, tone });
@@ -2056,7 +2053,8 @@ function numbers(key) {
   } else if (key === 'meters') {
     const ms = of('meter'); if (!ms.length) return out;
     const dues = ms.map(m => [meterDue(m.data), m]).filter(x => x[0]).sort(byDate);
-    add('✅', 'Read this month', `${ms.length - dues.length} of ${ms.length}`, null, dues.length ? null : 'good');
+    const read = ms.filter(m => (m.data.readings || []).some(r => String(r.date).slice(0, 7) === TODAY.slice(0, 7))).length;
+    add('✅', 'Read this month', `${read} of ${ms.length}`, null, read === ms.length ? 'good' : null);
     if (dues.length) add('📤', 'Send next: ' + (dues[0][1].data.name || ''), day(dues[0][0]), dues[0][1].id, dues[0][0] < TODAY ? 'bad' : daysTo(dues[0][0]) <= 3 ? 'warn' : null);
     const cost = sum(ms, m => (meterStats(m.data).use || 0) * N(m.data.price));
     if (cost > 0) add('💸', 'Cost of the last readings', M(cost));
@@ -2518,31 +2516,68 @@ async function shareReading(id) {
   try { await navigator.clipboard.writeText(text); toast('✓ Copied: ' + text); } catch (e) { toast('Could not copy it', false); }
 }
 function secMeters() {
-  const have = of('meter').map(m => fold(m.data.name || ''));
-  return `${numCard('meters')}${of('meter').map(m => {
+  const ms = of('meter'), have = ms.map(m => fold(m.data.name || '')), placed = ms.some(m => m.data.place);
+  const card = m => {
     const d = m.data, st = meterStats(d), u = esc(d.unit || ''), due = meterDue(d), ic = meterIcon(d), tint = METER_TINT[ic] || '#4f8cff';
     const uses = []; for (let i = 1; i < st.rd.length; i++) uses.push([st.rd[i].date, N(st.rd[i].value) - N(st.rd[i - 1].value)]);
     const lastSix = uses.slice(-6), max = Math.max(...lastSix.map(x => x[1]), 1), price = N(d.price);
     const bars = lastSix.length >= 2 ? `<div class="mbars">${lastSix.map(([dt, v], i) => `<div class="mb ${i === lastSix.length - 1 ? 'last' : ''}" title="${fmtN(v)} ${u}"><span style="height:${Math.max(6, Math.round(v / max * 100))}%"></span><small>${MON[+dt.slice(5, 7) - 1]}</small></div>`).join('')}</div>` : '';
-    const dueTxt = due ? (daysTo(due) < 0 ? 'late: send it now' : daysTo(due) === 0 ? 'send it today' : 'send by ' + lowDay(due, false)) : '✓ read this month';
+    const dueTxt = due ? (daysTo(due) < 0 ? 'late: send it now' : daysTo(due) === 0 ? 'send it today' : 'send by ' + lowDay(due, false)) : st.last && st.last.date.slice(0, 7) === TODAY.slice(0, 7) ? '✓ read this month' : '';
     return `<div class="card meter" style="--mc:${tint}"><div class="mtop"><span class="mic">${ic}</span>
       <div class="t" onclick="editMeter('${esc(m.id)}')"><b>${esc(d.name)}</b><small>${st.last ? `${fmtN(st.last.value)} ${u} · ${esc(lowDay(st.last.date, false))}` : 'no readings yet'}</small></div>
-      ${st.last ? `<button class="btn-s ghost" onclick="shareReading('${esc(m.id)}')" aria-label="Send the reading">📤</button><button class="btn-s ghost" onclick="undoReading('${esc(m.id)}')" aria-label="Delete the last reading">↶</button>` : ''}<button class="btn-s" onclick="addReading('${esc(m.id)}')">＋ Reading</button></div>
+      <button class="btn-s" onclick="addReading('${esc(m.id)}')">＋ Reading</button></div>
       ${st.use != null ? `<div class="muse"><b>${fmtN(st.use)} ${u}</b> used last time${price ? ` · ≈ ${money(st.use * price, cur())}` : ''}${st.avg ? ` · usual ${fmtN(Math.round(st.avg * 10) / 10)}` : ''}${st.high ? ' <b class="red">⚠ high</b>' : ''}</div>` : ''}
-      ${bars}<div class="mdue ${due && daysTo(due) <= 3 ? 'orange' : due ? '' : 'green'}">${due ? '📅 ' : ''}${esc(dueTxt)}${d.note ? ` · <span class="muted">${esc(d.note)}</span>` : ''}</div></div>`;
-  }).join('') || '<div class="card"><div class="empty">Add your water, gas and electricity meters. You get a reminder before the day you send readings.</div></div>'}<div class="card"><label>＋ Add a meter</label><div class="chips">${METER_PRESETS.map(([n, u], i) => have.includes(fold(n)) ? '' : `<button class="chip" onclick="editMeter(null,${i})">${guessIcon(n + ' ' + u, '🔢')} ${n}</button>`).join('')}
-    <button class="chip" onclick="editMeter(null,-1)">＋ Other</button></div></div>`;
+      ${bars}<div class="mdue ${due && daysTo(due) <= 3 ? 'orange' : due ? '' : 'green'}">${due ? '📅 ' : ''}${esc(dueTxt)}${d.note ? `${dueTxt ? ' · ' : ''}<span class="muted">${esc(d.note)}</span>` : ''}</div>
+      ${st.last ? `<div class="mtools"><button class="btn-s ghost" onclick="shareReading('${esc(m.id)}')">📤 Send</button><button class="btn-s ghost" onclick="undoReading('${esc(m.id)}')">↶ Delete last</button></div>` : ''}</div>`;
+  };
+  const inPlace = p => ms.filter(m => METER_PLACES.some(x => x[0] === (m.data.place || '')) ? (m.data.place || '') === p : p === '');
+  const sections = METER_PLACES.map(([p, ic, name]) => { const l = inPlace(p); return l.length ? (placed ? `<div class="mplace"><span>${ic}</span>${name}</div>` : '') + (p === 'block' ? blockCard(l) : '') + l.map(card).join('') : ''; }).join('');
+  const missing = METER_PRESETS.map((x, i) => [...x, i]).filter(x => !have.includes(fold(x[0])));
+  return `${numCard('meters')}${ms.length > 1 ? '<button class="b-main wide" style="margin-bottom:12px" onclick="readAll()">📝 Write all readings</button>' : ''}
+    ${sections || '<div class="card"><div class="empty">Add your water, gas and electricity meters. You get a reminder before the day you send readings.</div></div>'}<div class="card"><label>＋ Add a meter</label>
+    ${placed ? '' : '<button class="b-main wide" style="margin-bottom:12px" onclick="addPlaces()">📦 🚗 🏢 Add box, garage and block (6 meters)</button>'}
+    ${METER_PLACES.map(([p, ic, name]) => { const l = missing.filter(x => x[2] === p); return l.length ? `<div class="hint" style="margin:8px 0 6px">${ic} ${name}</div><div class="chips">${l.map(([n, u, , i]) => `<button class="chip" onclick="editMeter(null,${i})">${guessIcon(n + ' ' + u, '🔢')} ${n}</button>`).join('')}</div>` : ''; }).join('')}
+    <div class="chips" style="margin-top:10px"><button class="chip" onclick="editMeter(null,-1)">＋ Other</button></div></div>`;
+}
+function blockCard(l) {   // the whole block side by side, about a month each
+  const xs = l.map(m => [m.data, meterMonth(m.data)]).filter(x => x[1] !== null); if (!xs.length) return '<div class="hint" style="margin:0 4px 10px">After two readings you see here how much each one uses in a month.</div>';
+  const max = Math.max(...xs.map(x => x[1]), 1);
+  return `<div class="card"><label>About per month</label><div class="blk">${xs.map(([d, v]) => `<span>${esc(d.name)}</span><u style="width:${Math.max(3, Math.round(v / max * 100))}%"></u><b>${fmtN(Math.round(v))} ${esc(d.unit || '')}</b>`).join('')}</div>
+    ${blockShares().map(([t, p]) => `<div class="hint" style="margin:10px 0 0">${t.replace('{}', `<b>${fmtN(p)}%</b>`)}</div>`).join('')}</div>`;
+}
+const meterDay = () => { const m = of('meter').find(m => !m.data.place && m.data.day); return m ? m.data.day : 25; };   // new ones: the same day as the one you have
+const newMeter = i => { const [name, unit, place] = METER_PRESETS[i]; return { name, unit, place, day: place === 'block' ? '' : meterDay() }; };
+function addPlaces() {
+  const have = of('meter').map(m => fold(m.data.name || '')), ids = [];
+  METER_PRESETS.forEach((x, i) => { if (x[2] && !have.includes(fold(x[0]))) { const id = newId(); ids.push(id); behind(saveItem('meter', newMeter(i), id)); } });
+  toast(`✓ Added ${ids.length} meters`, true, () => ids.forEach(id => delItem({ id })));
+}
+function readAll() {   // one form, every meter: fill in the ones you read
+  const ms = METER_PLACES.flatMap(([p]) => of('meter').filter(m => (m.data.place || '') === p)), last = ms.map(m => meterStats(m.data).last);
+  openSheet({
+    title: 'Write all readings', values: { date: TODAY }, note: 'Leave empty the ones you did not read.',
+    fields: ms.map((m, i) => ['m' + i, `${meterIcon(m.data)} ${m.data.name}${last[i] ? ` · last ${fmtN(last[i].value)}` : ''}`, 'num']).concat([['date', 'Date', 'date']]),
+    onSave: out => {
+      const day = out.date || TODAY, now = ms.map((m, i) => [m, out['m' + i], last[i]]).filter(x => x[1] !== '');
+      if (!now.length) return toast('Write at least one reading', false), false;
+      const low = now.filter(x => x[2] && x[1] < N(x[2].value));
+      if (low.length && !confirm(`Lower than the last reading: ${low.map(x => x[0].data.name).join(', ')}. Save anyway?`)) return false;
+      const back = now.map(x => putBack(x[0]));
+      for (const [m, v] of now) behind(saveItem('meter', { ...m.data, readings: (m.data.readings || []).filter(r => r.date !== day).concat([{ date: day, value: v }]) }, m.id));
+      toast(`✓ ${now.length} reading${now.length > 1 ? 's' : ''} saved`, true, () => back.forEach(f => f()));
+    },
+  });
 }
 function editMeter(id, pi) {
   const it = id ? getItem(id) : null;
-  const vals = it ? { ...it.data } : (pi >= 0 ? { name: METER_PRESETS[pi][0], unit: METER_PRESETS[pi][1], day: 25 } : { day: 25 });
+  const vals = it ? { ...it.data } : (pi >= 0 ? newMeter(pi) : { day: meterDay() });
   openSheet({
     title: it ? 'Edit meter' : 'New meter', values: vals,
-    fields: [['name', 'Name', 'text'], ['icon', 'Picture', 'emoji', [meterIcon(vals)].concat(METER_ICONS.filter(x => x !== meterIcon(vals)))], ['unit', 'Unit', 'combo', ['m³', 'kWh', 'Gcal']],
-      ['day', 'Send the reading on day (of the month)', 'num'], ['price', 'Price per unit (optional, shows the cost)', 'num'], ['note', 'Note (client code, how to send it…)', 'text']],
+    fields: [['name', 'Name', 'text'], ['icon', 'Picture', 'emoji', [meterIcon(vals)].concat(METER_ICONS.filter(x => x !== meterIcon(vals)))], ['place', 'Where', 'choice', Object.fromEntries(METER_PLACES.map(([k, i, n]) => [k, i + ' ' + n]))], ['unit', 'Unit', 'combo', ['m³', 'kWh', 'Gcal']],
+      ['day', 'Remind me on day of the month (empty = no reminder)', 'num'], ['price', 'Price per unit (optional, shows the cost)', 'num'], ['note', 'Note (client code, how to send it…)', 'text']],
     onSave: out => {
       if (!out.name) return toast('Give it a name', false), false;
-      out.day = Math.min(Math.max(Math.round(N(out.day, 25)) || 25, 1), 31);
+      if (out.day !== '') out.day = Math.min(Math.max(Math.round(N(out.day, 25)) || 25, 1), 31);
       if (out.price === '' || out.price == null) delete out.price;
       return itemSave('meter', { ...vals, ...out }, it);
     },
@@ -4352,7 +4387,7 @@ const onEnter = (id, fn) => $(id).addEventListener('keydown', e => { if (e.key =
 onEnter('text', addText); onEnter('taskText', addTask); onEnter('shopText', addShop); onEnter('pin', savePin); onEnter('keyIn', saveKey);
 $('text').addEventListener('input', preview);
 $('taskText').addEventListener('input', taskPreview);
-document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeMenu(); closeCook(); closeSheet(); closeMSheet(); closeISheet(); closeReport(); } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeCook(); closeSheet(); closeMSheet(); closeISheet(); closeReport(); } });
 for (const ev of ['input', 'click']) $('iBody').addEventListener(ev, e => { if (iSheet && (ev === 'input' || e.target.closest('.chip,.x'))) iSheet.dirty = true; });
 $('iBody').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') sheetSave(); });
 onEnter('mAmount', saveTx);
@@ -4380,7 +4415,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && DA
     const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0;
     x0 = null;
     if (Math.abs(dx) < 80 || Math.abs(dy) > Math.abs(dx) * 0.5 || Date.now() - t0 > 600) return;
-    const order = ['today', 'money', 'todo', 'shop'].concat(SECTIONS.filter(x => !isHidden(x[0])).map(x => 'sec:' + x[0]));
+    const order = APP_GROUPS.flatMap(partsOf).filter(k => k !== 'report').map(k => MAIN_TABS.includes(k) ? k : 'sec:' + k);
     const i = order.indexOf(screenKey()), next = order[(i + (dx < 0 ? 1 : -1) + order.length) % order.length];
     goScreen(next, () => next.startsWith('sec:') ? openSec(next.slice(4)) : showTab(next));
   }, { passive: true });
