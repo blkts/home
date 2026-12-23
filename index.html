@@ -22,7 +22,8 @@
 
   header { display:flex; justify-content:space-between; align-items:center; margin:4px 2px 14px; }
   header h1 { font-size:22px; margin:0; }
-  .notebtn { background:var(--card); border:1px solid var(--line); border-radius:12px; font-size:18px; width:42px; height:40px; padding:0; }
+  .notebtn i { position:absolute; top:-5px; right:-4px; font-style:normal; background:var(--red); color:#fff; border-radius:9px; font-size:10px; font-weight:700; min-width:16px; line-height:16px; padding:0 4px; } .notebtn i.blue { background:var(--accent); }
+  .notebtn { position:relative; background:var(--card); border:1px solid var(--line); border-radius:12px; font-size:18px; width:42px; height:40px; padding:0; }
   .note .t b { font-weight:600; } .note.done .t > b, .note.done .t > small, .note.done .ic { opacity:.5; } .note .reply { color:var(--green); font-size:13.5px; margin-top:4px; }
   header small { color:var(--muted); font-size:13px; }
   .who { font-size:14px; color:var(--text); background:var(--card); border:1px solid var(--line); border-radius:20px;
@@ -364,7 +365,7 @@
   .appbtn.on { background:linear-gradient(160deg, var(--c), color-mix(in srgb, var(--c) 55%, #000)); border-color:transparent; color:#fff; font-weight:700; }
   .appbtn i { position:absolute; top:-4px; right:-3px; font-style:normal; background:var(--red); color:#fff; border-radius:9px; font-size:10px; font-weight:700; min-width:16px; height:16px; line-height:16px; padding:0 4px; }
   .appbtn i.blue { background:var(--accent); } .appbtn.on i { background:#fff; color:#111; }
-  #appbar .appbtn { height:45px; padding:0; gap:1px; border-radius:12px; font-size:11px; } #appbar .appbtn span { font-size:19px; line-height:22px; } #appbar .appbtn i { top:-3px; right:-2px; }
+  #appbar .appbtn { height:47px; padding:0; gap:1px; border-radius:12px; font-size:11px; } #appbar .appbtn span { font-size:19px; line-height:22px; } #appbar .appbtn i { top:-3px; right:-2px; }
   .subtabs { display:flex; gap:4px; margin:0 0 12px; padding:4px; background:var(--card); border:1px solid var(--line); border-radius:14px; }
   .subtabs button { position:relative; flex:1 1 auto; min-width:0; padding:9px 2px; border:0; border-radius:10px; background:none; color:#b4c0cc; font-size:13.5px; font-weight:600; white-space:nowrap; }
   .subtabs button.on { background:color-mix(in srgb, var(--c) 34%, var(--card)); color:#fff; } .subtabs button:active { transform:scale(.96); }
@@ -507,7 +508,7 @@
   <nav id="appbar"><div id="appStrip"></div></nav>
   <header>
     <div><h1 id="pageTitle">💰 Expenses</h1><small id="dateLine"></small></div>
-    <div class="hbtns"><button class="notebtn" onclick="openFind()" title="Find anything" aria-label="Find anything">🔍</button><button class="notebtn" onclick="quickNote()" aria-label="Write a note" title="Write a note: bug, idea, improvement">📝</button><button class="notebtn" onclick="openSettings()" title="Settings: reminders and apps" aria-label="Settings">⚙️</button>
+    <div class="hbtns"><button class="notebtn" onclick="openFind()" title="Find anything" aria-label="Find anything">🔍</button><button class="notebtn" onclick="quickNote()" aria-label="Write a note" title="Write a note: bug, idea, improvement">📝<i id="noteBadge" class="hidden"></i></button><button class="notebtn" onclick="openSettings()" title="Settings: reminders and apps" aria-label="Settings">⚙️</button>
     <select id="person" class="hidden" onchange="setPerson(this.value)"></select></div>
   </header>
   <div id="offline" class="hidden">Offline: showing saved data</div>
@@ -581,6 +582,7 @@
     </div>
     <div class="segment" style="margin-bottom:12px"><button id="fMine" onclick="setTaskFilter('mine')">Mine</button><button id="fAll" onclick="setTaskFilter('all')">Everyone</button></div>
     <div class="card"><div id="taskList"></div></div>
+    <div id="taskDaily"></div>
   </section>
 
   <!-- ===================== SHOPPING ===================== -->
@@ -631,6 +633,7 @@
     <select id="eRepeat"><option value="">Doesn't repeat</option><option value="daily">Every day</option>
       <option value="weekly">Every week</option><option value="monthly">Every month</option><option value="yearly">Every year</option></select>
     <label>Note</label><input id="eNote" autocomplete="off">
+    <button type="button" class="chip" id="eDaily" style="margin:2px 0 12px" onclick="taskToDaily()">🏆 Move to Daily (points and streaks)</button>
     <div class="btnrow"><button class="b-del" onclick="deleteTask()">Delete</button><button class="b-sec" onclick="closeSheet()">Cancel</button><button class="b-main" onclick="saveTask()">Save</button></div>
   </div>
 </div>
@@ -893,13 +896,17 @@ function showTab(t) {
 const APP_COLORS = { house: '#14b8a6', daily: '#facc15', cal: '#8b5cf6', care: '#0ea5e9', health: '#ef4444', today: '#f59e0b', money: '#22c55e', todo: '#3b82f6', shop: '#06b6d4', plan: '#a16207', bills: '#6366f1', meals: '#f97316',
   goals: '#ef4444', pantry: '#d97706', car: '#0ea5e9', meters: '#14b8a6', birthdays: '#ec4899', series: '#e11d48', notes: '#8b5cf6', report: '#64748b' };
 // what belongs together is one icon; its parts are the tabs under the title (same groups as GROUPS in mt_home.py)
-const APP_GROUPS = [['today', '☀️', 'Today', ['today']], ['money', '💰', 'Expenses', ['money', 'bills', 'goals', 'plan', 'report']], ['todo', '✅', 'Tasks', ['todo']],
-  ['shop', '🛒', 'Shopping', ['shop']], ['cal', '📆', 'Calendar', ['cal', 'birthdays']], ['meals', '🍽', 'Meals', ['meals']], ['house', '🏠', 'House', ['meters', 'care', 'car']],
-  ['daily', '🏆', 'Daily', ['daily', 'health']], ['series', '📺', 'Series', ['series']], ['notes', '📝', 'Notes', ['notes']]];
+const APP_GROUPS = [['today', '☀️', 'Today', ['today']], ['money', '💰', 'Expenses', ['money', 'bills', 'goals', 'plan', 'report']], ['todo', '✅', 'Tasks', ['todo', 'daily']],
+  ['shop', '🛒', 'Shopping', ['shop']], ['cal', '📆', 'Calendar', ['cal', 'birthdays', 'health']], ['meals', '🍽', 'Meals', ['meals']], ['house', '🏠', 'House', ['meters', 'care', 'car']],
+  ['series', '📺', 'Series', ['series']]];   // the notes open from 📝 at the top
 const MAIN_TABS = ['today', 'money', 'todo', 'shop'];
 const partsOf = g => g[3].filter(k => !isHidden(k));
 const curPart = () => localStorage.mtTab === 'more' ? moreSec : localStorage.mtTab;
-const partName = k => k === 'money' ? 'Expenses' : k === 'report' ? 'Report' : (SECTIONS.find(x => x[0] === k) || [])[3] || '';
+const partName = k => k === 'todo' ? 'To do' : k === 'daily' ? 'Daily' + dailyCount() : k === 'money' ? 'Expenses' : k === 'report' ? 'Report' : (SECTIONS.find(x => x[0] === k) || [])[3] || '';
+function dailyCount() {   // " 3/8" on the Daily tab
+  const [now] = DATA && of('habit').length ? hbBoard($('person').value, TODAY) : [[]];
+  return now.length ? ` ${now.filter(x => x[1].done).length}/${now.length}` : '';
+}
 function openPart(k) {
   if (k === 'report') return openReport();
   goScreen(MAIN_TABS.includes(k) ? k : 'sec:' + k, () => MAIN_TABS.includes(k) ? showTab(k) : openSec(k));
@@ -923,11 +930,12 @@ function renderAppBar() {
     const parts = partsOf(g), have = parts.map(k => n[k]).filter(Boolean), sum = have.length ? [have.reduce((t, x) => t + x[0], 0), have.some(x => x[1])] : null;
     return `<button class="appbtn ${g === here ? 'on' : ''}" title="${g[2]}" style="--c:${APP_COLORS[g[0]] || '#4f8cff'}" onclick="openPart('${parts[0]}')"><span>${g[1]}</span>${g[2]}${dot(sum)}</button>`;
   }).join('');
-  if (html !== appBarHTML) { appBarHTML = html; $('appStrip').innerHTML = html; $('appStrip').style.setProperty('--n', Math.max(5, Math.ceil(shown.length / 2))); }   // only touch the page when something changed
+  if (html !== appBarHTML) { appBarHTML = html; $('appStrip').innerHTML = html; $('appStrip').style.setProperty('--n', Math.max(4, Math.ceil(shown.length / 2))); }   // only touch the page when something changed
   const parts = here ? here[3].filter(k => k === cur || !isHidden(k)) : [];
   const sub = parts.length < 2 ? '' : parts.map(k => `<button class="${k === cur ? 'on' : ''}" ${k === cur ? 'aria-current="page"' : ''} onclick="openPart('${k}')">${partName(k)}${dot(n[k])}</button>`).join('');
   if (sub !== subTabsHTML) { subTabsHTML = sub; $('subTabs').innerHTML = sub; $('subTabs').classList.toggle('hidden', !sub); }
   if (here) $('subTabs').style.setProperty('--c', APP_COLORS[here[0]]);
+  const nb = n.notes; $('noteBadge').className = nb ? (nb[1] ? '' : 'blue') : 'hidden'; $('noteBadge').textContent = nb ? nb[0] : '';
 }
 
 // =============================== ⚙️ SETTINGS OF THIS PHONE: reminders, and which apps are on top ===============================
@@ -944,7 +952,7 @@ function drawSettings() {
   const empty = emptyApps().filter(k => !isHidden(k));
   $('setBody').innerHTML = `<label>🔔 Reminders on this phone</label>${remindHTML()}
     <label style="margin-top:18px">🧩 Apps and tabs · tap to hide or show</label>
-    <div class="setapps">${SECTIONS.map(([k, i, , short]) => [k, i, short]).concat([['report', '📊', 'Report']]).map(([k, i, n]) =>
+    <div class="setapps">${SECTIONS.filter(x => x[0] !== 'notes').map(([k, i, , short]) => [k, i, short]).concat([['report', '📊', 'Report']]).map(([k, i, n]) =>
       `<button class="${isHidden(k) ? 'off' : ''}" aria-pressed="${!isHidden(k)}" onclick="toggleApp('${k}')"><span>${i}</span>${n}</button>`).join('')}</div>
     <div class="tools">${empty.length ? `<button onclick="setHidden([...HIDDEN, ...emptyApps()])">Hide the ${empty.length} empty one${empty.length > 1 ? 's' : ''}</button>` : ''}${HIDDEN.size ? '<button onclick="setHidden([])">Show everything</button>' : ''}</div>
     <div class="hint" style="margin:10px 0 12px">Only on this phone. Nothing is deleted, and 🔍 still finds hidden apps.</div>`;
@@ -1683,6 +1691,7 @@ function openTask(id) {
   $('eWho').innerHTML = [['', 'Both']].concat(META.people.map(p => [p, p])).map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join('');
   $('eWho').value = t.person || '';
   chipify($('eWho')); chipify($('eRepeat'));
+  $('eDaily').classList.toggle('hidden', t.list !== 'todo' || !!t.done);
   $('sheet').classList.remove('hidden');
 }
 function setEDue(w) {
@@ -1711,6 +1720,20 @@ async function saveTask() {
   Object.assign(t, body); closeSheet(); renderTasks();
   toast('✓ Saved', true, () => api('/api/task_save', before));
   try { await api('/api/task_save', body); load(); } catch (e) { fail(e); lastJSON = ''; load(); }
+}
+function habitFromTask(t) {   // same as from_task in mt_habits.py
+  const d = { icon: '⭐', name: t.title, pts: 10, who: t.person || '', part: '', every: 'd', times: 1 };
+  if (t.repeat === 'weekly') { d.every = 'w'; d.days = [(fromISO(t.due || TODAY).getDay() + 6) % 7]; }
+  if (t.repeat === 'monthly' || t.repeat === 'yearly') { d.every = 'n'; d.n = t.repeat === 'monthly' ? 30 : 365; }
+  return d;
+}
+async function taskToDaily() {
+  const t = editing; if (!t) return;
+  const title = $('eTitle').value.trim() || t.title, id = hbId();
+  const d = habitFromTask({ title, person: $('eWho').value, repeat: $('eRepeat').value, due: $('eDue').value });
+  closeSheet(); TASKS = TASKS.filter(x => x !== t); behind(saveItem('habit', d, id)); renderTasks();
+  toast(`🏆 ${title} is in Daily · +10 points, ${hbEvery(d)}`, true, () => Promise.all([api('/api/task_save', recreate(t)), delItem({ id })]));
+  try { await api('/api/task_delete', { id: t.id }); load(); } catch (e) { fail(e); lastJSON = ''; load(); }
 }
 async function deleteTask() {
   if (!editing) return;
@@ -3874,10 +3897,10 @@ function editHabit(id) {
       itemSave('habit', d, it || { id: hbId(), isNewPlan: true }, `✓ ${d.name} · +${d.pts} points, ${hbEvery(d)}`);
     }, onDelete: it ? () => itemDelete(it) : null });
 }
-function dailyCard() {   // on Today
+function dailyCard(onlyLeft) {   // on Today and under the tasks (there only while something is left)
   if (!of('habit').length) return '';
   const me = $('person').value, lg = hbLogs(), [now] = hbBoard(me, TODAY, lg), left = now.filter(x => !x[1].done), s = hbStats(lg, me);
-  if (!now.length) return '';
+  if (!now.length || (onlyLeft && !left.length)) return '';
   return `<div class="card"><label>🏆 Daily <a href="#" style="float:right;color:#facc15;text-decoration:none" onclick="openSec('daily');return false">${s.today} points today${s.streak ? ' · 🔥 ' + s.streak : ''}</a></label>
     <div class="hbx big" style="margin-top:0"><span style="width:${Math.round(100 * (now.length - left.length) / now.length)}%"></span></div>
     ${left.length ? `<div class="chips">${left.map(([i, x]) => `<button class="chip" onclick="hbTick('${esc(i.id)}', TODAY)">${esc(i.data.icon || '⭐')} ${esc(i.data.name)}${x.need > 1 ? `<small> ${x.n}/${x.need}</small>` : ''}</button>`).join('')}</div>` : '<div class="empty">All done for today 🎉</div>'}</div>`;
@@ -3936,7 +3959,8 @@ function bookCheck(id) {
   const it = getItem(id); if (!it) return;
   editHealth('visit', null, null, { name: it.data.name, who: it.data.who || '', icon: it.data.icon || '🩺', date: addDays(TODAY, 7) });
 }
-function renderTaskLinked() {   // Tasks: what Home care & Health need in the next 7 days
+function renderTaskLinked() {   // Tasks: what Home care & Health need in the next 7 days, and what is left of Daily
+  $('taskDaily').innerHTML = isHidden('daily') ? '' : dailyCard(true);
   const me = $('person').value;
   const xs = [];
   for (const it of of('care')) { const nx = careNext(it.data); if (daysTo(nx) <= 7 && (!it.data.who || it.data.who === me || taskFilter !== 'mine')) xs.push({ it, nx, kind: 'care' }); }
@@ -4103,7 +4127,10 @@ function quickNote(id) {
     },
     onDelete: it ? () => itemDelete(it) : null,
   });
-  setTimeout(() => { const t = $('f_text'); if (t) t.focus(); }, 80);
+  const all = of('note'), open = all.filter(n => n.data.status !== 'done').length, fresh = all.filter(n => n.data.reply && !n.data.seen).length;
+  if (!it && all.length && !(localStorage.mtTab === 'more' && moreSec === 'notes')) $('iBody').insertAdjacentHTML('afterbegin',
+    `<button type="button" class="chip" style="width:100%;margin-bottom:14px;padding:11px" onclick="closeISheet();openSec('notes')">📋 My notes · ${fresh ? `<b class="green">${fresh} answered</b> · ` : ''}${open} open ›</button>`);
+  if (!fresh) setTimeout(() => { const t = $('f_text'); if (t) t.focus(); }, 80);
 }
 let noteFilter = 'open';
 function secNotes() {
