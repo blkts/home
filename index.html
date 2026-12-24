@@ -2359,7 +2359,7 @@ const tagsOf = r => String(r.data.collections || '').split(',').map(t => t.trim(
 const OWN_COLL = ['Rețete Cristiana', 'Rețete Adi'];   // always there and always first (OWN_COLL in mt_home.py)
 function allCollections() {
   const n = Object.fromEntries(OWN_COLL.map(c => [c, 0])); for (const r of of('recipe')) for (const t of tagsOf(r)) n[t] = (n[t] || 0) + 1;
-  const own = c => OWN_COLL.includes(c) ? OWN_COLL.indexOf(c) : 9;
+  const own = c => OWN_COLL.includes(c) ? OWN_COLL.indexOf(c) : c === 'Thermomix' ? 5 : 9;
   return Object.entries(n).sort((a, b) => own(a[0]) - own(b[0]) || fold(a[0]).localeCompare(fold(b[0])));
 }
 let recColl = localStorage.mtRecColl || '', recQ = '', recHome = false;
@@ -2388,7 +2388,7 @@ function recipeGrid(recs) {
       <div class="rtop"><span class="remo">${esc(r.data.icon || '🍽')}</span><button class="rfav" onclick="event.stopPropagation();recipeFav('${esc(r.id)}')">${r.data.fav ? '⭐' : '☆'}</button></div>
       <b>${esc(r.data.name)}</b>
       ${r.data.time ? `<small>⏱ ${esc(r.data.time)} min</small>` : ''}
-      <small>${ing.length} ingredient${ing.length === 1 ? '' : 's'}${(n => n ? ` · ${n} step${n === 1 ? '' : 's'}` : '')(recipeSteps(r.data).length)}</small>
+      <small>${!ing.length && recipeLink(r.data) ? '🔗 ' + linkName(recipeLink(r.data)) : ing.length + ' ingredient' + (ing.length === 1 ? '' : 's')}${(n => n ? ` · ${n} step${n === 1 ? '' : 's'}` : '')(recipeSteps(r.data).length)}</small>
       ${tagsOf(r).length ? `<div class="rtags">${tagsOf(r).map(t => `<span>${esc(t)}</span>`).join('')}</div>` : ''}
       ${of('pantry').length && ing.length ? (([h, t]) => `<small class="${h === t ? 'green' : ''}">🥫 ${h}/${t} at home</small>`)(atHome(r)) : ''}
       <div class="rbtns"><button class="btn-s" onclick="event.stopPropagation();openCook('${esc(r.id)}')">👩‍🍳 Cook</button><button class="btn-s" onclick="event.stopPropagation();recipeShop('${esc(r.id)}')">🛒</button></div></div>`;
@@ -2449,7 +2449,7 @@ function mealMissing(titles) {   // {all: how many things were checked, need: [w
   const need = []; let all = 0;
   for (const dish of titles.flatMap(dishes)) {
     const r = recipeByName(dish), ing = r ? ingr(r.data.ingredients).filter(x => !isBasic(x)) : [];
-    for (const x of ing.length ? ing : dishParts(dish)) {
+    for (const x of ing.length || (r && recipeLink(r.data)) ? ing : dishParts(dish)) {   // only a link (Cookidoo): nothing to guess
       all++;
       const k = bareName(x); if (!k || have.has(k) || pantryFor(x)) continue;
       have.add(k); need.push(x.charAt(0).toUpperCase() + x.slice(1));
@@ -2629,6 +2629,7 @@ function editRecipe(id) {
   });
 }
 function recipeShop(id) { const r = getItem(id); if (r) addShopItems(ingr(r.data.ingredients).filter(x => !isBasic(x))); }
+const linkName = l => /^https:\/\/cookidoo\./.test(l) ? 'Cookidoo' : 'Link';
 const recipeLink = d => (String(d.note || '').match(/https?:\/\/\S+/) || [''])[0];
 const recipeSteps = d => d.steps ? String(d.steps).split('\n').filter(Boolean)   // same as recipe_steps in mt_home.py
   : String(d.note || '').replace(/https?:\/\/\S+/g, '').split(/\n+|(?<=\.)\s+(?=[A-ZĂÂÎȘȚ])/).map(x => x.trim().replace(/^\d+[.)]\s*/, '')).filter(x => x.length > 1);
@@ -4256,10 +4257,10 @@ function drawCook() {
     ${ing.length && steps.length ? `<div class="segment" style="margin-top:12px"><button type="button" onclick="$('cookIng').scrollIntoView({behavior:'smooth'})">🥕 Ingredients · ${ing.length}</button><button type="button" class="on" onclick="$('cookSteps').scrollIntoView({behavior:'smooth'})">👩‍🍳 Steps · ${steps.length}</button></div>` : ''}
     ${ing.length ? `<div class="card" id="cookIng" style="margin-top:14px"><label>Ingredients · tap when ready</label>${ing.map((x, i) => { const p = pantryFor(x); return item('i' + i, x, '', p ? `<small>🥫 at home: ${esc(fmtN(p.data.qty))} ${esc(p.data.unit || '')}</small>` : ''); }).join('')}</div>` : ''}
     ${steps.length ? `<div class="card" id="cookSteps"><label>Steps</label>${steps.map((x, i) => item('s' + (i + 1), x, 'step')).join('')}</div>` : ''}
-    ${link ? `<a class="btn-s" href="${esc(link)}" target="_blank" rel="noopener">🔗 Open the recipe link</a>` : ''}
+    ${link ? `<a class="btn-s" href="${esc(link)}" target="_blank" rel="noopener" style="display:block;text-align:center;padding:14px;margin-top:14px">🔗 ${linkName(link) === 'Cookidoo' ? 'Open the official recipe on Cookidoo' : 'Open the recipe link'}</a>` : ''}
     <div class="chips" style="margin-top:14px">${OWN_COLL.map(c => `<button type="button" class="chip ${tagsOf(r).includes(c) ? 'on' : ''}" aria-pressed="${tagsOf(r).includes(c)}" onclick="recipeColl('${c}')">${c}</button>`).join('')}</div>
-    <div class="acts"><button class="b-main" style="padding:14px;border-radius:14px;font-size:16px" onclick="cookedIt()">✓ Cooked it · take from the pantry</button>
-    <button class="btn-s" style="padding:12px" onclick="cookMissing()">🛒 What's missing → shopping list</button>
+    <div class="acts">${ing.length ? `<button class="b-main" style="padding:14px;border-radius:14px;font-size:16px" onclick="cookedIt()">✓ Cooked it · take from the pantry</button>
+    <button class="btn-s" style="padding:12px" onclick="cookMissing()">🛒 What's missing → shopping list</button>` : ''}
     <button class="btn-s" style="padding:12px" onclick="const id=cookId;closeCook();editRecipe(id)">✎ ${steps.length ? 'Change the recipe' : 'Write the steps'}</button></div>`;
 }
 function recipeColl(c) {   // put this recipe in Cristiana's or Adi's, or take it out
