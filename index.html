@@ -2969,7 +2969,16 @@ async function tvGet(path, tries = 3) {
   if (!r.ok) throw new Error('TVmaze ' + r.status);
   return r.json();
 }
-const tvFetch = id => tvGet(`/shows/${id}?embed[]=nextepisode&embed[]=seasons`).then(tvData);
+// TVmaze gives special episodes (Halloween, Christmas) no number: count the ones already out, so the next episode has its real place in the season
+function tvPlace(ne, eps) {
+  const before = eps.filter(x => x.season === ne.season && x.id !== ne.id && (x.airstamp || x.airdate || '9') < (ne.airstamp || ne.airdate || ''));
+  return (nInt(ne.number) || Math.max(0, ...before.map(x => nInt(x.number))) + 1) + before.filter(x => x.type === 'significant_special').length;
+}
+async function tvFetch(id) {
+  const j = await tvGet(`/shows/${id}?embed[]=nextepisode&embed[]=seasons`), ne = (j._embedded || {}).nextepisode;
+  if (ne) { await new Promise(ok => setTimeout(ok, 350)); ne.number = tvPlace(ne, await tvGet(`/shows/${id}/episodes?specials=1`)); }
+  return tvData(j);
+}
 async function checkShows(force) {   // once a day per phone (or when you tap 🔄): new seasons, next episodes
   if (tvChecking || !DATA || (!force && localStorage.mtTvChecked === TODAY && !of('show').some(it => it.data.tvmaze && !('genres' in it.data)))) return;
   // finished series that are over do not get new seasons: only the 🔄 button asks about them too
@@ -2979,7 +2988,7 @@ async function checkShows(force) {   // once a day per phone (or when you tap �
   if (force) toast('🔄 Checking ' + shows.length + ' series…');
   for (const it of shows) {
     try {
-      const fresh = tvData(await tvGet(`/shows/${it.data.tvmaze}?embed[]=nextepisode&embed[]=seasons`)), now = getItem(it.id);
+      const fresh = await tvFetch(it.data.tvmaze), now = getItem(it.id);
       if (!now) continue;
       const { name, ...rest } = fresh, nd = { ...now.data, ...rest }, strip = o => JSON.stringify({ ...o, checked: '' });
       if (strip(nd) !== strip(now.data)) { changed++; await saveItem('show', nd, it.id); }
