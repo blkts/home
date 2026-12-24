@@ -11,7 +11,7 @@ self.addEventListener('fetch', e => {
   const key = req.mode === 'navigate' ? './' : req;
   e.respondWith((async () => {
     const cache = await caches.open(CACHE);
-    const net = fetch(req).then(r => { if (r.ok) cache.put(key, r.clone()); return r; });
+    const net = (req.mode === 'navigate' ? fetch(req.url, { cache: 'no-cache' }) : fetch(req)).then(r => { if (r.ok) cache.put(key, r.clone()); return r; });
     const slow = new Promise(res => setTimeout(res, 4000));
     try {
       const r = await Promise.race([net, slow.then(() => null)]);
