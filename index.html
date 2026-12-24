@@ -988,15 +988,16 @@ function remindHTML() {
   if (!('PushManager' in window) || !('Notification' in window) || !('serviceWorker' in navigator))
     return hint(isIOS ? 'On an iPhone, put the app on the Home Screen first: tap Share → <b>Add to Home Screen</b>, open Home from there, then come back here. It needs iOS 16.4 or newer.' : 'This browser can’t show reminders. Open the page in Chrome.');
   if (Notification.permission === 'denied') return hint('Notifications are blocked for this page. Allow them in the phone’s settings for this app or browser (Notifications), then open this again.');
-  if (!RM.on) return hint('A list of today’s tasks, bills, birthdays and plans in the morning, plus meals and plans at their time. They arrive even with the app closed and the PC off.')
+  if (!RM.on) return hint('A list of today’s tasks, bills, birthdays and plans in the morning, your shopping list, plus meals and plans at their time. They arrive even with the app closed and the PC off.')
     + `<div class="tools"><button class="b-main" ${rmBusy ? 'disabled' : ''} onclick="remindOn()">${rmBusy ? 'Turning on…' : '🔔 Turn on'}</button></div>`;
   const chk = (k, t) => `<label class="chk"><input type="checkbox" ${RM[k] !== false ? 'checked' : ''} onchange="remindSet('${k}', this.checked)"> ${t}</label>`;
   return `<div class="chips" style="margin-bottom:10px">${META.people.map(p => `<button class="chip ${p === RM.person ? 'on' : ''}" onclick="remindSet('person', '${esc(p)}')">${p === RM.person ? 'For ' : ''}${esc(p)}</button>`).join('')}</div>
     <div class="setrow">${chk('day', '☀️ Today’s list at')}<input type="time" aria-label="Time of the daily list" value="${esc(RM.at || '08:00')}" onchange="remindSet('at', this.value)"></div>
+    ${chk('shop', '🛒 Shopping list, at the same time')}
     ${chk('meals', '🍽 Meals, when their time starts')}${chk('plans', '📆 Plans and appointments, one hour before')}
     <div class="tools"><button onclick="remindTest()">Send a test</button><button onclick="remindOff()">Turn off</button></div>`;
 }
-const rmPrefs = () => ({ day: RM.day !== false, meals: RM.meals !== false, plans: RM.plans !== false, at: RM.at || '08:00' });
+const rmPrefs = () => ({ day: RM.day !== false, meals: RM.meals !== false, plans: RM.plans !== false, shop: RM.shop !== false, at: RM.at || '08:00' });
 async function remindSync() {   // makes sure the cloud knows this phone and what it wants
   const reg = await navigator.serviceWorker.ready;
   let sub = await reg.pushManager.getSubscription();
@@ -1044,11 +1045,11 @@ function remindCheck() {   // once a day: the phone may have changed its address
   remindSync().catch(() => {});
 }
 // a tap on a reminder opens the right screen
-function goFrom(k) { if (!DATA) return; document.querySelectorAll('.sheet:not(.hidden)').forEach(x => x.click()); if (k === 'cal') openSec('cal'); else showTab('today'); }
+function goFrom(k) { if (!DATA) return; document.querySelectorAll('.sheet:not(.hidden)').forEach(x => x.click()); if (k === 'cal') openSec('cal'); else showTab(k === 'shop' ? 'shop' : 'today'); }
 if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.go) { goFrom(e.data.go); load(); } });
 {
   const go = new URLSearchParams(location.search).get('go');
-  if (go) { localStorage.mtTab = go === 'cal' ? 'more' : 'today'; if (go === 'cal') localStorage.mtMoreSec = 'cal'; history.replaceState(history.state, '', location.pathname + location.hash); }
+  if (go) { localStorage.mtTab = go === 'cal' ? 'more' : go === 'shop' ? 'shop' : 'today'; if (go === 'cal') localStorage.mtMoreSec = 'cal'; history.replaceState(history.state, '', location.pathname + location.hash); }
 }
 
 // =============================== 🔍 FIND ANYTHING ===============================
