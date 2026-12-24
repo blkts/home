@@ -2356,9 +2356,11 @@ function secMeals() {
 }
 // ---------- recipes: cards, collections, search ----------
 const tagsOf = r => String(r.data.collections || '').split(',').map(t => t.trim()).filter(Boolean);
+const OWN_COLL = ['Rețete Cristiana', 'Rețete Adi'];   // always there and always first (OWN_COLL in mt_home.py)
 function allCollections() {
-  const n = {}; for (const r of of('recipe')) for (const t of tagsOf(r)) n[t] = (n[t] || 0) + 1;
-  return Object.entries(n).sort((a, b) => fold(a[0]).localeCompare(fold(b[0])));
+  const n = Object.fromEntries(OWN_COLL.map(c => [c, 0])); for (const r of of('recipe')) for (const t of tagsOf(r)) n[t] = (n[t] || 0) + 1;
+  const own = c => OWN_COLL.includes(c) ? OWN_COLL.indexOf(c) : 9;
+  return Object.entries(n).sort((a, b) => own(a[0]) - own(b[0]) || fold(a[0]).localeCompare(fold(b[0])));
 }
 let recColl = localStorage.mtRecColl || '', recQ = '', recHome = false;
 // "What can I cook?": recipes with the most ingredients at home first
@@ -2379,14 +2381,14 @@ function recipeCards() {
     <div class="tools"><button onclick="editRecipe()">＋ Recipe</button></div></div>`;
 }
 function recipeGrid(recs) {
-  if (!recs.length) return `<div class="empty">${of('recipe').length ? 'No recipe matches' : 'Save the meals you cook often, with their ingredients. Put them in collections like Breakfast, Quick or Healthy.'}</div>`;
+  if (!recs.length) return `<div class="empty">${of('recipe').length ? OWN_COLL.includes(recColl) && !recQ ? 'Empty for now. Tap ＋ Recipe to write one here, or open any recipe and tap ' + esc(recColl) + '.' : 'No recipe matches' : 'Save the meals you cook often, with their ingredients. Put them in collections like Breakfast, Quick or Healthy.'}</div>`;
   return `<div class="rgrid">${recs.map(r => {
     const ing = ingr(r.data.ingredients);
     return `<div class="rcard" onclick="openCook('${esc(r.id)}')">
       <div class="rtop"><span class="remo">${esc(r.data.icon || '🍽')}</span><button class="rfav" onclick="event.stopPropagation();recipeFav('${esc(r.id)}')">${r.data.fav ? '⭐' : '☆'}</button></div>
       <b>${esc(r.data.name)}</b>
       ${r.data.time ? `<small>⏱ ${esc(r.data.time)} min</small>` : ''}
-      <small>${ing.length} ingredient${ing.length === 1 ? '' : 's'}</small>
+      <small>${ing.length} ingredient${ing.length === 1 ? '' : 's'}${(n => n ? ` · ${n} step${n === 1 ? '' : 's'}` : '')(recipeSteps(r.data).length)}</small>
       ${tagsOf(r).length ? `<div class="rtags">${tagsOf(r).map(t => `<span>${esc(t)}</span>`).join('')}</div>` : ''}
       ${of('pantry').length && ing.length ? (([h, t]) => `<small class="${h === t ? 'green' : ''}">🥫 ${h}/${t} at home</small>`)(atHome(r)) : ''}
       <div class="rbtns"><button class="btn-s" onclick="event.stopPropagation();openCook('${esc(r.id)}')">👩‍🍳 Cook</button><button class="btn-s" onclick="event.stopPropagation();recipeShop('${esc(r.id)}')">🛒</button></div></div>`;
@@ -2491,7 +2493,7 @@ function mealChoices(slot, who) {   // what this person had for this meal, then 
   for (const m of of('meal')) { const t = String(m.data.title || '').trim(); if (!t) continue;
     const k = fold(t); name[k] = name[k] || t; n[k] = (n[k] || 0) + 1 + (fold(m.data.slot || '') === s ? 10 : 0) + ((m.data.person || '') === who ? 3 : 0); }
   const had = Object.keys(n).sort((a, b) => n[b] - n[a] || (a < b ? -1 : 1)).map(k => name[k]);
-  const recs = of('recipe').filter(r => r.data.name).sort((a, b) => !!b.data.fav - !!a.data.fav || (fold(a.data.name) < fold(b.data.name) ? -1 : 1)).map(r => r.data.name);
+  const recs = of('recipe').filter(r => r.data.name && (r.data.fav || !String(r.id).startsWith('ro') || tagsOf(r).some(t => OWN_COLL.includes(t)))).sort((a, b) => !!b.data.fav - !!a.data.fav || (fold(a.data.name) < fold(b.data.name) ? -1 : 1)).map(r => r.data.name);
   const out = [], seen = new Set();
   for (const t of [...had.slice(0, 8), ...recs, ...MEAL_IDEAS[mealSort(slot)]]) if (!seen.has(fold(t))) { seen.add(fold(t)); out.push(t); }
   return out.slice(0, 14);
@@ -4251,12 +4253,20 @@ function drawCook() {
   const item = (k, text, cls, extra) => `<div class="ci ${cls} ${cookDone.has(k) ? 'done' : ''}" onclick="cookTick('${k}')"><span class="box">${cookDone.has(k) ? '✓' : cls === 'step' ? k.slice(1) : ''}</span><div>${esc(text)}${extra || ''}</div></div>`;
   $('cookBody').innerHTML = `<button class="x" onclick="closeCook()">✕ Close</button><span class="emo">${esc(d.icon || '🍽')}</span>
     <h1>${esc(d.name)}</h1><div style="color:var(--muted)">${d.time ? '⏱ ' + esc(d.time) + ' min · ' : ''}${note ? esc(note) + ' · ' : ''}the screen stays on while this is open</div>
-    ${ing.length ? `<div class="card" style="margin-top:14px"><label>Ingredients · tap when ready</label>${ing.map((x, i) => { const p = pantryFor(x); return item('i' + i, x, '', p ? `<small>🥫 at home: ${esc(fmtN(p.data.qty))} ${esc(p.data.unit || '')}</small>` : ''); }).join('')}</div>` : ''}
-    ${steps.length ? `<div class="card"><label>Steps</label>${steps.map((x, i) => item('s' + (i + 1), x, 'step')).join('')}</div>` : ''}
+    ${ing.length && steps.length ? `<div class="segment" style="margin-top:12px"><button type="button" onclick="$('cookIng').scrollIntoView({behavior:'smooth'})">🥕 Ingredients · ${ing.length}</button><button type="button" class="on" onclick="$('cookSteps').scrollIntoView({behavior:'smooth'})">👩‍🍳 Steps · ${steps.length}</button></div>` : ''}
+    ${ing.length ? `<div class="card" id="cookIng" style="margin-top:14px"><label>Ingredients · tap when ready</label>${ing.map((x, i) => { const p = pantryFor(x); return item('i' + i, x, '', p ? `<small>🥫 at home: ${esc(fmtN(p.data.qty))} ${esc(p.data.unit || '')}</small>` : ''); }).join('')}</div>` : ''}
+    ${steps.length ? `<div class="card" id="cookSteps"><label>Steps</label>${steps.map((x, i) => item('s' + (i + 1), x, 'step')).join('')}</div>` : ''}
     ${link ? `<a class="btn-s" href="${esc(link)}" target="_blank" rel="noopener">🔗 Open the recipe link</a>` : ''}
+    <div class="chips" style="margin-top:14px">${OWN_COLL.map(c => `<button type="button" class="chip ${tagsOf(r).includes(c) ? 'on' : ''}" aria-pressed="${tagsOf(r).includes(c)}" onclick="recipeColl('${c}')">${c}</button>`).join('')}</div>
     <div class="acts"><button class="b-main" style="padding:14px;border-radius:14px;font-size:16px" onclick="cookedIt()">✓ Cooked it · take from the pantry</button>
     <button class="btn-s" style="padding:12px" onclick="cookMissing()">🛒 What's missing → shopping list</button>
     <button class="btn-s" style="padding:12px" onclick="const id=cookId;closeCook();editRecipe(id)">✎ ${steps.length ? 'Change the recipe' : 'Write the steps'}</button></div>`;
+}
+function recipeColl(c) {   // put this recipe in Cristiana's or Adi's, or take it out
+  const it = getItem(cookId); if (!it) return;
+  const on = tagsOf(it), t = on.includes(c) ? on.filter(x => x !== c) : [...on, c];
+  it.data = { ...it.data, collections: t.join(', ') }; buzz(8); drawCook(); renderMore();
+  behind(saveItem('recipe', it.data, it.id));
 }
 function cookTick(k) { cookDone.has(k) ? cookDone.delete(k) : cookDone.add(k); if (navigator.vibrate) navigator.vibrate(8); drawCook(); }
 function cookMissing() {
@@ -4646,6 +4656,19 @@ async function lightTasks() {
 }
 // phone app: opens even with no signal (GitHub Pages only; the home Wi-Fi page is served by the PC)
 if (IS_CLOUD && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+// A phone keeps the page open for days: when a newer one is published, take it (never while you are writing or cooking)
+let freshAt = 0;
+async function freshPage() {
+  if (!IS_CLOUD || document.hidden || Date.now() - freshAt < 60000) return;
+  freshAt = Date.now();
+  try {
+    const r = await fetch('./', { method: 'HEAD', cache: 'no-cache' }), at = r.headers.get('last-modified'), a = document.activeElement;
+    if (!r.ok || !at || Date.parse(at) <= Date.parse(document.lastModified) + 1000 || sessionStorage.mtFresh === at) return;
+    if (iSheet || cookId || (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) || document.querySelector('.sheet:not(.hidden)') || [...document.querySelectorAll('input[type=text],input:not([type]),textarea')].some(x => x.offsetParent && x.value !== x.defaultValue)) { freshAt = 0; return; }
+    sessionStorage.mtFresh = at; location.reload();   // once for each new version
+  } catch (e) { /* no signal */ }
+}
+document.addEventListener('visibilitychange', freshPage); setInterval(freshPage, 60000); setTimeout(freshPage, 3000);
 window.addEventListener('online', () => DATA && load());
 start();
 </script>
