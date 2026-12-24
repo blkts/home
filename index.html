@@ -338,6 +338,9 @@
   .cook { position:fixed; inset:0; background:var(--bg); z-index:10; overflow:auto; padding:14px 0 calc(30px + env(safe-area-inset-bottom)); }
   #cookBody { padding:0 16px; }
   .cook h1 { font-size:26px; margin:6px 0 2px; } .cook .emo { font-size:44px; }
+  .stp { display:flex; align-items:flex-start; gap:6px; margin-bottom:8px; counter-increment:stp; } .stps { counter-reset:stp; }
+  .stp::before { content:counter(stp); flex:none; width:22px; padding-top:12px; text-align:center; color:var(--muted); font-weight:700; }
+  .stp textarea { flex:1; min-width:0; margin:0; overflow:hidden; resize:none; } .stp button { flex:none; width:40px; height:44px; background:none; border:0; color:var(--muted); font-size:17px; } .stp:first-child .up { visibility:hidden; }
   .cook .ci { display:flex; gap:12px; align-items:flex-start; padding:12px 4px; border-bottom:1px solid var(--line); font-size:19px; line-height:1.35; cursor:pointer; }
   .cook .ci.done { opacity:.4; text-decoration:line-through; } .cook .ci .box { width:26px; height:26px; flex:none; border:2px solid var(--muted); border-radius:8px; margin-top:1px; text-align:center; font-size:16px; line-height:22px; }
   .cook .ci small { display:block; font-size:13px; color:var(--green); text-decoration:none; }
@@ -1726,9 +1729,9 @@ async function addTask() {
 }
 function addShop() { const s = shopStore; if ($('shopText').value.trim()) shopStore = ''; renderStores(); addShopItems($('shopText').value.split(/[,;\n]/), s); }
 async function addShopItems(list, store = '') {
-  const open = new Set(TASKS.filter(t => t.list === 'shop' && !t.done).map(t => fold(shopQty(t.title.trim())[0])));
+  const open = new Set(TASKS.filter(t => t.list === 'shop' && !t.done).map(t => fold(noQty(shopQty(t.title.trim())[0]))));
   const items = [...new Set(list.map(s => s.trim()).filter(Boolean))].map(s => s.charAt(0).toUpperCase() + s.slice(1));
-  const fresh = items.filter(s => !open.has(fold(shopQty(s)[0])));
+  const fresh = items.filter(s => !open.has(fold(noQty(shopQty(s)[0]))));
   $('shopText').value = '';
   const names = new Set(items.map(s => fold(shopQty(s)[0])));   // on the list already, added again with a shop: it gets that shop
   const move = store ? TASKS.filter(t => t.list === 'shop' && !t.done && !t.pending && names.has(fold(shopQty(t.title.trim())[0])) && t.note !== store && (!t.note || storeOf(t))).map(snapshot) : [];
@@ -2068,7 +2071,8 @@ function openSheet({ title, fields, values = {}, onSave, onDelete, note, again }
     const v = values[k] ?? '', id = 'f_' + k;
     if (type === 'check') return `<label class="chk"><input id="${id}" type="checkbox" ${v !== false ? 'checked' : ''}> ${esc(extra)}</label>`;
     let w;
-    if (type === 'multi') w = `<textarea id="${id}" rows="4">${esc(v)}</textarea>`;
+    if (type === 'steps') w = `<div class="stps" id="${id}">${(String(v).split('\n').filter(Boolean).concat(v ? [] : [''])).map(stepRow).join('')}</div><button type="button" class="btn-s" style="margin-bottom:14px" onclick="stepAdd('${id}')">＋ Step</button>`;
+    else if (type === 'multi') w = `<textarea id="${id}" rows="4">${esc(v)}</textarea>`;
     else if (type === 'days') w = `<div class="chips" id="${id}">${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d, i) => `<button type="button" class="chip ${(v || []).includes(i) ? 'on' : ''}" data-i="${i}" onclick="this.classList.toggle('on')">${d}</button>`).join('')}</div>`;
     else if (type === 'time') w = `<input id="${id}" type="time" value="${esc(v)}">`;
     else if (type === 'emoji') w = `<input id="${id}" type="hidden" value="${esc(v || extra[0])}"><div class="chips emo">${extra.map(e => `<button type="button" class="chip ${e === (v || extra[0]) ? 'on' : ''}" onclick="$('${id}').value='${e}';[...this.parentNode.children].forEach(c=>c.classList.toggle('on',c===this))">${e}</button>`).join('')}</div>`;
@@ -2092,9 +2096,16 @@ function openSheet({ title, fields, values = {}, onSave, onDelete, note, again }
   $('iNote').textContent = note || '';
   $('iDel').classList.toggle('hidden', !onDelete); $('iDel').textContent = 'Delete';
   $('iSheet').classList.remove('hidden');
+  $('iBody').querySelectorAll('.stp textarea').forEach(stepGrow);
   const first = $('iBody').querySelector('input:not([type=checkbox]),textarea');
   if (first && !values[fields[0][0]]) setTimeout(() => first.focus(), 60);
 }
+// ---------- the steps of a recipe: add, remove, move up ----------
+const stepRow = t => `<div class="stp"><textarea rows="1" placeholder="What to do" oninput="stepGrow(this)">${esc(t)}</textarea><button type="button" class="up" onclick="stepUp(this)" aria-label="Move this step up">↑</button><button type="button" onclick="stepDel(this)" aria-label="Remove this step">✕</button></div>`;
+function stepGrow(el) { el.style.height = 'auto'; el.style.height = el.scrollHeight + 2 + 'px'; }
+function stepAdd(id) { const b = $(id); b.insertAdjacentHTML('beforeend', stepRow('')); stepGrow(b.lastElementChild.firstElementChild); b.lastElementChild.firstElementChild.focus(); iSheet.dirty = true; }
+function stepUp(b) { const r = b.parentNode, p = r.previousElementSibling; if (p) p.before(r); iSheet.dirty = true; }
+function stepDel(b) { b.parentNode.remove(); iSheet.dirty = true; }
 function closeISheet() { $('iSheet').classList.add('hidden'); iSheet = null; }
 function dropSheet() {   // Cancel, or a tap next to the form: what you typed can be brought back
   const s = iSheet; closeISheet();
@@ -2106,6 +2117,7 @@ async function sheetSave(more) {
   for (const [k, label, type] of iSheet.fields) {
     const el = $('f_' + k);
     if (type === 'days') { out[k] = [...el.querySelectorAll('.chip.on')].map(c => +c.dataset.i); continue; }
+    if (type === 'steps') { out[k] = [...el.querySelectorAll('textarea')].map(x => x.value.replace(/\s+/g, ' ').trim()).filter(Boolean).join('\n'); continue; }
     const v = type === 'check' ? el.checked : el.value.trim();
     if (type === 'tags') {
       const t = [...document.querySelectorAll('#f_' + k + '_chips .chip.on')].map(c => c.dataset.t).concat(v.split(',').map(x => x.trim()).filter(Boolean));
@@ -2370,7 +2382,7 @@ function recipeGrid(recs) {
   if (!recs.length) return `<div class="empty">${of('recipe').length ? 'No recipe matches' : 'Save the meals you cook often, with their ingredients. Put them in collections like Breakfast, Quick or Healthy.'}</div>`;
   return `<div class="rgrid">${recs.map(r => {
     const ing = ingr(r.data.ingredients);
-    return `<div class="rcard" onclick="editRecipe('${esc(r.id)}')">
+    return `<div class="rcard" onclick="openCook('${esc(r.id)}')">
       <div class="rtop"><span class="remo">${esc(r.data.icon || '🍽')}</span><button class="rfav" onclick="event.stopPropagation();recipeFav('${esc(r.id)}')">${r.data.fav ? '⭐' : '☆'}</button></div>
       <b>${esc(r.data.name)}</b>
       ${r.data.time ? `<small>⏱ ${esc(r.data.time)} min</small>` : ''}
@@ -2427,12 +2439,14 @@ function dishParts(dish) {   // no recipe: "Pui cu orez" -> Pui, Orez; "Ciorbă 
   if (MEAL_PARTS[f]) return MEAL_PARTS[f];
   return dish.split(/\s+(?:cu|si|și|şi|with|and|&)\s+|,/i).map(p => p.trim().replace(/^(?:ciorb|sup|salat|crem|piure|toc|friptur)\S*\s+de\s+/i, '').replace(/\s+(?:la\s+(?:cuptor|gr\S*tar|tigaie|abur)|fiert\S*|pr\S*ji\S*)$/i, '').trim()).filter(p => p.length > 1);
 }
-const bareName = s => fold(shopQty(String(s).trim())[0]).replace(/^\s*\d+([.,]\d+)?\s*(x|buc|kg|gr|g|ml|l|pcs)?\s+/, '').trim();
+const noQty = s => String(s).replace(/\s*\([^)]*\)/g, '').trim();   // "Cartofi (1 kg)" -> Cartofi
+const isBasic = x => /^(sare|piper|apa|ulei)( (si|pentru|de masline|calda|rece|dupa)( .*)?)?$/.test(bareName(x));   // always in the kitchen: never put on the list by a recipe
+const bareName = s => fold(noQty(shopQty(String(s).trim())[0])).replace(/^\s*\d+([.,]\d+)?\s*(x|buc|kg|gr|g|ml|l|pcs)?\s+/, '').trim();
 function mealMissing(titles) {   // {all: how many things were checked, need: [what to buy]}
   const have = new Set(TASKS.filter(t => t.list === 'shop' && (!t.done || String(t.done_at || '').slice(0, 10) >= addDays(TODAY, -2))).map(t => bareName(t.title)));   // on the list, or just bought
   const need = []; let all = 0;
   for (const dish of titles.flatMap(dishes)) {
-    const r = recipeByName(dish), ing = r ? ingr(r.data.ingredients) : [];
+    const r = recipeByName(dish), ing = r ? ingr(r.data.ingredients).filter(x => !isBasic(x)) : [];
     for (const x of ing.length ? ing : dishParts(dish)) {
       all++;
       const k = bareName(x); if (!k || have.has(k) || pantryFor(x)) continue;
@@ -2603,15 +2617,19 @@ function editDay(iso, week = false) {   // week: write the meals once, for all t
 const RECIPE_ICONS = ['🍽', '🥣', '🥗', '🍝', '🍲', '🍛', '🥘', '🍗', '🥩', '🐟', '🍳', '🥞', '🍕', '🍔', '🌮', '🥪', '🍰', '🥤'];
 function editRecipe(id) {
   const it = id ? getItem(id) : null, vals = it ? { ...it.data } : (recColl ? { collections: recColl } : {});
+  if (!vals.steps && recipeSteps(vals).length) { vals.steps = recipeSteps(vals).join('\n'); vals.note = recipeLink(vals); }   // steps written in the note before 24 Dec 2026
   openSheet({
     title: it ? 'Edit recipe' : 'New recipe', values: vals,
     fields: [['name', 'Name', 'text'], ['icon', 'Picture', 'emoji', RECIPE_ICONS], ['collections', 'Collections', 'tags', allCollections().map(c => c[0])],
-      ['time', 'Minutes to make (optional)', 'num'], ['ingredients', 'Ingredients (one per line)', 'multi'], ['note', 'How to make it / link', 'multi']],
+      ['time', 'Minutes to make (optional)', 'num'], ['ingredients', 'Ingredients (one per line)', 'multi'], ['steps', 'How to make it', 'steps'], ['note', 'Note or link', 'multi']],
     onSave: out => out.name ? itemSave('recipe', { ...vals, ...out }, it) : (toast('Give it a name', false), false),
     onDelete: it ? () => itemDelete(it) : null,
   });
 }
-function recipeShop(id) { const r = getItem(id); if (r) addShopItems(ingr(r.data.ingredients)); }
+function recipeShop(id) { const r = getItem(id); if (r) addShopItems(ingr(r.data.ingredients).filter(x => !isBasic(x))); }
+const recipeLink = d => (String(d.note || '').match(/https?:\/\/\S+/) || [''])[0];
+const recipeSteps = d => d.steps ? String(d.steps).split('\n').filter(Boolean)   // same as recipe_steps in mt_home.py
+  : String(d.note || '').replace(/https?:\/\/\S+/g, '').split(/\n+|(?<=\.)\s+(?=[A-ZĂÂÎȘȚ])/).map(x => x.trim().replace(/^\d+[.)]\s*/, '')).filter(x => x.length > 1);
 function shopWeek() {
   const { all, need } = mealMissing(of('meal').filter(m => m.data.date >= TODAY && m.data.date <= addDays(TODAY, 7)).map(m => m.data.title));
   if (!all) return toast('Plan some meals first', false);
@@ -4213,10 +4231,10 @@ async function logRegular(i) {
 // =============================== 👩‍🍳 COOKING MODE + PANTRY ===============================
 // an ingredient line like "200g spaghetti" matches the pantry item "Spaghetti" (only if some is left)
 function pantryFor(line) {
-  const words = fold(line).replace(/\d+([.,]\d+)?/g, ' ').split(/[^a-z]+/).filter(w => w.length >= 3);
+  const words = fold(noQty(line)).replace(/\d+([.,]\d+)?/g, ' ').split(/[^a-z]+/).filter(w => w.length >= 3);
   return of('pantry').find(p => { const n = fold(p.data.name || '').trim(); return n.length >= 3 && N(p.data.qty) > 0 && words.some(w => n.includes(w) || w.includes(n)); });
 }
-const atHome = r => { const ing = ingr(r.data.ingredients); return [ing.filter(pantryFor).length, ing.length]; };
+const atHome = r => { const ing = ingr(r.data.ingredients).filter(x => !isBasic(x)); return [ing.filter(pantryFor).length, ing.length]; };
 let cookId = null, cookDone = new Set(), wake = null;
 async function keepScreenOn() { try { if (navigator.wakeLock && cookId) wake = await navigator.wakeLock.request('screen'); } catch (e) { /* not supported */ } }
 function openCook(id) {
@@ -4229,21 +4247,21 @@ function closeCook() { $('cook').classList.add('hidden'); cookId = null; if (wak
 function drawCook() {
   const r = getItem(cookId); if (!r) return closeCook();
   const d = r.data, ing = ingr(d.ingredients);
-  const note = String(d.note || ''), link = (note.match(/https?:\/\/\S+/) || [])[0];
-  const steps = note.replace(/https?:\/\/\S+/g, '').split(/\n+|(?<=\.)\s+(?=[A-ZĂÂÎȘȚ])/).map(x => x.trim().replace(/^\d+[.)]\s*/, '')).filter(x => x.length > 1);
+  const link = recipeLink(d), steps = recipeSteps(d), note = d.steps ? String(d.note || '').replace(link, '').trim() : '';
   const item = (k, text, cls, extra) => `<div class="ci ${cls} ${cookDone.has(k) ? 'done' : ''}" onclick="cookTick('${k}')"><span class="box">${cookDone.has(k) ? '✓' : cls === 'step' ? k.slice(1) : ''}</span><div>${esc(text)}${extra || ''}</div></div>`;
   $('cookBody').innerHTML = `<button class="x" onclick="closeCook()">✕ Close</button><span class="emo">${esc(d.icon || '🍽')}</span>
-    <h1>${esc(d.name)}</h1><div style="color:var(--muted)">${d.time ? '⏱ ' + esc(d.time) + ' min · ' : ''}the screen stays on while this is open</div>
+    <h1>${esc(d.name)}</h1><div style="color:var(--muted)">${d.time ? '⏱ ' + esc(d.time) + ' min · ' : ''}${note ? esc(note) + ' · ' : ''}the screen stays on while this is open</div>
     ${ing.length ? `<div class="card" style="margin-top:14px"><label>Ingredients · tap when ready</label>${ing.map((x, i) => { const p = pantryFor(x); return item('i' + i, x, '', p ? `<small>🥫 at home: ${esc(fmtN(p.data.qty))} ${esc(p.data.unit || '')}</small>` : ''); }).join('')}</div>` : ''}
     ${steps.length ? `<div class="card"><label>Steps</label>${steps.map((x, i) => item('s' + (i + 1), x, 'step')).join('')}</div>` : ''}
     ${link ? `<a class="btn-s" href="${esc(link)}" target="_blank" rel="noopener">🔗 Open the recipe link</a>` : ''}
     <div class="acts"><button class="b-main" style="padding:14px;border-radius:14px;font-size:16px" onclick="cookedIt()">✓ Cooked it · take from the pantry</button>
-    <button class="btn-s" style="padding:12px" onclick="cookMissing()">🛒 What's missing → shopping list</button></div>`;
+    <button class="btn-s" style="padding:12px" onclick="cookMissing()">🛒 What's missing → shopping list</button>
+    <button class="btn-s" style="padding:12px" onclick="const id=cookId;closeCook();editRecipe(id)">✎ ${steps.length ? 'Change the recipe' : 'Write the steps'}</button></div>`;
 }
 function cookTick(k) { cookDone.has(k) ? cookDone.delete(k) : cookDone.add(k); if (navigator.vibrate) navigator.vibrate(8); drawCook(); }
 function cookMissing() {
   const r = getItem(cookId); if (!r) return;
-  const miss = ingr(r.data.ingredients).filter(x => !pantryFor(x));
+  const miss = ingr(r.data.ingredients).filter(x => !isBasic(x) && !pantryFor(x));
   if (!miss.length) return toast('You have everything at home 👍');
   addShopItems(miss);
 }
