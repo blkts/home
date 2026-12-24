@@ -255,7 +255,8 @@
   .hav b { display:block; font-size:16px; line-height:20px; white-space:nowrap; } .hav small { display:block; color:var(--muted); font-size:11px; line-height:13px; overflow-wrap:anywhere; }
   .hav.on { background:rgba(249,115,22,.13); border-color:rgba(249,115,22,.35); } .hab.na, .hav.na { opacity:.45; }
   .ha > small { display:block; margin-top:11px; }
-  .shopseg { margin:0 0 12px; } .shopseg button { font-weight:600; }
+  .shopseg { margin:0 0 12px; } .shopseg button { font-weight:600; font-size:14px; padding:9px 3px; white-space:nowrap; }
+  #spSend:disabled { opacity:.6; }
   #homeQ { margin-bottom:6px; } .lowdot { font-style:normal; font-size:11px; background:rgba(251,191,36,.2); color:#fde68a; border-radius:8px; padding:1px 6px; margin-left:3px; } .onlist { flex:none; font-size:12px; color:var(--green); width:40px; text-align:center; } .qty.tolist { font-size:16px; }
   .tvres { margin-top:10px; max-height:52vh; overflow-y:auto; }
   .tvhit { display:flex; align-items:center; gap:12px; padding:8px 0; border-bottom:1px solid var(--line); cursor:pointer; }
@@ -589,7 +590,15 @@
 
   <!-- ===================== SHOPPING ===================== -->
   <section id="view-shop" class="hidden">
-    <div class="card">
+    <div class="card hidden" id="spTop">
+      <div class="row">
+        <input id="spText" placeholder="flowers, wine, a gift" autocomplete="off" enterkeyhint="send">
+        <button onclick="spAdd()">Add</button>
+      </div>
+      <div class="tools"><button class="b-main" id="spSend" onclick="spSend()">📨 Send to ICP</button></div>
+      <div class="muted" id="spInfo" style="margin-top:10px;font-size:14px"></div>
+    </div>
+    <div class="card" id="shopTop">
       <div class="row">
         <input id="shopText" placeholder="milk, bread, eggs" autocomplete="off" enterkeyhint="send">
         <button onclick="addShop()">Add</button>
@@ -1082,7 +1091,7 @@ function findAll(q) {
     () => { showTab('today'); document.querySelector('.card.ha')?.scrollIntoView({ block: 'start' }); scrollBy(0, -70); });
   for (const r of DATA.recent || []) add(-.5, '💰', r.note || r.category, [niceDay(r.date, false), r.category, money(r.amount, r.currency)].join(' · '), r.category + ' ' + r.amount, () => { showTab('money'); openTx(r.id); });
   out.sort((a, b) => b.n - a.n);
-  const res = out.slice(0, 12), t = q.trim(), put = (tab, id, fn) => () => { showTab(tab); $(id).value = t; $(id).dispatchEvent(new Event('input')); fn(); };
+  const res = out.slice(0, 12), t = q.trim(), put = (tab, id, fn) => () => { if (tab === 'shop' && shopView === 'special') setShopView('buy'); showTab(tab); $(id).value = t; $(id).dispatchEvent(new Event('input')); fn(); };
   if (/^\d/.test(t)) res.unshift({ icon: '💸', title: t, sub: 'Add as an expense', go: put('money', 'text', addText) });
   else res.push({ icon: '✅', title: '“' + t + '”', sub: 'New task', go: put('todo', 'taskText', addTask) }, { icon: '🛒', title: '“' + t + '”', sub: 'Put on the shopping list', go: put('shop', 'shopText', addShop) });
   return res;
@@ -1492,7 +1501,10 @@ function renderTasks() {
     ? `<div class="group">TO BUY · ${open.length} · sorted by store section</div>` + keys.map(i => `<div class="group" style="color:var(--text);margin-top:12px">${AISLES[i][0]}</div>` + secs[i].map(t => taskRow(t, true)).join('')).join('')
     : `<div class="group">TO BUY · ${open.length}</div>` + open.map(t => taskRow(t, true)).join('');
   const nHome = of('pantry').length, nLow = of('pantry').filter(p => N(p.data.qty) <= N(p.data.min)).length;
-  $('shopSeg').innerHTML = `<button class="${shopView !== 'home' ? 'on' : ''}" onclick="setShopView('buy')">🛒 To buy · ${open.length}</button><button class="${shopView === 'home' ? 'on' : ''}" onclick="setShopView('home')">🏠 At home · ${nHome}${nLow ? ` <i class="lowdot">${nLow} low</i>` : ''}</button>`;
+  $('shopSeg').innerHTML = `<button class="${shopView === 'home' || shopView === 'special' ? '' : 'on'}" onclick="setShopView('buy')">🛒 To buy · ${open.length}</button><button class="${shopView === 'home' ? 'on' : ''}" onclick="setShopView('home')">🏠 At home${nLow ? ` <i class="lowdot">${nLow} low</i>` : ' · ' + nHome}</button>`
+    + `<button class="${shopView === 'special' ? 'on' : ''}" onclick="setShopView('special')">⭐ Special${specials().some(x => !x.data.done) ? ' · ' + specials().filter(x => !x.data.done).length : ''}</button>`;
+  $('spTop').classList.toggle('hidden', shopView !== 'special'); $('shopTop').classList.toggle('hidden', shopView === 'special');
+  if (shopView === 'special') renderSpecial(); else
   if (shopView === 'home') { renderHome(open); renderAgain(open); } else
   $('shopList').innerHTML = (open.length ? toBuy : '<div class="empty">The list is empty 🛒</div>')
     + (got.length ? `<div class="group">IN THE BASKET · ${got.length}</div>` + got.map(t => taskRow(t, true)).join('')
@@ -1548,6 +1560,64 @@ function shopAtHome(title, done) {
   const p = shopPantry(title); if (!p || done) return '';
   const d = p.data, q = N(d.qty);
   return q <= 0 ? '🏠 none at home' : `🏠 ${fmtN(q)}${d.unit ? ' ' + d.unit : ''} at home${q <= N(d.min) ? ' · running low' : ''}`;
+}
+// ---------- ⭐ the special list: its own things, sent to ICP with one button (Home Assistant delivers it) ----------
+const specials = () => of('special');
+const spTitle = s => { s = s.trim().slice(0, 60); return s.charAt(0).toUpperCase() + s.slice(1); };
+let spWait = '';   // the send we are waiting an answer for
+function renderSpecial() {
+  const all = specials(), open = all.filter(x => !x.data.done), got = all.filter(x => x.data.done), sent = ((of('ha')[0] || {}).data || {}).sent;
+  const row = x => `<div class="task ${x.data.done ? 'done' : ''}"><button class="box" onclick="spToggle('${esc(x.id)}')" aria-label="Tick">${x.data.done ? '✓' : ''}</button>
+    <div class="t" onclick="spToggle('${esc(x.id)}')">${esc(x.data.title)}</div><button class="qty sm" onclick="spDel('${esc(x.id)}')" aria-label="Delete">✕</button></div>`;
+  $('shopList').innerHTML = (open.length ? `<div class="group">SPECIAL LIST · ${open.length}</div>` + open.map(row).join('') : '<div class="empty">Nothing on the special list ⭐</div>')
+    + (got.length ? `<div class="group">BOUGHT · ${got.length}</div>` + got.map(row).join('') + '<div class="tools"><button onclick="spClear()">🧹 Clear the bought ones</button></div>' : '');
+  $('spSend').disabled = !!spWait; $('spSend').textContent = spWait ? '⏳ Sending…' : '📨 Send to ICP';
+  $('spInfo').textContent = sent ? `Last sent ${niceDay(sent.at.slice(0, 10), false).toLowerCase()} at ${sent.at.slice(11, 16)}` + (sent.by ? ` by ${sent.by}` : '') : 'Only ICP gets this list, and only when you press the button.';
+}
+function spAdd() {
+  const titles = [...new Set($('spText').value.split(/[,;\n]/).map(spTitle).filter(Boolean))]; $('spText').value = ''; if (!titles.length) return;
+  const added = [], back = [], jobs = [];
+  for (const title of titles) {
+    const old = specials().find(x => fold(x.data.title) === fold(title));
+    if (old && !old.data.done) continue;
+    const id = old ? old.id : newId(), data = { title, done: false }; old ? back.push(old) : added.push(id);
+    // no signal: it is kept on the phone and sent later
+    jobs.push(saveItem('special', data, id).catch(e => { if (!e.offline) throw e; return send('/api/item_save', { id, kind: 'special', data }); }));
+  }
+  if (!jobs.length) return toast('Already on the list');
+  Promise.all(jobs).then(() => load()).catch(fail);
+  toast('✓ Added ' + (jobs.length === 1 ? titles.find(t => specials().some(x => x.data.title === t)) : jobs.length + ' items'), true,
+    () => Promise.all([...added.map(id => delItem({ id })), ...back.map(o => saveItem('special', o.data, o.id))]));
+}
+function spToggle(id) {
+  const x = specials().find(i => i.id === id); if (!x) return; const old = x.data;
+  buzz(old.done ? 6 : 12); behind(saveItem('special', { ...old, done: !old.done }, id));
+  toast(old.done ? 'Unticked' : '✓ Bought', true, () => saveItem('special', old, id));
+}
+function spDel(id) {
+  const x = specials().find(i => i.id === id); if (!x) return;
+  behind(delItem(x)); toast('🗑 Deleted ' + x.data.title, true, putBack(x));
+}
+function spClear() {
+  const got = specials().filter(x => x.data.done);
+  behind(Promise.all(got.map(delItem))); toast('🧹 Cleared', true, () => Promise.all(got.map(x => saveItem('special', x.data, x.id))));
+}
+async function spSend() {
+  if ($('spText').value.trim()) spAdd();   // typed but not added yet
+  const titles = specials().filter(x => !x.data.done).map(x => x.data.title);
+  if (!titles.length) return toast('The special list is empty', false);
+  if (spWait) return;
+  const req = spWait = newId(); renderTasks();
+  const end = (msg, ok) => { spWait = ''; renderTasks(); toast(msg, ok); };
+  try { await api('/api/item_save', { id: req, kind: 'hasend', data: { titles, by: $('person').value, at: Date.now() } }); }
+  catch (e) { spWait = ''; renderTasks(); return fail(e); }
+  for (let i = 0; i < (IS_CLOUD ? 10 : 20); i++) {   // Home Assistant usually takes it within a second or two
+    await new Promise(r => setTimeout(r, 1500));
+    try { await load(); } catch (e) {}
+    if ((((of('ha')[0] || {}).data || {}).sent || {}).req === req) return end('✓ Sent to ICP', true);
+  }
+  api('/api/item_delete', { id: req }).catch(() => {});   // never deliver it later, by surprise
+  end('Not sent: Home Assistant did not answer. Try again in a few minutes', false);
 }
 function setShopView(v) { shopView = v; localStorage.mtShopView = v; renderTasks(); }
 function renderHome(open) {
@@ -4038,6 +4108,7 @@ function useSoonCard() {   // pantry food that goes off in the next 3 days, and 
       ${use.length ? `<button class="btn-s" onclick="openCook('${esc(use[0].id)}')">👩‍🍳 Cook</button>` : ''}</div>`; }).join('')}</div>`;
 }
 function quickAdd(tab) {
+  if (tab === 'shop' && shopView === 'special') setShopView('buy');
   showTab(tab);
   const id = { money: 'text', todo: 'taskText', shop: 'shopText' }[tab];
   setTimeout(() => { const el = $(id); if (el) { el.scrollIntoView({ block: 'center' }); el.focus(); } }, 60);
@@ -4425,7 +4496,7 @@ async function shareReport() {
 
 // ---------- keys & refresh ----------
 const onEnter = (id, fn) => $(id).addEventListener('keydown', e => { if (e.key === 'Enter') fn(); });
-onEnter('text', addText); onEnter('taskText', addTask); onEnter('shopText', addShop); onEnter('pin', savePin); onEnter('keyIn', saveKey);
+onEnter('text', addText); onEnter('taskText', addTask); onEnter('shopText', addShop); onEnter('spText', spAdd); onEnter('pin', savePin); onEnter('keyIn', saveKey);
 $('text').addEventListener('input', preview);
 $('taskText').addEventListener('input', taskPreview);
 document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeCook(); closeSheet(); closeMSheet(); closeISheet(); closeReport(); } });
