@@ -374,7 +374,9 @@
   .subtabs button.on { background:color-mix(in srgb, var(--c) 34%, var(--card)); color:#fff; } .subtabs button:active { transform:scale(.96); }
   .subtabs i { display:inline-block; margin-left:4px; font-style:normal; background:var(--red); color:#fff; border-radius:8px; font-size:10px; min-width:15px; line-height:15px; padding:0 4px; vertical-align:1px; } .subtabs i.blue { background:var(--accent); }
   @media (max-width: 350px) { .subtabs button { font-size:12px; } #appbar .appbtn { font-size:10px; } }
-  .mtools { display:flex; gap:8px; margin-top:10px; } .mtools .btn-s { font-size:12.5px; padding:6px 11px; }
+  .mhist { margin-top:12px; } .mhist .mh { display:grid; grid-template-columns:1fr auto auto; gap:2px 12px; align-items:center; padding:9px 0; border-top:1px solid var(--line); }
+  .mhist .mh small { display:block; color:var(--muted); font-size:12.5px; } .mhist .mh .r { text-align:right; } .mbars .mb em { font-style:normal; font-size:10.5px; color:var(--muted); }
+  .mtools { flex-wrap:wrap; } .mtools { display:flex; gap:8px; margin-top:10px; } .mtools .btn-s { font-size:12.5px; padding:6px 11px; }
   .mplace { display:flex; align-items:center; gap:8px; margin:18px 4px 8px; font-weight:700; font-size:15px; }
   .blk { display:grid; grid-template-columns:auto minmax(0, 1fr) auto; gap:9px 10px; align-items:center; font-size:14px; } .blk u { height:8px; border-radius:6px; background:linear-gradient(90deg, #facc15, #f59e0b); }
   #tabs button, button, .chip, .irow, .tile { touch-action:manipulation; -webkit-tap-highlight-color:transparent; }
@@ -1435,8 +1437,8 @@ function whenDate(p) {
 }
 function renderTaskChips() {
   $('whenChips').innerHTML = WHEN.map(([k, l]) => `<button class="chip ${k === taskWhen ? 'on' : ''}" onclick="taskWhen='${k}';renderTaskChips();taskPreview()">${l}</button>`).join('');
-  const opts = [['', 'Both']].concat(META.people.map(p => [p, p]));
-  $('forChips').innerHTML = opts.map(([v, l], i) => `<button class="chip ${v === taskFor ? 'on' : ''}" onclick="taskFor=${i ? 'META.people[' + (i - 1) + ']' : "''"};taskForSet=true;renderTaskChips();taskPreview()">${esc(l)}</button>`).join('');
+  const opts = META.people.map(p => [p, p]).concat([['', 'Both']]);   // the same order everywhere: the people, then both
+  $('forChips').innerHTML = opts.map(([v, l], i) => `<button class="chip ${v === taskFor ? 'on' : ''}" onclick="taskFor=${v ? 'META.people[' + i + ']' : "''"};taskForSet=true;renderTaskChips();taskPreview()">${esc(l)}</button>`).join('');
 }
 let taskForSet = false;   // you tapped a person yourself: then we don't guess
 function whoUsually(title) { try { return JSON.parse(localStorage.mtTaskWho || '{}')[fold(title).trim()]; } catch (e) { return undefined; } }
@@ -1769,7 +1771,7 @@ function openTask(id) {
   if (t.pending) return toast('This one is still waiting to be sent', false);
   editing = t; $('toast').className = '';
   $('eTitle').value = t.title; $('eDue').value = t.due || ''; $('eRepeat').value = t.repeat || ''; $('eNote').value = t.note || '';
-  $('eWho').innerHTML = [['', 'Both']].concat(META.people.map(p => [p, p])).map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join('');
+  $('eWho').innerHTML = META.people.map(p => [p, p]).concat([['', 'Both']]).map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join('');
   $('eWho').value = t.person || '';
   chipify($('eWho')); chipify($('eRepeat'));
   $('eDaily').classList.toggle('hidden', t.list !== 'todo' || !!t.done);
@@ -1886,6 +1888,11 @@ function meterStats(d) {
   const prev = uses.slice(0, -1), avg = uses.length >= 2 ? prev.reduce((a, b) => a + b, 0) / prev.length : null;
   const use = uses.length ? uses[uses.length - 1] : null;
   return { rd, last: rd[rd.length - 1] || null, use, avg, high: use != null && avg > 0 && use > avg * 1.4 };
+}
+function meterRows(d) {   // every reading, newest first, with what was used since the one before (same as meter_rows in mt_home.py)
+  const rd = meterStats(d).rd;
+  return rd.map((r, i) => { const b = rd[i - 1]; if (!b) return { date: r.date, value: N(r.value), used: null, days: null };
+    return { date: r.date, value: N(r.value), used: Math.round((N(r.value) - N(b.value)) * 1000) / 1000, days: daysTo(r.date) - daysTo(b.date) }; }).reverse();
 }
 function meterMonth(d) {   // use in 30 days, from the last two readings (null = not known yet)
   const rd = meterStats(d).rd; if (rd.length < 2) return null;
@@ -2306,7 +2313,7 @@ function mealTemplate(iso, who) {   // times & names from the nearest other plan
 const span = d => d.from ? d.from + (d.to ? '–' + d.to : '') : '';
 function secMeals() {
   const who = mealWho();
-  const opts = [['', 'Together']].concat(META.people.map(p => [p, p]));
+  const opts = META.people.map(p => [p, p]).concat([['', 'Together']]);
   let days = '';
   for (let i = 0; i < 7; i++) {
     const iso = addDays(TODAY, i), ms = dayMeals(iso, who);
@@ -2397,18 +2404,51 @@ function mergeMeals(ex, rows, iso, who) {
   if (added) { const at = d => d.from || { breakfast: '08', lunch: '13', dinner: '19' }[fold(d.slot || '')] || '99'; plan.sort((a, b) => at(a[1]).localeCompare(at(b[1])) || N(a[1].n, 99) - N(b[1].n, 99)); plan.forEach((p, i) => { p[1].n = i + 1; }); }
   return plan.filter(([m, d]) => !m || ['n', 'from', 'to', 'title'].some(k => (m.data[k] ?? '') !== (d[k] ?? '')));
 }
-async function fillDays(days, who, rows, undo = []) {   // on screen at once; saved 15 at a time
+// A planned meal: what is not at home goes on the shopping list (same rules as meal_missing in mt_home.py)
+const MEAL_NO = /^(restaurant|comanda|livrare|resturi|leftovers|takeaway|delivery|eat out|eating out|out|oras|in oras|la oras|la mama|la restaurant|nimic|nothing|post|fasting)$/;
+const MEAL_PARTS = { omleta: ['Ouă'], 'oua fierte': ['Ouă'], clatite: ['Ouă', 'Lapte', 'Făină'], sandvis: ['Pâine'], paste: ['Paste'] };
+function dishParts(dish) {   // no recipe: "Pui cu orez" -> Pui, Orez; "Ciorbă de pui" -> Pui
+  const f = fold(dish).trim();
+  if (MEAL_NO.test(f)) return [];
+  if (MEAL_PARTS[f]) return MEAL_PARTS[f];
+  return dish.split(/\s+(?:cu|si|și|şi|with|and|&)\s+|,/i).map(p => p.trim().replace(/^(?:ciorb|sup|salat|crem|piure|toc|friptur)\S*\s+de\s+/i, '').replace(/\s+(?:la\s+(?:cuptor|gr\S*tar|tigaie|abur)|fiert\S*|pr\S*ji\S*)$/i, '').trim()).filter(p => p.length > 1);
+}
+const bareName = s => fold(shopQty(String(s).trim())[0]).replace(/^\s*\d+([.,]\d+)?\s*(x|buc|kg|gr|g|ml|l|pcs)?\s+/, '').trim();
+function mealMissing(titles) {   // {all: how many things were checked, need: [what to buy]}
+  const have = new Set(TASKS.filter(t => t.list === 'shop' && (!t.done || String(t.done_at || '').slice(0, 10) >= addDays(TODAY, -2))).map(t => bareName(t.title)));   // on the list, or just bought
+  const need = []; let all = 0;
+  for (const dish of titles.flatMap(dishes)) {
+    const r = recipeByName(dish), ing = r ? ingr(r.data.ingredients) : [];
+    for (const x of ing.length ? ing : dishParts(dish)) {
+      all++;
+      const k = bareName(x); if (!k || have.has(k) || pantryFor(x)) continue;
+      have.add(k); need.push(x.charAt(0).toUpperCase() + x.slice(1));
+    }
+  }
+  return { all, need };
+}
+async function mealShop(titles, undo) {   // adds what is missing; returns the words for the message
+  const { all, need } = mealMissing(titles); if (!all) return '';
+  if (!need.length) return ' · 🥫 nothing to buy';
+  const saved = await Promise.all(need.map(title => send('/api/task_save', { title, list: 'shop' })));
+  saved.forEach((r, i) => {
+    if (r.queued) { pendingTask(r.queued, { title: need[i], list: 'shop' }); undo.push(() => { unqueue(r.queued); dropPending(r.queued); }); }
+    else undo.push(() => api('/api/task_delete', { id: r.task.id }));
+  });
+  return ' · 🛒 To buy: ' + need.slice(0, 4).join(', ') + (need.length > 4 ? ` +${need.length - 4} more` : '');
+}
+async function fillDays(days, who, rows, undo = [], eat = []) {   // on screen at once; saved 15 at a time
   const todo = []; let n = 0;
-  for (const d of days) { const t = mergeMeals(dayMeals(d, who), rows, d, who); if (t.length) n++; for (const [m, data] of t) todo.push([m, data, m ? m.id : newId()]); }
+  for (const d of days) { const t = mergeMeals(dayMeals(d, who), rows, d, who); if (t.length) n++; for (const [m, data] of t) { todo.push([m, data, m ? m.id : newId()]); if (d >= TODAY && data.title && !(m && m.data.title === data.title)) eat.push(data.title); } }
   for (const [, data, id] of todo) localPut('meal', data, id);
   for (let i = 0; i < todo.length; i += 15) await Promise.all(todo.slice(i, i + 15).map(([m, data, id]) => saveItem('meal', data, id).then(() => undo.push(m ? putBack(m) : () => delItem({ id })))));
   return n;
 }
 async function fillNow(days, who, rows) {
-  const undo = [];
+  const undo = [], eat = [];
   try {
-    const n = await fillDays(days, who, rows, undo);
-    if (n) toast(`✓ Meals planned for ${n} day${n > 1 ? 's' : ''}`, true, () => Promise.all(undo.map(f => f())).then(() => load())); else toast('Those days already look like that', false);
+    const n = await fillDays(days, who, rows, undo, eat), buy = await mealShop(eat, undo);
+    if (n) toast(`✓ Meals planned for ${n} day${n > 1 ? 's' : ''}${buy}`, true, () => Promise.all(undo.map(f => f())).then(() => load())); else toast('Those days already look like that', false);
     load();
   } catch (e) { fail(e); load(); }
 }
@@ -2449,7 +2489,7 @@ function clearWeek() {
   deleteMeals(ms, `🗑 ${ms.length} meal${ms.length > 1 ? 's' : ''} removed`);
 }
 function dayRowsHtml() {
-  const opts = [''].concat(META.people.includes(dayWho) || !dayWho ? META.people : META.people.concat([dayWho]));
+  const opts = (META.people.includes(dayWho) || !dayWho ? META.people : META.people.concat([dayWho])).concat(['']);
   return `<label>Whose plan</label><select onchange="dayWho=this.value;drawDayPick()">${opts.map(p => `<option value="${esc(p)}" ${p === dayWho ? 'selected' : ''}>${esc(whoName(p))}</option>`).join('')}</select>
   <div class="mcount"><span>${dayWeek ? 'Meals a day' : 'Meals this day'}</span><button class="qty" onclick="setMealCount(-1)">−</button><b>${dayRows.length}</b><button class="qty" onclick="setMealCount(1)">+</button></div>`
     + dayRows.map((r, i) => `<div class="mslot"><div class="mhead"><input id="ms_name_${i}" value="${esc(r[0])}" placeholder="Meal ${i + 1}" oninput="dayRows[${i}][0]=this.value">
@@ -2504,7 +2544,7 @@ function editDay(iso, week = false) {   // week: write the meals once, for all t
                       : mealTemplate(iso, who).map(t => [t[0], t[1], t[2], '']);
   openSheet({
     title: week ? '🗓 Fill the week' : 'Meals · ' + niceDay(iso) + ' · ' + whoName(who), fields: [],
-    note: 'Tap 📖 to pick a recipe (Soup + Salad works too). 🛒 Shop for this week adds their ingredients.',
+    note: 'Tap 📖 to pick a recipe (Soup + Salad works too). What is not in your pantry goes on the shopping list.',
     onSave: async () => {
       const rows = dayRows.map(r => [r[0].trim(), hm(r[1]), hm(r[2]), r[3].trim()]);
       const wrong = dayRows.findIndex(r => (r[1].trim() && !hm(r[1])) || (r[2].trim() && !hm(r[2])));
@@ -2522,19 +2562,21 @@ function editDay(iso, week = false) {   // week: write the meals once, for all t
       const theirs = moved ? dayMeals(iso, to) : [];
       if (theirs.length && !confirm(`${whoName(to)} already has a plan for this day. Replace it?`)) return false;
       try {
-        const jobs = [], undo = [];
+        const jobs = [], undo = [], eat = [];
         closeISheet();   // the plan shows at once; saving continues in the background
         for (const m of theirs) jobs.push(delItem(m).then(() => undo.push(putBack(m))));
         rows.forEach((r, i) => {
           const m = ex[i], data = { date: iso, person: to, n: i + 1, slot: r[0] || 'Meal ' + (i + 1), from: r[1], to: r[2], title: r[3] };
           if (m && JSON.stringify(m.data) === JSON.stringify(data)) return;
+          if (iso >= TODAY && r[3] && !(m && m.data.title === r[3])) eat.push(r[3]);
           jobs.push(saveItem('meal', data, m && m.id).then(res => undo.push(m ? putBack(m) : removeNew(res))));
         });
         for (const m of ex.slice(rows.length)) jobs.push(delItem(m).then(() => undo.push(putBack(m))));
-        const copied = await fillDays(days.filter(d => d !== iso), to, rows, undo);
+        const copied = await fillDays(days.filter(d => d !== iso), to, rows, undo, eat);
         await Promise.all(jobs);
+        const buy = await mealShop(eat, undo);
         if (moved) mealFor = to;   // follow the plan to its new owner
-        if (undo.length) toast((moved ? `✓ Moved to ${whoName(to)}'s plan` : '✓ ' + rows.length + ' meal' + (rows.length === 1 ? '' : 's') + ' planned') + (copied ? ` · also on ${copied} more day${copied > 1 ? 's' : ''}` : ''), true, () => Promise.all(undo.map(f => f())));
+        if (undo.length) toast((moved ? `✓ Moved to ${whoName(to)}'s plan` : '✓ ' + rows.length + ' meal' + (rows.length === 1 ? '' : 's') + ' planned') + (copied ? ` · also on ${copied} more day${copied > 1 ? 's' : ''}` : '') + buy, true, () => Promise.all(undo.map(f => f())));
         else if (days.length > 1) toast('Those days already look like that', false);
         load();
       } catch (e) { fail(e); load(); }
@@ -2557,13 +2599,10 @@ function editRecipe(id) {
 }
 function recipeShop(id) { const r = getItem(id); if (r) addShopItems(ingr(r.data.ingredients)); }
 function shopWeek() {
-  const recipes = {}; for (const r of of('recipe')) recipes[fold(r.data.name || '')] = r;
-  const names = [];
-  for (const m of of('meal')) {
-    if (m.data.date >= TODAY && m.data.date <= addDays(TODAY, 7)) for (const d of dishes(m.data.title)) { const r = recipes[fold(d)]; if (r) names.push(...ingr(r.data.ingredients)); }
-  }
-  if (!names.length) return toast('Plan meals using your recipe names first', false);
-  addShopItems(names);
+  const { all, need } = mealMissing(of('meal').filter(m => m.data.date >= TODAY && m.data.date <= addDays(TODAY, 7)).map(m => m.data.title));
+  if (!all) return toast('Plan some meals first', false);
+  if (!need.length) return toast('You have everything, or it is on the list already 👍');
+  addShopItems(need);
 }
 
 // ---------- 🎯 savings goals ----------
@@ -2619,20 +2658,40 @@ async function shareReading(id) {
   if (navigator.share) { try { await navigator.share({ text }); return; } catch (e) { if (e.name === 'AbortError') return; } }
   try { await navigator.clipboard.writeText(text); toast('✓ Copied: ' + text); } catch (e) { toast('Could not copy it', false); }
 }
+let meterOpen = null;   // the meter whose history is open
+function meterHist(m) {
+  const d = m.data, u = esc(d.unit || ''), rows = meterRows(d), price = N(d.price), id = esc(m.id);
+  return `<div class="mhist">${rows.length < 2 ? '<div class="hint">After the next reading you see here how much you used.</div>' : ''}${rows.map(r => `<div class="mh"><div onclick="editReading('${id}','${r.date}')"><b>${fmtN(r.value)} ${u}</b><small>${r.date.split('-').reverse().join('.')}</small></div>
+    <div class="r">${r.used === null ? '<small>first reading</small>' : `<b>${r.used < 0 ? '⚠ ' : '+'}${fmtN(r.used)} ${u}</b><small>${r.days} day${r.days === 1 ? '' : 's'}${price && r.used > 0 ? ' · ≈ ' + money(r.used * price, cur()) : ''}</small>`}</div>
+    <button class="btn-s ghost" onclick="editReading('${id}','${r.date}')" title="Change or delete">✎</button></div>`).join('')}</div>`;
+}
+function editReading(id, day) {   // fix a wrong reading, or delete it
+  const it = getItem(id), r = it && (it.data.readings || []).find(x => x.date === day); if (!r) return;
+  openSheet({
+    title: 'Reading · ' + it.data.name, values: { value: r.value, date: day }, fields: [['value', 'Reading', 'num'], ['date', 'Date', 'date']],
+    onSave: out => {
+      if (out.value === '') return toast('Write the reading', false), false;
+      const to = out.date || day;
+      if (to !== day && it.data.readings.some(x => x.date === to)) return toast('There is already a reading on that day', false), false;
+      return itemSave('meter', { ...it.data, readings: it.data.readings.map(x => x === r ? { ...x, date: to, value: out.value } : x) }, it, '✓ Reading changed');
+    },
+    onDelete: () => itemSave('meter', { ...it.data, readings: it.data.readings.filter(x => x !== r) }, it, `🗑 Deleted ${fmtN(r.value)} from ${lowDay(day, false)}`),
+  });
+}
 function secMeters() {
   const ms = of('meter'), have = ms.map(m => fold(m.data.name || '')), placed = ms.some(m => m.data.place);
   const card = m => {
     const d = m.data, st = meterStats(d), u = esc(d.unit || ''), due = meterDue(d), ic = meterIcon(d), tint = METER_TINT[ic] || '#4f8cff';
     const uses = []; for (let i = 1; i < st.rd.length; i++) uses.push([st.rd[i].date, N(st.rd[i].value) - N(st.rd[i - 1].value)]);
-    const lastSix = uses.slice(-6), max = Math.max(...lastSix.map(x => x[1]), 1), price = N(d.price);
-    const bars = lastSix.length >= 2 ? `<div class="mbars">${lastSix.map(([dt, v], i) => `<div class="mb ${i === lastSix.length - 1 ? 'last' : ''}" title="${fmtN(v)} ${u}"><span style="height:${Math.max(6, Math.round(v / max * 100))}%"></span><small>${MON[+dt.slice(5, 7) - 1]}</small></div>`).join('')}</div>` : '';
+    const open = meterOpen === m.id, lastSix = uses.slice(open ? -12 : -6), max = Math.max(...lastSix.map(x => x[1]), 1), price = N(d.price);
+    const bars = lastSix.length >= 2 ? `<div class="mbars ${open ? 'tall' : ''}">${lastSix.map(([dt, v], i) => `<div class="mb ${i === lastSix.length - 1 ? 'last' : ''}" title="${fmtN(v)} ${u}">${open ? `<em>${fmtN(Math.round(v))}</em>` : ''}<span style="height:${Math.max(6, Math.round(v / max * 100))}%"></span><small>${MON[+dt.slice(5, 7) - 1]}</small></div>`).join('')}</div>` : '';
     const dueTxt = due ? (daysTo(due) < 0 ? 'late: send it now' : daysTo(due) === 0 ? 'send it today' : 'send by ' + lowDay(due, false)) : st.last && st.last.date.slice(0, 7) === TODAY.slice(0, 7) ? '✓ read this month' : '';
     return `<div class="card meter" style="--mc:${tint}"><div class="mtop"><span class="mic">${ic}</span>
       <div class="t" onclick="editMeter('${esc(m.id)}')"><b>${esc(d.name)}</b><small>${st.last ? `${fmtN(st.last.value)} ${u} · ${esc(lowDay(st.last.date, false))}` : 'no readings yet'}</small></div>
       <button class="btn-s" onclick="addReading('${esc(m.id)}')">＋ Reading</button></div>
       ${st.use != null ? `<div class="muse"><b>${fmtN(st.use)} ${u}</b> used last time${price ? ` · ≈ ${money(st.use * price, cur())}` : ''}${st.avg ? ` · usual ${fmtN(Math.round(st.avg * 10) / 10)}` : ''}${st.high ? ' <b class="red">⚠ high</b>' : ''}</div>` : ''}
       ${bars}<div class="mdue ${due && daysTo(due) <= 3 ? 'orange' : due ? '' : 'green'}">${due ? '📅 ' : ''}${esc(dueTxt)}${d.note ? `${dueTxt ? ' · ' : ''}<span class="muted">${esc(d.note)}</span>` : ''}</div>
-      ${st.last ? `<div class="mtools"><button class="btn-s ghost" onclick="shareReading('${esc(m.id)}')">📤 Send</button><button class="btn-s ghost" onclick="undoReading('${esc(m.id)}')">↶ Delete last</button></div>` : ''}</div>`;
+      ${st.last ? `<div class="mtools"><button class="btn-s ghost" onclick="shareReading('${esc(m.id)}')">📤 Send</button><button class="btn-s ghost" onclick="meterOpen=${open ? 'null' : `'${esc(m.id)}'`};renderMore()">📈 ${open ? 'Hide history' : 'History'}</button></div>` : ''}${open && st.last ? meterHist(m) : ''}</div>`;
   };
   const inPlace = p => ms.filter(m => METER_PLACES.some(x => x[0] === (m.data.place || '')) ? (m.data.place || '') === p : p === '');
   const sections = METER_PLACES.map(([p, ic, name]) => { const l = inPlace(p); return l.length ? (placed ? `<div class="mplace"><span>${ic}</span>${name}</div>` : '') + (p === 'block' ? blockCard(l) : '') + l.map(card).join('') : ''; }).join('');
@@ -2687,11 +2746,6 @@ function editMeter(id, pi) {
     },
     onDelete: it ? () => itemDelete(it) : null,
   });
-}
-function undoReading(id) {
-  const it = getItem(id), rd = it ? meterStats(it.data).rd : []; if (!rd.length) return;
-  const r = rd[rd.length - 1];
-  itemSave('meter', { ...it.data, readings: rd.slice(0, -1) }, it, `🗑 Deleted ${fmtN(r.value)} from ${lowDay(r.date, false)}`);
 }
 function addReading(id) {
   const it = getItem(id); if (!it) return;
@@ -2970,7 +3024,7 @@ function tvTime(mins) {   // 7.250 min → "5 days 0 h"
     : d ? `${d} day${d > 1 ? 's' : ''} ${Math.round((mins - d * 1440) / 60)} h` : `${h} h` };
 }
 function tvStats(shows, eps, mins, left) {
-  const t = tvTime(mins), all = of('show'), people = [['', '👥 Together'], ...META.people.map(p => [p, p])];
+  const t = tvTime(mins), all = of('show'), people = [...META.people.map(p => [p, p]), ['', '👥 Together']];
   const done = shows.filter(it => showGroup(it.data, showInfo(it.data)) === 'done').length;
   const per = people.map(([k, l]) => { const xs = all.filter(it => (it.data.who || '') === k), e = xs.reduce((a, it) => a + watchedEps(it.data), 0);
     return [l, xs.length, e, xs.reduce((a, it) => a + watchedEps(it.data) * (nInt(it.data.runtime) || 45), 0), k]; }).filter(x => x[1]);
@@ -3162,7 +3216,7 @@ function startSeason(id) {
 function editShow(id, preset) {
   const it = id ? getItem(id) : null, vals = it ? { ...it.data } : { ...preset };
   if (vals.who && !META.people.includes(vals.who)) vals.who = '';
-  const who = { '': '👥 Together', ...Object.fromEntries(META.people.map(p => [p, p])) };
+  const who = { ...Object.fromEntries(META.people.map(p => [p, p])), '': '👥 Together' };
   openSheet({
     title: it ? '📺 ' + (vals.name || 'Series') : '📺 Add ' + (vals.name || 'a series'), values: vals,
     fields: [...(vals.tvmaze ? [] : [['name', 'Name', 'text']]), ['who', 'Who watches it', 'choice', who], ['state', 'Status', 'choice', SHOW_STATES],
@@ -3728,7 +3782,7 @@ function editEvent(id) {
   const it = id ? getItem(id) : null, vals = it ? { ...it.data } : { date: calDay || TODAY, who: $('person').value, repeat: '', icon: '📌' };
   openSheet({ title: it ? 'Edit plan' : 'New plan', values: vals,
     fields: [['title', 'What', 'combo', ['Gym', 'Running', 'Football', 'Yoga', 'Meeting', 'Party', 'Trip', 'Haircut', 'Course']], ['icon', 'Icon', 'emoji', EV_ICONS],
-      ['who', 'Who', 'choice', { '': '👥 Together', ...Object.fromEntries(META.people.map(p => [p, p])) }],
+      ['who', 'Who', 'choice', { ...Object.fromEntries(META.people.map(p => [p, p])), '': '👥 Together' }],
       ['date', 'Date (first time)', 'date'], ['from', 'From', 'time'], ['to', 'Until', 'time'],
       ['repeat', 'Repeats', 'choice', { '': 'Just once', weekly: 'Every week', '2weeks': 'Every 2 weeks', monthly: 'Every month' }],
       ['days', 'On these days (for weekly)', 'days'], ['until', 'Stop repeating on (optional)', 'date'], ['note', 'Note', 'text']],
@@ -3747,7 +3801,7 @@ function skipEvent(id, iso) {
 }
 function calTask() {
   openSheet({ title: 'New task · ' + niceDay(calDay || TODAY), values: { who: $('person').value },
-    fields: [['title', 'What needs doing', 'text'], ['who', 'Who', 'choice', { '': '👥 Both', ...Object.fromEntries(META.people.map(p => [p, p])) }]],
+    fields: [['title', 'What needs doing', 'text'], ['who', 'Who', 'choice', { ...Object.fromEntries(META.people.map(p => [p, p])), '': '👥 Both' }]],
     onSave: async out => {
       if (!out.title) return false;
       try { const r = await send('/api/task_save', { title: out.title, due: calDay || TODAY, person: out.who, list: 'todo' });
@@ -3790,7 +3844,7 @@ function editCare(id, tpl) {
   openSheet({ title: it ? 'Edit' : 'New home care', values: vals,
     note: it ? (it.data.log || []).length ? 'Done on: ' + it.data.log.slice(-6).reverse().map(x => niceDay(x, false)).join(', ') : '' : 'Don\'t know when it was done last? Leave it empty: it will be due today.',
     fields: [['name', 'What', 'text'], ['icon', 'Icon', 'emoji', ['🔧', ...new Set(CARE_TPL.map(x => x[0]))]], ['every', 'Every', 'num'], ['unit', '', 'choice', { w: 'weeks', m: 'months', y: 'years' }],
-      ['last', 'Last done', 'date'], ['who', 'Whose job', 'choice', { '': '👥 Either of us', ...Object.fromEntries(META.people.map(p => [p, p])) }], ['note', 'Note (model, filter type…)', 'text']],
+      ['last', 'Last done', 'date'], ['who', 'Whose job', 'choice', { ...Object.fromEntries(META.people.map(p => [p, p])), '': '👥 Either of us' }], ['note', 'Note (model, filter type…)', 'text']],
     onSave: out => out.name ? itemSave('care', { ...vals, ...out }, it, `✓ ${out.name} · next ${lowDay(careNext({ ...vals, ...out }), false)}`) : (toast('What needs doing?', false), false),
     onDelete: it ? () => itemDelete(it) : null });
 }
@@ -3971,7 +4025,7 @@ function editHabit(id) {
   openSheet({ title: it ? 'Change' : 'New daily thing', values: vals,
     note: 'Your own things count for ✨ Perfect day (+20). Points you already have stay as they are when you change this.',
     fields: [['name', 'What', 'text'], ['icon', 'Icon', 'emoji', [...new Set([vals.icon, '⭐', ...HB_TPL.map(t => t[0]), '🐶', '🐱', '🎸', '💻', '🙏', '🧘', '🥗', '🚭'])]],
-      ['pts', 'Points', 'num'], ['who', 'Who', 'choice', { each: 'Both of us, each our own', '': 'Whoever does it gets the points', ...Object.fromEntries(META.people.map(p => [p, 'Only ' + p])) }],
+      ['pts', 'Points', 'num'], ['who', 'Who', 'choice', { ...Object.fromEntries(META.people.map(p => [p, 'Only ' + p])), each: 'Both of us, each our own', '': 'Whoever does it gets the points' }],
       ['every', 'How often', 'choice', { d: 'Every day', w: 'On chosen weekdays', n: 'Every few days' }], ['days', 'Weekdays (for "chosen weekdays")', 'days'], ['n', 'Every how many days (for "every few days")', 'num'],
       ['times', 'Times a day', 'num'], ['part', 'When', 'choice', { '': 'Any time', m: 'Morning', e: 'Evening' }]],
     onSave: out => {
@@ -4030,7 +4084,7 @@ function editHealth(type, id, tpl, pre) {
   const it = id ? getItem(id) : null, t = tpl != null ? CHECK_TPL[tpl] : null;
   const me = healthWho !== 'all' && healthWho !== 'shared' ? healthWho : $('person').value;
   const vals = it ? { ...it.data } : { type, who: type === 'med' ? '' : me, icon: t ? t[0] : '🩺', name: t ? t[1] : '', every: t ? t[2] : 12, date: TODAY, ...(pre || {}) };
-  const whoF = ['who', 'For', 'choice', { '': '👥 Shared', ...Object.fromEntries(META.people.map(p => [p, p])) }];
+  const whoF = ['who', 'For', 'choice', { ...Object.fromEntries(META.people.map(p => [p, p])), '': '👥 Shared' }];
   const f = type === 'visit' ? [['name', 'Doctor / what', 'combo', CHECK_TPL.map(x => x[1])], whoF, ['date', 'Date', 'date'], ['time', 'Time', 'time'], ['place', 'Where', 'text'], ['note', 'Note (bring the results…)', 'text']]
     : type === 'checkup' ? [['name', 'Check-up', 'text'], ['icon', 'Icon', 'emoji', CHECK_TPL.map(x => x[0])], whoF, ['every', 'Every (months)', 'num'], ['last', 'Last time (optional)', 'date']]
     : [['name', 'Medicine', 'text'], whoF, ['expires', 'Expires', 'date'], ['qty', 'How much is left', 'text', 'e.g. 1 box'], ['note', 'What it is for', 'text']];
