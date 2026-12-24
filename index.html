@@ -1091,7 +1091,7 @@ function findAll(q) {
       () => it.kind === 'recipe' ? (openSec('meals'), openCook(it.id)) : it.kind === 'goal' ? openSec('goals') : it.kind === 'pantry' ? showTab('shop') : jumpTo(it.id));
   }
   const ha = ((of('ha')[0] || {}).data || {}), hst = ha.states || {};
-  for (const x of [...(ha.buttons || []), ...(ha.status || [])]) add(.3, x.icon || '🏠', x.label || x.name, 'Smart home · ' + ((hst[x.id] || {}).s === '?' ? 'not available' : (hst[x.id] || {}).s || ''), 'smart home ' + x.name,
+  for (const x of [...(ha.buttons || []), ...(ha.status || [])]) add(.3, x.icon || '🏠', x.label || x.name, 'Smart home · ' + (isMedia(x.id) ? mediaWord((hst[x.id] || {}).s) : (hst[x.id] || {}).s === '?' ? 'not available' : (hst[x.id] || {}).s || ''), 'smart home ' + x.name,
     () => { showTab('today'); document.querySelector('.card.ha')?.scrollIntoView({ block: 'start' }); scrollBy(0, -70); });
   for (const r of DATA.recent || []) add(-.5, '💰', r.note || r.category, [niceDay(r.date, false), r.category, money(r.amount, r.currency)].join(' · '), r.category + ' ' + r.amount, () => { showTab('money'); openTx(r.id); });
   out.sort((a, b) => b.n - a.n);
@@ -4125,6 +4125,9 @@ function renderTaskLinked() {   // Tasks: what Home care & Health need in the ne
 }
 // ---------- 🏠 smart home: what you picked in Home Assistant (on the PC) ----------
 let haArm = '';
+const isMedia = id => String(id).startsWith('media_player.');
+// the TV leaves the network when it is off: '?' then means off, and only the remote can wake it (= media_word in mt_ha.py)
+const mediaWord = s => s === '?' ? 'Off, use the remote' : s == null ? '…' : ['off', 'standby'].includes(s) ? 'Off' : 'On';
 function haCard() {
   const it = of('ha')[0]; if (!it) return '';
   const d = it.data, st = d.states || {}, bs = d.buttons || [], ss = d.status || [];
@@ -4135,13 +4138,15 @@ function haCard() {
   // same groups as on the PC: lights, actions, heating, readings
   const kind = x => x.id.split('.')[0], name = x => esc(x.label || x.name), off = x => (st[x.id] || {}).s === '?';
   const act = x => ['script', 'scene', 'automation', 'button', 'input_button'].includes(kind(x));
-  const lights = bs.filter(x => !act(x)), acts = bs.filter(act), heat = ss.filter(x => kind(x) === 'climate'), read = ss.filter(x => kind(x) !== 'climate');
+  const tv = [...bs, ...ss].filter(x => isMedia(x.id)), lights = bs.filter(x => !act(x) && !isMedia(x.id)), acts = bs.filter(act), heat = ss.filter(x => kind(x) === 'climate'), read = ss.filter(x => kind(x) !== 'climate' && !isMedia(x.id));
   const gone = lights.filter(off), live = lights.filter(x => !off(x));
   const lit = lights.filter(x => (st[x.id] || {}).on).length;
   const btn = x => { const v = st[x.id] || {}, arm = haArm === x.id, a = act(x);
     return `<button class="hab ${arm ? 'arm' : ''} ${v.on && !a ? 'on' : ''} ${off(x) ? 'na' : ''}" onclick="haPress('${esc(x.id)}')"><span>${esc(x.icon || '▶️')}</span><div><b>${name(x)}</b><small>${arm ? 'tap again' : off(x) ? 'Not available' : a ? 'Run' : esc(v.s ?? '…')}</small></div></button>`; };
   const val = x => { const v = st[x.id] || {}, p = String(v.s ?? '…').split(' · ');
     return `<div class="hav ${kind(x) === 'climate' && v.on ? 'on' : ''} ${off(x) ? 'na' : ''}"><b>${off(x) ? '–' : esc((p[1] || p[0]).replace(' °C', '°'))}</b><small>${name(x).replace(/^Termostat /, '')}</small></div>`; };
+  const tvBtn = x => { const w = mediaWord((st[x.id] || {}).s), arm = haArm === x.id;
+    return `<button class="hab ${arm ? 'arm' : ''} ${w === 'On' ? 'on' : ''}" onclick="haPress('${esc(x.id)}')"><span>${esc(x.icon || '📺')}</span><div><b>${name(x)}</b><small>${arm ? 'tap again' : w}</small></div></button>`; };
   const part = (t, xs, f, cls) => xs.length ? `<div class="hah">${t}</div><div class="${cls}">${xs.map(f).join('')}</div>` : '';
   return `<div class="card ha"><label>🏠 Smart home</label>
     ${part('💡 Lights' + (lit ? ` · <b>${lit} on</b>` : ''), live, btn, 'hagrid')}
@@ -4149,10 +4154,12 @@ function haCard() {
     ${part('⚡ Actions', acts, btn, 'hagrid')}
     ${part('🔥 Heating', heat, val, 'havals')}
     ${part('🌡 Readings', read, val, 'havals')}
+    ${tv.length ? `<div class="hah">🎵 TV and music</div><div class="hagrid">${tv.map(tvBtn).join('')}<a class="hab" href="https://music.youtube.com/" target="_blank" rel="noopener"><span>🎵</span><div><b>YouTube Music</b><small>Open, then Cast</small></div></a></div>` : ''}
     ${foot}</div>`;
 }
 async function haPress(id) {   // two taps, so a pocket tap never turns the heating on
   const it = of('ha')[0], b = it && (it.data.buttons || []).find(x => x.id === id); if (!b) return;
+  if (isMedia(id) && ((it.data.states || {})[id] || {}).s === '?') return toast('📺 It is off and not on the network: turn it on with the remote');
   clearTimeout(haPress.t);
   if (haArm !== id) { haArm = id; renderToday(); haPress.t = setTimeout(() => { haArm = ''; renderToday(); }, 3500); return; }
   haArm = ''; buzz(); renderToday();
