@@ -3992,7 +3992,7 @@ function haCard() {
   const d = it.data, st = d.states || {}, bs = d.buttons || [], ss = d.status || [];
   if (!bs.length && !ss.length) return '';
   const age = d.updated ? (Date.now() - new Date(d.updated).getTime()) / 60000 : 1e9;
-  const foot = age > 15 ? `<small class="orange">⚠️ The PC seems to be off: ${d.updated ? 'values from ' + esc(lowDay(d.updated.slice(0, 10), false)) + ' ' + esc(d.updated.slice(11, 16)) : 'no values yet'}. Buttons run when it is back.</small>`
+  const foot = age > 15 ? `<small class="orange">⚠️ No news from home: ${d.updated ? 'values from ' + esc(lowDay(d.updated.slice(0, 10), false)) + ' ' + esc(d.updated.slice(11, 16)) : 'no values yet'}. Buttons may not work until it is back.</small>`
     : d.ok === false ? `<small class="red">⚠️ ${esc(d.msg || 'Home Assistant does not answer')}</small>` : `<small class="muted">Updated ${age < 1.5 ? 'just now' : Math.round(age) + ' min ago'}${d.last ? ` · last: ${esc((bs.find(b => b.id === d.last.id) || {}).name || '')}${d.last.by ? ' by ' + esc(d.last.by) : ''}` : ''}</small>`;
   // same groups as on the PC: lights, actions, heating, readings
   const kind = x => x.id.split('.')[0], name = x => esc(x.label || x.name), off = x => (st[x.id] || {}).s === '?';
