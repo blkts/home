@@ -992,11 +992,11 @@ function remindHTML() {
     + `<div class="tools"><button class="b-main" ${rmBusy ? 'disabled' : ''} onclick="remindOn()">${rmBusy ? 'Turning on…' : '🔔 Turn on'}</button></div>`;
   const chk = (k, t) => `<label class="chk"><input type="checkbox" ${RM[k] !== false ? 'checked' : ''} onchange="remindSet('${k}', this.checked)"> ${t}</label>`;
   return `<div class="chips" style="margin-bottom:10px">${META.people.map(p => `<button class="chip ${p === RM.person ? 'on' : ''}" onclick="remindSet('person', '${esc(p)}')">${p === RM.person ? 'For ' : ''}${esc(p)}</button>`).join('')}</div>
-    <div class="setrow">${chk('day', '☀️ Today’s list at')}<input type="time" aria-label="Time of the daily list" value="${esc(RM.at || '09:00')}" onchange="remindSet('at', this.value)"></div>
+    <div class="setrow">${chk('day', '☀️ Today’s list at')}<input type="time" aria-label="Time of the daily list" value="${esc(RM.at || '08:00')}" onchange="remindSet('at', this.value)"></div>
     ${chk('meals', '🍽 Meals, when their time starts')}${chk('plans', '📆 Plans and appointments, one hour before')}
     <div class="tools"><button onclick="remindTest()">Send a test</button><button onclick="remindOff()">Turn off</button></div>`;
 }
-const rmPrefs = () => ({ day: RM.day !== false, meals: RM.meals !== false, plans: RM.plans !== false, at: RM.at || '09:00' });
+const rmPrefs = () => ({ day: RM.day !== false, meals: RM.meals !== false, plans: RM.plans !== false, at: RM.at || '08:00' });
 async function remindSync() {   // makes sure the cloud knows this phone and what it wants
   const reg = await navigator.serviceWorker.ready;
   let sub = await reg.pushManager.getSubscription();
