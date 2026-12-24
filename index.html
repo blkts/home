@@ -2975,8 +2975,15 @@ function tvPlace(ne, eps) {
   return (nInt(ne.number) || Math.max(0, ...before.map(x => nInt(x.number))) + 1) + before.filter(x => x.type === 'significant_special').length;
 }
 async function tvFetch(id) {
-  const j = await tvGet(`/shows/${id}?embed[]=nextepisode&embed[]=seasons`), ne = (j._embedded || {}).nextepisode;
-  if (ne) { await new Promise(ok => setTimeout(ok, 350)); ne.number = tvPlace(ne, await tvGet(`/shows/${id}/episodes?specials=1`)); }
+  const j = await tvGet(`/shows/${id}?embed[]=nextepisode&embed[]=seasons`), em = j._embedded || {}, ne = em.nextepisode;
+  // seasons that are out but TVmaze does not say how many episodes they have: count them, else the season is hidden
+  const blank = (em.seasons || []).filter(s => nInt(s.number) > 0 && !s.episodeOrder && s.premiereDate && s.premiereDate <= TODAY);
+  if (ne || blank.length) {
+    await new Promise(ok => setTimeout(ok, 350));
+    const eps = await tvGet(`/shows/${id}/episodes?specials=1`);
+    for (const s of blank) s.episodeOrder = eps.filter(x => x.season === s.number && x.airdate && x.airdate <= TODAY && ['regular', 'significant_special'].includes(x.type)).length;
+    if (ne) ne.number = tvPlace(ne, eps);
+  }
   return tvData(j);
 }
 async function checkShows(force) {   // once a day per phone (or when you tap 🔄): new seasons, next episodes
