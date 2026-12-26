@@ -121,6 +121,8 @@
   .tmw { background:none; border:1px solid var(--line); color:var(--muted); border-radius:12px; padding:5px 9px; font-size:12px; white-space:nowrap; flex:none; }
   .qty.sm { width:32px; height:32px; font-size:17px; flex:none; } .task .q { font-size:15px; min-width:26px; text-align:center; }
   .mwhat { color:var(--accent); font-size:13px; } .mrow { padding:5px 0; display:flex; align-items:center; gap:8px; } .mrow .tm { flex:none; } .mrow .mt { flex:1; min-width:0; } .mrow .x { float:none; flex:none; padding:4px 6px; }
+  a { color:var(--accent); } .empty a { text-decoration:none; font-weight:600; }
+  .addbox summary { cursor:pointer; list-style:none; font-weight:600; color:var(--accent); padding:2px 0; } .addbox summary::-webkit-details-marker { display:none; } .addbox[open] summary { margin-bottom:12px; }
   .goal a { color:var(--accent); text-decoration:none; } .goal details { margin-top:8px; font-size:14px; }
   .gbig { display:flex; align-items:baseline; gap:8px; margin:4px 0 8px; } .gbig b { font-size:22px; } .gbig small { color:var(--muted); }
   .ask { margin-top:10px; padding:10px; border-radius:12px; background:var(--raise); font-size:13.5px; } .ask .mini { background:var(--field); margin:6px 6px 0 0; padding:7px 12px; }
@@ -594,7 +596,6 @@
     </div>
     <div class="segment" style="margin-bottom:12px"><button id="fMine" onclick="setTaskFilter('mine')">Mine</button><button id="fAll" onclick="setTaskFilter('all')">Everyone</button></div>
     <div class="card"><div id="taskList"></div></div>
-    <div id="taskDaily"></div>
   </section>
 
   <!-- ===================== SHOPPING ===================== -->
@@ -613,7 +614,7 @@
         <button onclick="addShop()">Add</button>
       </div>
       <div class="chips stores" id="storeChips" role="group" aria-label="Preferred supermarket"></div>
-      <div class="tools"><button onclick="shareShop()">📤 Send the list</button><button onclick="openBill()">💳 Log the bill</button></div>
+      <div class="tools"><button onclick="shareShop()">📤 Send the list</button><button id="billBtn" onclick="openBill()">💳 Log the bill</button></div>
       <div id="againBox" class="hidden" style="margin-top:12px">
         <span class="lbl">Buy again (tap to add)</span>
         <div class="chips" id="againChips"></div>
@@ -1003,6 +1004,7 @@ async function rmApi(body) {
 }
 function remindHTML() {
   const hint = t => `<div class="hint" style="margin:0">${t}</div>`;
+  if (!RM.on && of('ha').length) return hint('✓ Nothing to do here. The 08:00 list and the plans one hour before already come from the smart home, on every phone.');
   if (!IS_CLOUD) return hint('Reminders work when you open the app from the internet (scan the ☁️ QR code on the PC), not from the PC on home Wi-Fi.');
   if (!('PushManager' in window) || !('Notification' in window) || !('serviceWorker' in navigator))
     return hint(isIOS ? 'On an iPhone, put the app on the Home Screen first: tap Share → <b>Add to Home Screen</b>, open Home from there, then come back here. It needs iOS 16.4 or newer.' : 'This browser can’t show reminders. Open the page in Chrome.');
@@ -1460,23 +1462,25 @@ function taskPreview() {
   el.textContent = '→ ' + [p.title, due ? niceDay(due) : 'no date', p.repeat ? '🔁 ' + REP[p.repeat] : '', 'for ' + (taskFor || 'both')].filter(Boolean).join(' · ');
 }
 function setTaskFilter(f) { taskFilter = f; localStorage.mtTaskFilter = f; renderTasks(); }
+const isRepair = t => /^Added by Home Assistant/.test(t.note || '');   // same as is_repair in mt_home.py
 function groupOf(t) {
   if (t.done) return 'done';
-  if (!t.due) return 'anytime';
+  if (!t.due) return isRepair(t) ? 'house' : 'anytime';
   if (t.due < TODAY) return 'late';
   if (t.due === TODAY) return 'today';
   if (t.due === addDays(TODAY, 1)) return 'tomorrow';
   if (t.due <= addDays(TODAY, 7)) return 'week';
   return 'later';
 }
-const GROUPS = [['late', 'Late'], ['today', 'Today'], ['tomorrow', 'Tomorrow'], ['week', 'Next 7 days'], ['later', 'Later'], ['anytime', 'Anytime'], ['done', 'Done recently']];
+const GROUPS = [['late', 'Late'], ['today', 'Today'], ['tomorrow', 'Tomorrow'], ['week', 'Next 7 days'], ['later', 'Later'], ['anytime', 'Anytime'], ['house', 'To fix in the house'], ['done', 'Done recently']];
 function taskRow(t, shop) {
-  const sub = t.pending ? '⏳ not sent yet' : shop ? [storeOf(t) && '📍 ' + storeOf(t), shopAtHome(t.title, t.done)].filter(Boolean).join(' · ') : [t.due ? niceDay(t.due) : '', t.repeat ? '🔁 ' + REP[t.repeat] : '', t.note].filter(Boolean).join(' · ');
+  const sub = t.pending ? '⏳ not sent yet' : shop ? [storeOf(t) && '📍 ' + storeOf(t), shopAtHome(t.title, t.done)].filter(Boolean).join(' · ') : [t.due ? niceDay(t.due) : '', t.repeat ? '🔁 ' + REP[t.repeat] : '', isRepair(t) ? '' : t.note].filter(Boolean).join(' · ');
   const late = !t.done && t.due && t.due < TODAY;
   return `<div class="task ${t.done ? 'done' : ''} ${late ? 'late' : ''}">
     <button class="box" onclick="toggleTask('${esc(t.id)}')" aria-label="Tick">${t.done ? '✓' : ''}</button>
     <div class="t" onclick="${shop ? 'toggleTask' : 'openTask'}('${esc(t.id)}')">${esc(shop ? shopQty(t.title)[0] : t.title)}${sub ? `<small class="${shop && /none|low/.test(sub) ? 'orange' : ''}">${esc(sub)}</small>` : ''}</div>${shop ? shopQtyHtml(t) : (!t.done && !t.pending && t.due && t.due <= TODAY ? `<button class="tmw" onclick="laterTask('${esc(t.id)}')" aria-label="Move to tomorrow">→ tmrw</button>` : '') + avatar(t.person)}</div>`;
 }
+const inBasket = t => t.done && (!t.done_at || Date.now() - new Date(t.done_at) < 20 * 3600e3);   // older ones leave the screen by themselves (in_basket in mt_home.py)
 function renderTasks() {
   if (!META) return;
   try { renderTaskLinked(); } catch (e) {}
@@ -1493,7 +1497,7 @@ function renderTasks() {
     if (k === 'done') {
       html += `<button class="more" onclick="showDone=!showDone;renderTasks()">${showDone ? 'Hide' : 'Show'} done recently (${by[k].length})</button>`;
       if (!showDone) continue;
-    } else html += `<div class="group ${k}">${l.toUpperCase()} · ${by[k].length}${k === 'late' ? '<button class="mini" onclick="moveLate()">All to today</button>' : k === 'today' && by[k].length > 1 ? '<button class="mini" onclick="moveToday()">All to tomorrow</button>' : ''}</div>`;
+    } else html += `<div class="group ${k}">${l.toUpperCase()} · ${by[k].length}${k === 'late' ? '<button class="mini" onclick="moveLate()">All to today</button>' : k === 'today' && by[k].length > 1 ? '<button class="mini" onclick="moveToday()">All to tomorrow</button>' : ''}</div>${k === 'house' ? '<div class="hint" style="margin:2px 0 6px">They tick themselves off when it works again.</div>' : ''}`;
     html += by[k].map(t => taskRow(t, false)).join('');
   }
   $('taskList').innerHTML = html.replace(/^<button class="more"/, '<button class="more" style="padding-top:0"') || '<div class="empty">Nothing to do 🎉</div>';
@@ -1501,10 +1505,10 @@ function renderTasks() {
   const nWeek = all.filter(t => ['tomorrow', 'week'].includes(groupOf(t))).length;
   const nDone = all.filter(t => t.done && t.done_at && toISO(new Date(t.done_at)) === TODAY).length;
   $('taskSum').innerHTML = (nDone ? `<span class="pill green"><b>${nDone}</b> done today</span>` : '') + (nLate ? `<span class="pill red"><b>${nLate}</b> late</span>` : '')
-    + `<span class="pill"><b>${nToday}</b> today</span><span class="pill"><b>${nWeek}</b> this week</span>`;
+    + (nToday ? `<span class="pill"><b>${nToday}</b> today</span>` : '') + (nWeek ? `<span class="pill"><b>${nWeek}</b> this week</span>` : '');
   // shopping
   renderStores();
-  const shop = TASKS.filter(t => t.list === 'shop'), open = shop.filter(t => !t.done), got = shop.filter(t => t.done);
+  const shop = TASKS.filter(t => t.list === 'shop'), open = shop.filter(t => !t.done), got = shop.filter(inBasket);
   remember(shop);
   const secs = {}; for (const t of open) (secs[aisleOf(t.title)] = secs[aisleOf(t.title)] || []).push(t);
   const keys = Object.keys(secs).map(Number).sort((a, b) => a - b);
@@ -1515,6 +1519,7 @@ function renderTasks() {
   $('shopSeg').innerHTML = `<button class="${shopView === 'home' || shopView === 'special' ? '' : 'on'}" onclick="setShopView('buy')">🛒 To buy · ${open.length}</button><button class="${shopView === 'home' ? 'on' : ''}" onclick="setShopView('home')">🏠 At home${nLow ? ` <i class="lowdot">${nLow} low</i>` : ' · ' + nHome}</button>`
     + `<button class="${shopView === 'special' ? 'on' : ''}" onclick="setShopView('special')">⭐ Special${specials().some(x => !x.data.done) ? ' · ' + specials().filter(x => !x.data.done).length : ''}</button>`;
   $('spTop').classList.toggle('hidden', shopView !== 'special'); $('shopTop').classList.toggle('hidden', shopView === 'special');
+  $('billBtn').classList.toggle('hidden', got.length > 0 && shopView === 'buy');   // it is under the basket then
   if (shopView === 'special') renderSpecial(); else
   if (shopView === 'home') { renderHome(open); renderAgain(open); } else
   $('shopList').innerHTML = (open.length ? toBuy : '<div class="empty">The list is empty 🛒</div>')
@@ -2241,8 +2246,11 @@ function numbers(key) {
     const meds = hs.filter(i => i.data.type === 'med' && i.data.expires && daysTo(i.data.expires) <= 30);
     add('💊', 'Medicine expiring in 30 days', meds.length, meds.length ? meds[0].id : null, meds.length ? 'warn' : 'good');
   }
-  return out;
+  return out.filter((x, i) => !i || !/^0(?![.,]\d)/.test(x.value));   // a zero says nothing: only the first number may be one
 }
+// "add" menus stay folded once there is something on the page, so the page itself is short
+const addOpen = new Set();
+const addBox = (key, title, empty, html) => `<div class="card"><details class="addbox" ${empty || addOpen.has(key) ? 'open' : ''} ontoggle="addOpen[this.open ? 'add' : 'delete']('${key}')"><summary>＋ ${title}</summary>${html}</details></div>`;
 const NUM_TONE = { bad: 'red', warn: 'orange', good: 'green' };
 function numCard(key) {
   const xs = numbers(key);
@@ -2277,8 +2285,8 @@ function secBills() {
   return numCard('bills') + part('📅 This month', live.filter(b => String(b.data.due || '9').slice(0, 7) <= ym)) + part('🗓 Later', live.filter(b => String(b.data.due || '9').slice(0, 7) > ym))
     + (bills.length ? '' : '<div class="card"><div class="empty">Add your bills and things that expire (RCA, ITP, ID…). They show in Coming up before they are due.</div></div>')
     + (done.length ? `<div class="card"><details><summary class="muted">✓ Done · ${done.length}</summary>${done.map(row).join('')}</details></div>` : '')
-    + `<div class="card"><label>＋ Add</label><div class="chips">${left.map(([n, i]) => `<button class="chip" onclick="editBill(null,${i})">${guessIcon(n, '🧾')} ${esc(n)}</button>`).join('')}
-    <button class="chip" onclick="editBill(null,-1)">＋ Something else</button></div></div>`;
+    + addBox('bills', 'Add a bill', !bills.length, `<div class="chips">${left.map(([n, i]) => `<button class="chip" onclick="editBill(null,${i})">${guessIcon(n, '🧾')} ${esc(n)}</button>`).join('')}
+    <button class="chip" onclick="editBill(null,-1)">＋ Something else</button></div>`);
 }
 const catChoices = () => Object.fromEntries([['', 'Automatic']].concat(META.categories.filter(c => c.kind === 'expense').map(c => [c.name, c.name])));
 function editBill(id, pi, pre) {
@@ -2350,9 +2358,9 @@ const span = d => d.from ? d.from + (d.to ? '–' + d.to : '') : '';
 function secMeals() {
   const who = mealWho();
   const opts = META.people.map(p => [p, p]).concat([['', 'Together']]);
-  let days = '';
+  let days = '', any = false;
   for (let i = 0; i < 7; i++) {
-    const iso = addDays(TODAY, i), ms = dayMeals(iso, who);
+    const iso = addDays(TODAY, i), ms = dayMeals(iso, who); any = any || ms.length > 0;
     const parts = ms.map(m => { const r = dishes(m.data.title).map(recipeByName).find(Boolean);
       return `<div class="mrow" onclick="event.stopPropagation();quickMeal('${esc(m.id)}')"><span class="tm">${esc(span(m.data))}</span><span class="mt"><b>${esc(m.data.slot || 'Meal')}</b>${m.data.title ? ' · ' + withIcons(m.data.title) : ' <span class="mwhat">＋ what?</span>'}</span>${r ? ` <button class="rbook sm" onclick="event.stopPropagation();openCook('${esc(r.id)}')" title="Open the recipe">📖</button>` : ''}<button class="x" onclick="event.stopPropagation();delMeal('${esc(m.id)}')" title="Remove this meal">✕</button></div>`; }).join('');
     days += `<div class="irow" onclick="editDay('${iso}')"><div class="t">${i === 0 ? '<b>Today</b>' : esc(niceDay(iso))}${ms.length ? ` <small style="display:inline">· ${ms.length} meal${ms.length > 1 ? 's' : ''}</small>` : ''}
@@ -2361,7 +2369,7 @@ function secMeals() {
   return `<div class="whorow">${opts.map(([v, l]) => `<button class="${v === who ? 'on' : ''}" style="--pc:${v ? personColor(v) : '#64748b'}" onclick="mealFor=${JSON.stringify(v).replace(/"/g, '&quot;')};renderMore()">${v ? avatar(v, 'sm') : '👥'} ${esc(l)}</button>`).join('')}</div>
   <div class="card"><button class="b-main wide" onclick="editDay(TODAY, true)">🗓 Fill the week</button>
     <label style="margin-top:14px">This week · tap a meal to choose it, a day to plan it</label>${days}
-    <div class="tools"><button onclick="shopWeek()">🛒 Shop for this week</button><button onclick="clearWeek()">🗑 Clear week</button></div></div>
+    ${any ? '<div class="tools"><button onclick="shopWeek()">🛒 Shop for this week</button><button onclick="clearWeek()">🗑 Clear week</button></div>' : ''}</div>
   ${recipeCards()}`;
 }
 // ---------- recipes: cards, collections, search ----------
@@ -2372,7 +2380,8 @@ function allCollections() {
   const own = c => OWN_COLL.includes(c) ? OWN_COLL.indexOf(c) : c === 'Thermomix' ? 5 : 9;
   return Object.entries(n).sort((a, b) => own(a[0]) - own(b[0]) || fold(a[0]).localeCompare(fold(b[0])));
 }
-let recColl = localStorage.mtRecColl || '', recQ = '', recHome = false;
+let recColl = localStorage.mtRecColl || '', recQ = '', recHome = false, recAll = '';
+const REC_FIRST = 12;   // the rest is behind one button: 200 recipes made a very long page
 // "What can I cook?": recipes with the most ingredients at home first
 const recOrder = (a, b) => (recHome ? ((([h, t]) => t ? h / t : 0)(atHome(b)) - (([h, t]) => t ? h / t : 0)(atHome(a))) : 0)
   || (!!b.data.fav - !!a.data.fav) || fold(a.data.name || '').localeCompare(fold(b.data.name || ''));
@@ -2392,7 +2401,8 @@ function recipeCards() {
 }
 function recipeGrid(recs) {
   if (!recs.length) return `<div class="empty">${of('recipe').length ? OWN_COLL.includes(recColl) && !recQ ? 'Empty for now. Tap ＋ Recipe to write one here, or open any recipe and tap ' + esc(recColl) + '.' : 'No recipe matches' : 'Save the meals you cook often, with their ingredients. Put them in collections like Breakfast, Quick or Healthy.'}</div>`;
-  return `<div class="rgrid">${recs.map(r => {
+  const view = [recColl, recQ, recHome].join('|'), all = recAll === view, more = recs.length - REC_FIRST;
+  return `<div class="rgrid">${(all || more < 4 ? recs : recs.slice(0, REC_FIRST)).map(r => {
     const ing = ingr(r.data.ingredients);
     return `<div class="rcard" onclick="openCook('${esc(r.id)}')">
       <div class="rtop"><span class="remo">${esc(r.data.icon || '🍽')}</span><button class="rfav" onclick="event.stopPropagation();recipeFav('${esc(r.id)}')">${r.data.fav ? '⭐' : '☆'}</button></div>
@@ -2402,7 +2412,7 @@ function recipeGrid(recs) {
       ${tagsOf(r).length ? `<div class="rtags">${tagsOf(r).map(t => `<span>${esc(t)}</span>`).join('')}</div>` : ''}
       ${of('pantry').length && ing.length ? (([h, t]) => `<small class="${h === t ? 'green' : ''}">🥫 ${h}/${t} at home</small>`)(atHome(r)) : ''}
       <div class="rbtns"><button class="btn-s" onclick="event.stopPropagation();openCook('${esc(r.id)}')">👩‍🍳 Cook</button><button class="btn-s" onclick="event.stopPropagation();recipeShop('${esc(r.id)}')">🛒</button></div></div>`;
-  }).join('')}</div>`;
+  }).join('')}</div>${all || more < 4 ? '' : `<button class="more" onclick="recAll=[recColl,recQ,recHome].join('|');renderRecipes()">Show ${more} more</button>`}`;
 }
 function renderRecipes() {   // search without losing the keyboard
   const q = fold(recQ.trim());
@@ -2507,6 +2517,22 @@ function mealChoices(slot, who) {   // what this person had for this meal, then 
   const out = [], seen = new Set();
   for (const t of [...had.slice(0, 8), ...recs, ...MEAL_IDEAS[mealSort(slot)]]) if (!seen.has(fold(t))) { seen.add(fold(t)); out.push(t); }
   return out.slice(0, 14);
+}
+// nothing planned today: 3 dinners to tap, others every day (same as dinner_ideas in mt_home.py)
+let ideaTurn = 0;
+const SIDE_DISH = /^(orez fiert|hummus|guacamole|tzatziki|piure|mamaliga$|cartofi prajiti|legume la cuptor|fasole verde|salata de (varza|rosii|vinete))/;
+function dinnerIdeas(turn = ideaTurn) {
+  const ate = new Set(of('meal').filter(m => m.data.date >= addDays(TODAY, -7)).flatMap(m => dishes(m.data.title)).map(fold));
+  const pool = of('recipe').filter(r => { const t = tagsOf(r); return r.data.name && (r.data.fav || t.includes('Simple') || t.some(x => OWN_COLL.includes(x))) && !t.some(x => ['Mic dejun', 'Desert', 'Snack'].includes(x)) && !SIDE_DISH.test(fold(r.data.name)) && !ate.has(fold(r.data.name)); })
+    .sort((a, b) => String(a.id) < String(b.id) ? -1 : 1);
+  const at = (Math.round(Date.UTC(+TODAY.slice(0, 4), +TODAY.slice(5, 7) - 1, +TODAY.slice(8)) / 864e5) + turn), step = Math.floor(pool.length / 3);
+  return pool.length < 3 ? pool : [0, 1, 2].map(k => pool[(at + k * step) % pool.length]);
+}
+const planDinner = id => { const r = getItem(id); if (r) fillNow([TODAY], '', [['Dinner', '19:00', '20:00', r.data.name]]); };
+function dinnerHTML() {
+  const xs = dinnerIdeas();
+  return `<div class="empty" style="padding:6px 0">Nothing planned. <a href="#" onclick="openSec('meals');return false">Plan today</a></div>${xs.length ? `<div class="hint" style="margin:6px 0 8px">Or tap one for dinner. What is missing goes on the shopping list.</div>
+    <div class="chips">${xs.map(r => `<button class="chip" onclick="planDinner('${esc(r.id)}')">${esc(r.data.icon || '🍽')} ${esc(r.data.name)}</button>`).join('')}<button class="chip" onclick="ideaTurn++;renderToday()" aria-label="Other ideas">↻ Others</button></div>` : ''}`;
 }
 function quickMeal(id) {
   const it = getItem(id); if (!it) return;
@@ -2742,10 +2768,9 @@ function secMeters() {
   const sections = METER_PLACES.map(([p, ic, name]) => { const l = inPlace(p); return l.length ? (placed ? `<div class="mplace"><span>${ic}</span>${name}</div>` : '') + (p === 'block' ? blockCard(l) : '') + l.map(card).join('') : ''; }).join('');
   const missing = METER_PRESETS.map((x, i) => [...x, i]).filter(x => !have.includes(fold(x[0])));
   return `${numCard('meters')}${ms.length > 1 ? '<button class="b-main wide" style="margin-bottom:12px" onclick="readAll()">📝 Write all readings</button>' : ''}
-    ${sections || '<div class="card"><div class="empty">Add your water, gas and electricity meters. You get a reminder before the day you send readings.</div></div>'}<div class="card"><label>＋ Add a meter</label>
-    ${placed ? '' : '<button class="b-main wide" style="margin-bottom:12px" onclick="addPlaces()">📦 🚗 🏢 Add box, garage and block (6 meters)</button>'}
+    ${sections || '<div class="card"><div class="empty">Add your water, gas and electricity meters. You get a reminder before the day you send readings.</div></div>'}${addBox('meters', 'Add a meter', !ms.length, `${placed ? '' : '<button class="b-main wide" style="margin-bottom:12px" onclick="addPlaces()">📦 🚗 🏢 Add box, garage and block (6 meters)</button>'}
     ${METER_PLACES.map(([p, ic, name]) => { const l = missing.filter(x => x[2] === p); return l.length ? `<div class="hint" style="margin:8px 0 6px">${ic} ${name}</div><div class="chips">${l.map(([n, u, , i]) => `<button class="chip" onclick="editMeter(null,${i})">${guessIcon(n + ' ' + u, '🔢')} ${n}</button>`).join('')}</div>` : ''; }).join('')}
-    <div class="chips" style="margin-top:10px"><button class="chip" onclick="editMeter(null,-1)">＋ Other</button></div></div>`;
+    <div class="chips" style="margin-top:10px"><button class="chip" onclick="editMeter(null,-1)">＋ Other</button></div>`)}`;
 }
 function blockCard(l) {   // the whole block side by side, about a month each
   const xs = l.map(m => [m.data, meterMonth(m.data)]).filter(x => x[1] !== null); if (!xs.length) return '<div class="hint" style="margin:0 4px 10px">After two readings you see here how much each one uses in a month.</div>';
@@ -3448,7 +3473,7 @@ function renderToday() {
       : e.it.kind === 'health' && e.it.data.type === 'checkup' ? `<button class="btn-s" onclick="bookCheck('${esc(e.it.id)}')">📅 Book</button>` : `<button class="btn-s" onclick="showTab('more');jumpTo('${esc(e.it.id)}')">Open</button>`}</div>`).join('')}</div>` : ''}
   ${isHidden('daily') ? '' : dailyCard()}
   ${whoWhereCard()}
-  <div class="card"><label>🍽 Meals today${meals.length ? '' : ''}</label>${mealHtml || `<div class="empty">Nothing planned. <a href="#" onclick="showTab('more');openSec('meals');return false">Plan today</a></div>`}</div>
+  <div class="card"><label>🍽 Meals today${meals.length ? '' : ''}</label>${mealHtml || dinnerHTML()}</div>
   ${fresh.length ? `<div class="card"><label>📺 New to watch</label>${fresh.map(e => `<div class="trow" onclick="jumpTo('${esc(e.it.id)}')" style="cursor:pointer"><div class="t">${esc(e.text)}</div><span class="go">›</span></div>`).join('')}</div>` : ''}
   ${useSoonCard()}
   ${haCard()}
@@ -3960,13 +3985,13 @@ function secCare() {
   const grp = [['⚠️ Due now', r => r.nx <= TODAY], ['🔜 Next 30 days', r => r.nx > TODAY && daysTo(r.nx) <= 30], ['🗓 Later', r => daysTo(r.nx) > 30]];
   const row = ({ it, nx }) => { const d = it.data, n = daysTo(nx);
     return `<div class="irow" onclick="editCare('${esc(it.id)}')"><span class="ic">${d.icon || '🔧'}</span><div class="t">${esc(d.name)}${d.who ? ` <span class="who" style="--pc:${personColor(d.who)}">${esc(d.who)}</span>` : ''}
-      <small class="${n < 0 ? 'red' : n <= 3 ? 'orange' : ''}">${careEveryText(d)} · ${d.last ? 'last ' + esc(lowDay(d.last, false)) : 'never done'} · ${n < 0 ? 'late ' + -n + ' days' : n === 0 ? 'today' : 'next ' + esc(lowDay(nx, false))}</small></div>
+      <small class="${n < 0 ? 'red' : n <= 3 ? 'orange' : ''}">${careEveryText(d)} · ${d.last ? 'last ' + esc(lowDay(d.last, false)) + ' · ' : ''}${n < 0 ? 'late ' + -n + ' days' : n === 0 ? 'today' : 'next ' + esc(lowDay(nx, false))}</small></div>
       ${n <= 0 ? `<button class="btn-s ghost" onclick="event.stopPropagation();careLater('${esc(it.id)}')" aria-label="Not now, in a week">💤</button>` : ''}<button class="btn-s" onclick="event.stopPropagation();careDone('${esc(it.id)}')">✓ Done</button></div>`; };
   const have = new Set(of('care').map(it => fold(it.data.name)));
   const tpl = CARE_TPL.filter(t => !have.has(fold(t[1])));
   return numCard('care') + (rows.length ? grp.map(([t, f]) => { const xs = rows.filter(f); return xs.length ? `<div class="card"><label>${t}</label>${xs.map(row).join('')}</div>` : ''; }).join('')
       : '<div class="card"><div class="empty">Things the house needs every few weeks or months. Tick ✓ Done and the next date sets itself. They show on Today and in the Calendar when due.</div></div>')
-    + (`<div class="card"><label>＋ Add</label><div class="chips two"><button class="chip" onclick="editCare()">＋ Something else</button>${tpl.map(t => `<button class="chip" onclick="editCare(null, ${CARE_TPL.indexOf(t)})">${t[0]} ${esc(t[1])}<small>${careEveryText({ every: t[2], unit: t[3] })}</small></button>`).join('')}</div></div>`);
+    + addBox('care', 'Add home care', !rows.length, `<div class="chips two"><button class="chip" onclick="editCare()">＋ Something else</button>${tpl.map(t => `<button class="chip" onclick="editCare(null, ${CARE_TPL.indexOf(t)})">${t[0]} ${esc(t[1])}<small>${careEveryText({ every: t[2], unit: t[3] })}</small></button>`).join('')}</div>`);
 }
 function editCare(id, tpl) {
   const it = id ? getItem(id) : null, t = tpl != null ? CARE_TPL[tpl] : null;
@@ -4165,13 +4190,15 @@ function editHabit(id) {
       itemSave('habit', d, it || { id: hbId(), isNewPlan: true }, `✓ ${d.name} · +${d.pts} points, ${hbEvery(d)}`);
     }, onDelete: it ? () => itemDelete(it) : null });
 }
-function dailyCard(onlyLeft) {   // on Today and under the tasks (there only while something is left)
+const EVENING = 17;   // same as mt_habits.EVENING: before 17:00 the evening things are only counted
+function dailyCard() {   // on Today; the full list is Tasks > Daily
   if (!of('habit').length) return '';
   const me = $('person').value, lg = hbLogs(), [now] = hbBoard(me, TODAY, lg), left = now.filter(x => !x[1].done), s = hbStats(lg, me);
-  if (!now.length || (onlyLeft && !left.length)) return '';
+  if (!now.length) return '';
+  const wait = new Date().getHours() < EVENING ? left.filter(([i, x]) => i.data.part === 'e' && !x.n) : [], show = left.filter(x => !wait.includes(x));
   return `<div class="card"><label>🏆 Daily <a href="#" style="float:right;color:#facc15;text-decoration:none" onclick="openSec('daily');return false">${s.today} points today${s.streak ? ' · 🔥 ' + s.streak : ''}</a></label>
     <div class="hbx big" style="margin-top:0"><span style="width:${Math.round(100 * (now.length - left.length) / now.length)}%"></span></div>
-    ${left.length ? `<div class="chips">${left.map(([i, x]) => `<button class="chip" onclick="hbTick('${esc(i.id)}', TODAY)">${esc(i.data.icon || '⭐')} ${esc(i.data.name)}${x.need > 1 ? `<small> ${x.n}/${x.need}</small>` : ''}</button>`).join('')}</div>` : '<div class="empty">All done for today 🎉</div>'}</div>`;
+    ${left.length ? `<div class="chips">${show.map(([i, x]) => `<button class="chip" onclick="hbTick('${esc(i.id)}', TODAY)">${esc(i.data.icon || '⭐')} ${esc(i.data.name)}${x.need > 1 ? `<small> ${x.n}/${x.need}</small>` : ''}</button>`).join('')}</div>${wait.length ? `<div class="hint" style="margin:8px 0 0">🌙 ${wait.length} more this evening</div>` : ''}` : '<div class="empty">All done for today 🎉</div>'}</div>`;
 }
 
 // ---------- 🩺 health: appointments, check-ups, medicine ----------
@@ -4228,7 +4255,6 @@ function bookCheck(id) {
   editHealth('visit', null, null, { name: it.data.name, who: it.data.who || '', icon: it.data.icon || '🩺', date: addDays(TODAY, 7) });
 }
 function renderTaskLinked() {   // Tasks: what Home care & Health need in the next 7 days, and what is left of Daily
-  $('taskDaily').innerHTML = isHidden('daily') ? '' : dailyCard(true);
   const me = $('person').value;
   const xs = [];
   for (const it of of('care')) { const nx = careNext(it.data); if (daysTo(nx) <= 7 && (!it.data.who || it.data.who === me || taskFilter !== 'mine')) xs.push({ it, nx, kind: 'care' }); }
@@ -4555,7 +4581,7 @@ function secPlan() {
     ${row('📅 Fixed costs', '− ' + money(st.fixedMonth, c))}
     ${st.fixed.filter(f => f.every === 1).map(f => `<div class="prow sub" onclick="editBill('${esc(f.it.id)}')" style="cursor:pointer"><span>${esc(f.name)}</span><span>${f.paid ? '<span class="green">✓</span> ' : ''}${money(f.amount, c)}</span></div>`).join('')
       || '<div class="prow sub"><span>Rent, utilities, internet, phone, subscriptions…</span></div>'}
-    ${st.fixed.some(f => f.every > 1) ? `<div class="prow sub" style="margin-top:4px"><span class="orange" style="white-space:normal">Not every month (counted in their month, see below):</span></div>` + st.fixed.filter(f => f.every > 1).map(f => `<div class="prow sub" onclick="editBill('${esc(f.it.id)}')" style="cursor:pointer"><span>${esc(f.name)} <small>${f.every === 12 ? 'a year' : 'every ' + f.every + ' months'}${f.due ? ' · next ' + MON[+f.due.slice(5, 7) - 1] + ' ' + f.due.slice(0, 4) : ''}</small></span><span>${money(f.amount, c)}</span></div>`).join('') : ''}
+    ${st.fixed.some(f => f.every > 1) ? `<div class="prow sub" style="margin-top:4px"><span class="orange" style="white-space:normal;text-align:left">Not every month, counted in their own month</span></div>` + st.fixed.filter(f => f.every > 1).map(f => `<div class="prow sub" onclick="editBill('${esc(f.it.id)}')" style="cursor:pointer"><span>${esc(f.name)} <small>${f.every === 12 ? 'a year' : 'every ' + f.every + ' months'}${f.due ? ' · next ' + MON[+f.due.slice(5, 7) - 1] + ' ' + f.due.slice(0, 4) : ''}</small></span><span>${money(f.amount, c)}</span></div>`).join('') : ''}
     <div class="prow sub"><button class="btn-s" onclick="editBill(null,'fixed')">＋ Fixed cost</button></div>
     ${row('🎯 Saving', '− ' + money(st.saving, c), '', 'editIncomes()')}
     ${st.goalsMonth ? `<div class="prow sub"><span>for goals & debts</span><span>${money(st.goalsMonth, c)}</span></div>` : ''}
