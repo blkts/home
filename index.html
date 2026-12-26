@@ -237,6 +237,9 @@
   .cd .sps { display:flex; flex-wrap:wrap; justify-content:center; gap:1px; } .sp { font-style:normal; font-size:12px; line-height:15px; padding:0 2px; border-radius:5px; background:color-mix(in srgb, var(--pc) 40%, transparent); }
   .sp.off { opacity:.55; } .cd .dots { display:flex; gap:2px; margin-top:auto; } .cd .dots i { width:5px; height:5px; border-radius:3px; }
   .legend { display:flex; flex-wrap:wrap; gap:4px 10px; margin-top:8px; font-size:11px; color:var(--muted); } .legend i { display:inline-block; width:8px; height:8px; border-radius:4px; margin-right:4px; }
+  .half { display:inline-block; width:calc(50% - 5px); vertical-align:top; } .half + .half { margin-left:10px; } .picks { margin:-2px 0 12px; gap:6px; } .picks .chip { padding:6px 11px; font-size:14px; }
+  #dayCard { scroll-margin-bottom:80px; } .qd { display:flex; align-items:center; gap:8px; padding:5px 0; } .qd > small { width:42px; flex:none; color:var(--muted); font-size:13px; } .qd .chips { gap:6px; } .qd .chip { padding:7px 10px; font-size:13.5px; } .qd .chip.on small { color:#fff; }
+  .qwho { margin:4px 0 2px; font-weight:700; font-size:14px; color:var(--pc); } .qdays { padding-bottom:8px; margin-bottom:4px; border-bottom:1px solid var(--line); }
   .paint { border:1px solid var(--accent); padding:10px; } .paint .chips { gap:5px; } .paint .chip { padding:5px 9px; font-size:13px; } .paint .chip small { font-size:10.5px; } .trow.late .t { color:#fca5a5; }
   .wk { display:grid; grid-template-columns:auto repeat(7, 1fr); gap:4px 3px; align-items:center; text-align:center; } .wk small { color:var(--muted); font-size:11px; }
   .wkc { background:var(--raise); border-radius:8px; padding:4px 0; font-size:16px; line-height:18px; } .wkc small { display:block; font-size:10px; }
@@ -2067,7 +2070,7 @@ function openSheet({ title, fields, values = {}, onSave, onDelete, note, again }
   iSheet = { fields, onSave, onDelete, again, dirty: false };
   $('iMore').classList.toggle('hidden', !again);
   $('iTitle').textContent = title;
-  $('iBody').innerHTML = fields.map(([k, label, type, extra]) => {
+  $('iBody').innerHTML = fields.map(([k, label, type, extra, opt]) => {   // opt = {half: true, when: [other field, its values]}
     const v = values[k] ?? '', id = 'f_' + k;
     if (type === 'check') return `<label class="chk"><input id="${id}" type="checkbox" ${v !== false ? 'checked' : ''}> ${esc(extra)}</label>`;
     let w;
@@ -2081,6 +2084,7 @@ function openSheet({ title, fields, values = {}, onSave, onDelete, note, again }
       w = `<div class="chips" id="${id}_chips" style="margin-bottom:8px">${all.map(t => `<button type="button" class="chip ${on.includes(t) ? 'on' : ''}" data-t="${esc(t)}" onclick="this.classList.toggle('on')">${esc(t)}</button>`).join('')}</div>
         <input id="${id}" placeholder="New collection, e.g. Cristiana's diet" autocomplete="off">`;
     }
+    else if (type === 'picks') w = `<input id="${id}" value="${esc(v)}" placeholder="Write it, or tap one below" autocomplete="off"><div class="chips picks">${extra.map(o => `<button type="button" class="chip" onclick="$('${id}').value=this.textContent">${esc(o)}</button>`).join('')}</div>`;
     else if (type === 'choice') w = `<select id="${id}">${Object.entries(extra).map(([o, l]) => `<option value="${esc(o)}" ${String(v) === o ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
     else {
       const val = type === 'bday' && v ? showBday(v) : v;
@@ -2091,8 +2095,10 @@ function openSheet({ title, fields, values = {}, onSave, onDelete, note, again }
         + (type === 'num' && Array.isArray(extra) ? `<div class="chips" style="margin:-2px 0 12px">${extra.map(x => `<button type="button" class="chip" onclick="$('${id}').value='${x}'">${fmtN(x)}</button>`).join('')}</div>` : '')
         + (type === 'combo' ? `<datalist id="dl_${k}">${(extra || []).map(o => `<option value="${esc(o)}">`).join('')}</datalist>` : '');
     }
-    return `<label>${esc(label)}</label>${w}`;
+    const inner = `<label>${esc(label)}</label>${w}`;
+    return opt ? `<div class="${opt.half ? 'half' : ''}"${opt.when ? ` data-when="${opt.when[0]}" data-is="${esc(opt.when[1].join('|'))}"` : ''}>${inner}</div>` : inner;
   }).join('');
+  sheetWhen();
   $('iNote').textContent = note || '';
   $('iDel').classList.toggle('hidden', !onDelete); $('iDel').textContent = 'Delete';
   $('iSheet').classList.remove('hidden');
@@ -2106,6 +2112,10 @@ function stepGrow(el) { el.style.height = 'auto'; el.style.height = el.scrollHei
 function stepAdd(id) { const b = $(id); b.insertAdjacentHTML('beforeend', stepRow('')); stepGrow(b.lastElementChild.firstElementChild); b.lastElementChild.firstElementChild.focus(); iSheet.dirty = true; }
 function stepUp(b) { const r = b.parentNode, p = r.previousElementSibling; if (p) p.before(r); iSheet.dirty = true; }
 function stepDel(b) { b.parentNode.remove(); iSheet.dirty = true; }
+function sheetWhen() {   // fields that only matter for some answers
+  $('iBody').querySelectorAll('[data-when]').forEach(el => el.classList.toggle('hidden', !el.dataset.is.split('|').includes($('f_' + el.dataset.when).value)));
+}
+$('iBody').addEventListener('change', sheetWhen);
 function closeISheet() { $('iSheet').classList.add('hidden'); iSheet = null; }
 function dropSheet() {   // Cancel, or a tap next to the form: what you typed can be brought back
   const s = iSheet; closeISheet();
@@ -3539,6 +3549,22 @@ const wdMon = iso => (fromISO(iso).getDay() + 6) % 7;
 const monday = iso => addDays(iso, -wdMon(iso));
 const shiftsOf = who => of('event').find(it => it.data.type === 'shifts' && it.data.who === who);
 const shiftKinds = it => (it && it.data.kinds) || DEF_SHIFTS;
+// Gym: one plan per day, picked like a shift. Same as gym_slots, is_gym, gym_on in mt_home.py.
+const GYM_SLOTS = { m: ['🏋️', 'Morning', '09:00', '12:00'], a: ['🏋️', 'Afternoon', '17:00', '20:00'] };
+const GYM_WORD = /\b(gym|sala|fitness)\b/;
+const gymSlots = it => (it && it.data.gym) || GYM_SLOTS;
+const isGym = d => d.type !== 'shifts' && GYM_WORD.test(fold(d.title));
+const gymOn = (who, iso) => of('event').find(it => it.data.who === who && isGym(it.data) && evOccurs(it.data, iso));
+const gymKey = (who, iso) => { const g = gymOn(who, iso), s = gymSlots(shiftsOf(who)); return g ? Object.keys(s).find(k => s[k][2] === g.data.from && s[k][3] === g.data.to) || 'x' : ''; };
+const byHour = k => Object.entries(k).sort(([a, x], [b, y]) => (x[2] || '99').localeCompare(y[2] || '99') || (x[3] || '').localeCompare(y[3] || '') || (a < b ? -1 : 1));   // the day in order: morning first (by_hour)
+function gymPut(who, iso, key) {   // key '' = no gym that day
+  const g = gymOn(who, iso), s = gymSlots(shiftsOf(who))[key];
+  if (g && !g.data.repeat) return s ? saveItem('event', { ...g.data, from: s[2], to: s[3] }, g.id) : delItem(g);
+  const jobs = [];
+  if (g) jobs.push(saveItem('event', { ...g.data, skip: [...(g.data.skip || []), iso].slice(-60) }, g.id));
+  if (s) jobs.push(saveItem('event', { type: 'event', title: 'Gym', icon: '🏋️', who, date: iso, from: s[2], to: s[3], repeat: '' }));
+  return Promise.all(jobs);
+}
 function evOccurs(d, iso) {
   if (!d.date || iso < d.date || (d.until && iso > d.until) || (d.skip || []).includes(iso)) return false;
   if (!d.repeat) return iso === d.date;
@@ -3581,9 +3607,9 @@ function dayEntries(iso, all) {
   // a plan during someone's shift: flag it (shared plans clash with anybody's shift)
   const mins = t => +t.slice(0, 2) * 60 + +t.slice(3, 5);
   for (const e of out) if ((e.kind === 'event' || e.kind === 'visit') && e.t) {
-    const at = mins(e.t);
+    const at = mins(e.t), to = e.kind === 'event' && e.it.data.to ? mins(e.it.data.to) : at, end = to < at ? 1440 : to;
     const sh = out.find(x => x.kind === 'shift' && !x.off && (!e.who || x.who === e.who) && (() => { const s = shiftKinds(x.it)[x.it.data.days[iso]];
-      const a = mins(s[2]), b = mins(s[3]); return b > a ? at >= a && at < b : at >= a || at < b; })());
+      const a = mins(s[2]), b = mins(s[3]), over = (x, y) => at < y && Math.max(end, at + 1) > x; return b > a ? over(a, b) : over(a, 1440) || over(0, b); })());
     if (sh) e.clash = sh.who;
   }
   return out.filter(e => all || calPass(e.who)).sort((a, b) => (a.kind === 'shift' ? 0 : 1) - (b.kind === 'shift' ? 0 : 1) || (a.t || '99').localeCompare(b.t || '99'));
@@ -3591,33 +3617,33 @@ function dayEntries(iso, all) {
 const KIND_DOT = { event: '#8b5cf6', task: '#3b82f6', bill: '#6366f1', bday: '#ec4899', care: '#0ea5e9', visit: '#ef4444', checkup: '#ef4444', med: '#ef4444', show: '#f43f5e' };
 function secCal() {
   if (!calDay) calDay = TODAY;
-  if (!calMonth) calMonth = calDay.slice(0, 7);
-  const first = calMonth + '-01', dim = new Date(+calMonth.slice(0, 4), +calMonth.slice(5, 7), 0).getDate();
-  const start = monday(first), weeks = Math.ceil((wdMon(first) + dim) / 7);
-  let cells = '';
+  // calMonth '' = the next 3 weeks (how it opens), else that whole month
+  const now = !calMonth, first = (calMonth || TODAY.slice(0, 7)) + '-01', dim = new Date(+first.slice(0, 4), +first.slice(5, 7), 0).getDate();
+  const start = monday(now ? TODAY : first), weeks = now ? 3 : Math.ceil((wdMon(first) + dim) / 7);
+  let cells = ''; const used = new Set();
   for (let i = 0; i < weeks * 7; i++) {
     const iso = addDays(start, i), es = dayEntries(iso);
-    const sh = es.filter(e => e.kind === 'shift'), dots = es.filter(e => e.kind !== 'shift').slice(0, 4);
-    cells += `<button class="cd ${iso.slice(0, 7) !== calMonth ? 'dim' : ''} ${iso === TODAY ? 'today' : ''} ${iso === calDay ? 'sel' : ''}" onclick="calTap('${iso}')">
-      <b>${+iso.slice(8)}</b><span class="sps">${sh.map(e => `<i class="sp ${e.off ? 'off' : ''}" style="--pc:${personColor(e.who)}">${e.icon}</i>`).join('')}</span>
+    const icon = e => e.kind === 'shift' || (e.kind === 'event' && isGym(e.it.data)), sh = es.filter(icon), dots = es.filter(e => !icon(e)).slice(0, 4);
+    dots.forEach(e => used.add(e.kind));
+    cells += `<button class="cd ${(now ? iso < TODAY : iso.slice(0, 7) !== calMonth) ? 'dim' : ''} ${iso === TODAY ? 'today' : ''} ${iso === calDay ? 'sel' : ''}" onclick="calTap('${iso}')">
+      <b>${+iso.slice(8)}${now && iso.slice(8) === '01' ? ' ' + fromISO(iso).toLocaleDateString('en-GB', { month: 'short' }) : ''}</b><span class="sps">${sh.map(e => `<i class="sp ${e.off ? 'off' : ''}" style="--pc:${personColor(e.who)}">${e.icon}</i>`).join('')}</span>
       <span class="dots">${dots.map(e => `<i style="background:${KIND_DOT[e.kind] || '#64748b'}"></i>`).join('')}</span></button>`;
   }
   const mName = fromISO(first).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
   return `${whoRow(calWho, 'together', 'setCalWho')}
   ${paint ? paintBar() : ''}
-  <div class="card cal"><div class="calhead"><button class="btn-s" onclick="calGo(-1)">‹</button><b>${esc(mName)}</b>
-    ${calMonth !== TODAY.slice(0, 7) ? `<button class="btn-s" onclick="calDay=TODAY;calMonth='';renderMore()">Today</button>` : ''}<button class="btn-s" onclick="calGo(1)">›</button></div>
+  <div class="card cal"><div class="calhead"><button class="btn-s" onclick="calGo(-1)">‹</button><b>${now ? 'Next 3 weeks' : esc(mName)}</b>
+    ${now ? `<button class="btn-s" onclick="calMonth=TODAY.slice(0,7);renderMore()">Month</button>` : `<button class="btn-s" onclick="calDay=TODAY;calMonth='';renderMore()">Today</button>`}<button class="btn-s" onclick="calGo(1)">›</button></div>
     <div class="cgrid">${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(d => `<small>${d}</small>`).join('')}${cells}</div>
-    <div class="legend">${META.people.map(p => `<span><i style="background:${personColor(p)}"></i>${esc(p)}'s shift</span>`).join('')}<span><i style="background:#8b5cf6"></i>plans</span><span><i style="background:#3b82f6"></i>tasks</span><span><i style="background:#0ea5e9"></i>home</span><span><i style="background:#ef4444"></i>health</span></div></div>
-  ${paint ? '' : dayCard(calDay)}
-  <div class="tools"><button onclick="editEvent()">＋ Plan</button><button onclick="calTask()">＋ Task</button><button onclick="startPaint()">🗓 Shifts</button></div>
+    ${used.size ? `<div class="legend">${[['event', 'plan'], ['task', 'task'], ['bill', 'bill'], ['bday', 'birthday'], ['care', 'home'], ['visit', 'health'], ['show', 'series']].filter(([k]) => used.has(k) || (k === 'visit' && (used.has('checkup') || used.has('med')))).map(([k, w]) => `<span><i style="background:${KIND_DOT[k]}"></i>${w}</span>`).join('')}</div>` : ''}</div>
+  ${paint ? paintMore() : dayCard(calDay)}
   ${weekCard()}`;
 }
 function calGo(n) { calMonth = addMonths((calMonth || TODAY.slice(0, 7)) + '-01', n).slice(0, 7); calDay = calMonth === TODAY.slice(0, 7) ? TODAY : calMonth + '-01'; renderMore(); }
 function calTap(iso) {
   if (paint) return paintDay(iso);
-  calDay = iso; if (iso.slice(0, 7) !== calMonth) calMonth = iso.slice(0, 7);
-  renderMore(); buzz();
+  calDay = iso; if (calMonth && iso.slice(0, 7) !== calMonth) calMonth = iso.slice(0, 7);
+  renderMore(); buzz(); if (calMonth) $('dayCard')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 }
 function entryRow(e, iso) {
   const id = e.it ? esc(e.it.id) : '', who = `<span class="who" style="--pc:${e.who ? personColor(e.who) : '#64748b'}">${e.who ? esc(e.who) : '👥'}</span>`;
@@ -3629,10 +3655,35 @@ function entryRow(e, iso) {
   const open = e.kind === 'event' ? `editEvent('${id}')` : e.kind === 'shift' ? `shiftDay('${esc(e.who)}','${iso}')` : e.kind === 'task' ? `showTab('todo')` : `jumpTo('${id}')`;
   return `<div class="trow ${e.late ? 'late' : ''}" onclick="${open}"><span style="font-size:20px">${e.icon}</span><div class="t">${esc(e.text)} ${who}${e.clash ? `<small class="orange">⚠️ ${esc(e.clash)} is at work then</small>` : ''}</div>${btn}</div>`;
 }
+function quickPeople() { return META.people.filter(p => shiftsOf(p) && (calWho === 'all' || calWho === p)); }
+const shortHour = t => t.replace(/^0/, '').replace(':00', '');
+const slotChip = (s, on, call) => `<button class="chip ${on ? 'on' : ''}" onclick="${call}">${s[0] === '🏋️' ? '' : s[0] + ' '}${esc(s[1])}${s[2] ? `<small> ${shortHour(s[2])}–${shortHour(s[3])}</small>` : ''}</button>`;
+function quickDay(p, iso) {   // one tap: what she works that day, and the gym
+  const it = shiftsOf(p), now = (it.data.days || {})[iso], g = gymKey(p, iso), slots = byHour(gymSlots(it)), q = esc(p);
+  return `<div class="qdays"><div class="qwho" style="--pc:${personColor(p)}">${q}</div>
+    <div class="qd"><small>Work</small><div class="chips">${byHour(shiftKinds(it)).map(([k, s]) => slotChip(s, now === k, `dayWork('${q}','${iso}','${k}')`)).join('')}</div></div>
+    ${slots.length ? `<div class="qd"><small>Gym</small><div class="chips">${slots.map(([k, s]) => slotChip(s, g === k, `dayGym('${q}','${iso}','${k}')`)).join('')}</div></div>` : ''}</div>`;
+}
+function dayWork(who, iso, key) {   // the same one again = nothing
+  const was = (shiftsOf(who).data.days || {})[iso] || '', k = was === key ? '' : key, put = x => shiftSave(who, d => { if (x) d.days[iso] = x; else delete d.days[iso]; });
+  behind(put(k)); buzz(); redrawSoon();
+  toast(`✓ ${who} · ${lowDay(iso)}: ${k ? shiftKinds(shiftsOf(who))[k][1] : 'no shift'}`, true, () => put(was));
+}
+function dayGym(who, iso, key) {
+  const g = gymOn(who, iso), k = gymKey(who, iso) === key ? '' : key;
+  behind(gymPut(who, iso, k)); buzz(); redrawSoon();
+  toast(`✓ ${who} · ${lowDay(iso)}: ${k ? 'gym ' + gymSlots(shiftsOf(who))[k][1].toLowerCase() : 'no gym'}`, true, async () => {
+    const n = gymOn(who, iso); if (n && (!g || n.id !== g.id)) await delItem(n);
+    if (g) await saveItem('event', g.data, g.id);
+  });
+}
 function dayCard(iso) {
-  const es = dayEntries(iso);
-  return `<div class="card"><label>${esc(niceDay(iso))}${iso !== TODAY && Math.abs(daysTo(iso)) < 60 ? ` · ${daysTo(iso) > 0 ? 'in ' + daysTo(iso) + ' days' : -daysTo(iso) + ' days ago'}` : ''}</label>
-    ${es.map(e => entryRow(e, iso)).join('') || '<div class="empty">Nothing on this day.</div>'}</div>`;
+  const ppl = quickPeople(), es = dayEntries(iso).filter(e => !(e.kind === 'shift' && ppl.includes(e.who))
+    && !(e.kind === 'event' && !e.clash && !e.it.data.repeat && !e.it.data.note && ppl.includes(e.who) && isGym(e.it.data) && gymKey(e.who, iso) !== 'x'));   // the chips say it already
+  return `<div class="card" id="dayCard"><label>${esc(niceDay(iso))}${iso !== TODAY && Math.abs(daysTo(iso)) < 60 ? ` · ${daysTo(iso) > 0 ? 'in ' + daysTo(iso) + ' days' : -daysTo(iso) + ' days ago'}` : ''}</label>
+    ${ppl.map(p => quickDay(p, iso)).join('')}
+    ${es.map(e => entryRow(e, iso)).join('') || '<div class="empty">Nothing else on this day.</div>'}
+    <div class="tools"><button onclick="editEvent()">＋ Plan</button><button onclick="calTask()">＋ Task</button><button onclick="startPaint()">Fill more days</button></div></div>`;
 }
 function weekCard() {   // the next 7 days, everybody's shifts side by side
   const ppl = calWho === 'all' ? META.people : calWho === 'together' ? [] : [calWho];
@@ -3641,8 +3692,8 @@ function weekCard() {   // the next 7 days, everybody's shifts side by side
   return `<div class="card"><label>👥 Who works when · next 7 days</label><div class="wk">
     <div></div>${days.map(d => `<small>${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][wdMon(d)]}<br>${+d.slice(8)}</small>`).join('')}
     ${ppl.filter(p => shiftsOf(p)).map(p => { const it = shiftsOf(p), k = shiftKinds(it);
-      return `<span class="who" style="--pc:${personColor(p)}">${esc(p)}</span>` + days.map(d => { const s = k[(it.data.days || {})[d]];
-        return `<div class="wkc" title="${s ? esc(s[1]) : ''}">${s ? s[0] + `<small>${esc(s[2] ? s[2].replace(':00', '') : '')}</small>` : '·'}</div>`; }).join(''); }).join('')}
+      return `<span class="who" style="--pc:${personColor(p)}">${esc(p)}</span>` + days.map(d => { const s = k[(it.data.days || {})[d]], g = gymOn(p, d);
+        return `<div class="wkc" title="${s ? esc(s[1]) : ''}" onclick="calTap('${d}')">${s ? s[0] + `<small>${esc(s[2] ? shortHour(s[2]) : '')}</small>` : '·'}${g ? `<br>🏋️<small>${esc(g.data.from ? shortHour(g.data.from) : '')}</small>` : ''}</div>`; }).join(''); }).join('')}
   </div></div>`;
 }
 function whoWhereCard() {   // Today: shifts and plans of everybody, today and tomorrow
@@ -3757,34 +3808,49 @@ function parseShifts(text, kinds, today, had = {}, people = []) {
   return { days: Object.keys(got).sort().map(d => [d, got[d]]), noShift: pending, unknown, who };
 }
 /*SHIFTWORDS END*/
+function gymSplit(text) {   // from the part that says gym on, everything is about the gym
+  const l = String(text).split(/[,;\n]+/), i = l.findIndex(x => GYM_WORD.test(fold(x)));
+  return i < 0 ? [text, ''] : [l.slice(0, i).join(','), fold(l.slice(i).join(',')).replace(/\b(?:(?:goes|go|merge) )?(?:to (?:the )?|la )?(?:gym|sala|fitness)\b/g, ' ')];
+}
 function shiftRead() {
-  const p = parseShifts(paint.text || '', {}, TODAY, {}, META.people).who || paint.who, it = shiftsOf(p);
-  return { ...parseShifts(paint.text || '', shiftKinds(it), TODAY, (it && it.data.days) || {}, META.people), who: p, k: shiftKinds(it) };
+  const [work, gym] = gymSplit(paint.text || ''), who = t => parseShifts(t, {}, TODAY, {}, META.people).who, p = who(work) || who(gym) || paint.who, it = shiftsOf(p);
+  const g = gym ? parseShifts(gym, gymSlots(it), TODAY, {}, META.people) : { days: [], noShift: [], unknown: [] };
+  const w = parseShifts(work, shiftKinds(it), TODAY, (it && it.data.days) || {}, META.people);
+  return { days: w.days, gym: g.days, noShift: [...w.noShift, ...g.noShift], unknown: [...w.unknown, ...g.unknown], who: p, k: shiftKinds(it), gk: gymSlots(it) };
 }
 function shiftPreview() {
   if (!(paint.text || '').trim()) return '';
-  const r = shiftRead(), day = d => { const x = fromISO(d); return `${DAYS[x.getDay()]} ${x.getDate()}`; }, some = r.days.slice(0, 14);
-  return some.map(([d, k]) => `<span>${day(d)} ${k ? r.k[k][0] + ' ' + esc(r.k[k][1]) : '🧽 no shift'}</span>`).join('') + (r.days.length > 14 ? `<span>+${r.days.length - 14}</span>` : '')
-    + (r.noShift.length ? `<em>Which shift on ${r.noShift.slice(0, 5).map(day).join(', ')}?</em>` : '') + (r.unknown.length ? `<em>Not understood: ${esc(r.unknown.join(', '))}</em>` : '')
-    + (r.days.length ? `<button class="btn-s" onclick="shiftAdd()">✓ Add for ${esc(r.who)}</button>` : '');
+  const r = shiftRead(), day = d => { const x = fromISO(d); return `${DAYS[x.getDay()]} ${x.getDate()}`; };
+  const all = r.days.map(([d, k]) => `${day(d)} ${k ? r.k[k][0] + ' ' + esc(r.k[k][1]) : '🧽 no shift'}`).concat(r.gym.map(([d, k]) => `${day(d)} ${k ? '🏋️ ' + esc(r.gk[k][1]) : '🧽 no gym'}`));
+  return all.slice(0, 14).map(x => `<span>${x}</span>`).join('') + (all.length > 14 ? `<span>+${all.length - 14}</span>` : '')
+    + (r.noShift.length ? `<em>Morning or afternoon on ${r.noShift.slice(0, 5).map(day).join(', ')}?</em>` : '') + (r.unknown.length ? `<em>Not understood: ${esc(r.unknown.join(', '))}</em>` : '')
+    + (all.length ? `<button class="btn-s" onclick="shiftAdd()">✓ Add for ${esc(r.who)}</button>` : '');
 }
 function shiftAdd() {
-  const r = shiftRead(); if (!r.days.length) return;
-  const it = shiftsOf(r.who), was = (it && it.data.days) || {}, old = r.days.map(([d]) => [d, was[d] || '']);
-  const put = list => shiftSave(r.who, d => { for (const [x, k] of list) if (k) d.days[x] = k; else delete d.days[x]; });
-  behind(put(r.days)); paint.who = r.who; paint.text = ''; if ($('shiftText')) $('shiftText').value = '';
-  toast(`✓ ${r.who}: ${r.days.length} day${r.days.length > 1 ? 's' : ''} saved`, true, () => put(old)); redrawSoon();
+  const r = shiftRead(), n = new Set([...r.days, ...r.gym].map(x => x[0])).size; if (!n) return;
+  const it = shiftsOf(r.who), was = (it && it.data.days) || {}, old = r.days.map(([d]) => [d, was[d] || '']), oldGym = r.gym.map(([d]) => [d, gymOn(r.who, d)]);
+  const put = list => list.length ? shiftSave(r.who, d => { for (const [x, k] of list) if (k) d.days[x] = k; else delete d.days[x]; }) : null;
+  behind(Promise.all([put(r.days), ...r.gym.map(([d, k]) => gymPut(r.who, d, k))])); paint.who = r.who; paint.text = ''; if ($('shiftText')) $('shiftText').value = '';
+  toast(`✓ ${r.who}: ${n} day${n > 1 ? 's' : ''} saved`, true, async () => {
+    const jobs = [put(old)]; const back = new Map();
+    for (const [d, g] of oldGym) { const x = gymOn(r.who, d); if (x && (!g || x.id !== g.id)) jobs.push(delItem(x)); if (g) back.set(g.id, g); }
+    for (const g of back.values()) jobs.push(saveItem('event', g.data, g.id));
+    await Promise.all(jobs);
+  }); redrawSoon();
 }
 function paintBar() {
-  const it = shiftsOf(paint.who), k = shiftKinds(it);
-  return `<div class="card paint"><label>🗓 Shifts · write or say them</label>
-    <input id="shiftText" value="${esc(paint.text || '')}" placeholder="tomorrow morning, Fri afternoon, Sat-Sun off" autocomplete="off" enterkeyhint="done" oninput="paint.text = this.value; $('shiftPrev').innerHTML = shiftPreview()" onkeydown="if (event.key === 'Enter') shiftAdd()">
+  const it = shiftsOf(paint.who), k = shiftKinds(it), chip = (key, s) => slotChip(s, paint.key === key, `paint.key='${key}';renderMore()`);
+  return `<div class="card paint"><label>Fill more days · pick one, then tap the days</label>
+    <div class="chips" style="margin-bottom:6px">${META.people.map(p => `<button class="chip ${p === paint.who ? 'on' : ''}" onclick="paint.who='${esc(p)}';renderMore()">${esc(p)}</button>`).join('')}</div>
+    <div class="qd"><small>Work</small><div class="chips">${byHour(k).map(([key, s]) => chip(key, s)).join('')}</div></div>
+    <div class="qd"><small>Gym</small><div class="chips">${byHour(gymSlots(it)).map(([key, s]) => chip('g:' + key, s)).join('')}<button class="chip ${paint.key === '' ? 'on' : ''}" onclick="paint.key='';renderMore()">🧽 Erase</button></div></div>
+    <div class="tools" style="margin-top:8px"><button class="b-main" onclick="paint=null;renderMore()">✓ Done</button></div></div>`;
+}
+function paintMore() {   // under the calendar, so the days stay close to what is picked
+  return `<div class="card"><label>Or write it</label>
+    <input id="shiftText" value="${esc(paint.text || '')}" placeholder="Mon morning, gym Fri afternoon" autocomplete="off" enterkeyhint="done" oninput="paint.text = this.value; $('shiftPrev').innerHTML = shiftPreview()" onkeydown="if (event.key === 'Enter') shiftAdd()">
     <div id="shiftPrev" class="sprev">${shiftPreview()}</div>
-    <div class="hint" style="margin:6px 0 10px">Tap 🎤 on the keyboard to speak. Or pick a shift below, then tap the days.</div>
-    <div class="chips">${META.people.map(p => `<button class="chip ${p === paint.who ? 'on' : ''}" onclick="paint.who='${esc(p)}';renderMore()">${esc(p)}</button>`).join('')}</div>
-    <div class="chips" style="margin-top:8px">${Object.entries(k).map(([key, s]) => `<button class="chip ${paint.key === key ? 'on' : ''}" onclick="paint.key='${key}';renderMore()">${s[0]} ${esc(s[1])}${s[2] ? `<small> ${s[2]}–${s[3]}</small>` : ''}</button>`).join('')}
-      <button class="chip ${paint.key === '' ? 'on' : ''}" onclick="paint.key='';renderMore()">🧽 Erase</button></div>
-    <div class="tools" style="margin-top:8px"><button onclick="shiftPattern()">🔁 Rota</button><button onclick="shiftTypes()">✎ Types</button><button class="b-main" onclick="paint=null;renderMore()">✓ Done</button></div></div>`;
+    <div class="tools" style="margin-top:8px"><button onclick="shiftPattern()">Repeat a pattern</button><button onclick="shiftTypes()">Change hours</button></div></div>`;
 }
 function shiftSave(who, change) {
   const it = shiftsOf(who), d = it ? { ...it.data, days: { ...(it.data.days || {}) } } : { type: 'shifts', who, kinds: DEF_SHIFTS, days: {} };
@@ -3793,15 +3859,19 @@ function shiftSave(who, change) {
   return saveItem('event', d, it ? it.id : null);
 }
 function paintDay(iso) {
-  const it = shiftsOf(paint.who), was = it && (it.data.days || {})[iso];
-  behind(shiftSave(paint.who, d => { if (!paint.key || was === paint.key) delete d.days[iso]; else d.days[iso] = paint.key; }));
-  buzz(); redrawSoon();
+  const it = shiftsOf(paint.who), was = it && (it.data.days || {})[iso], gym = paint.key.startsWith('g:') ? paint.key.slice(2) : null, jobs = [];
+  if (gym) jobs.push(gymPut(paint.who, iso, gymKey(paint.who, iso) === gym ? '' : gym));
+  else {
+    if (paint.key || was) jobs.push(shiftSave(paint.who, d => { if (!paint.key || was === paint.key) delete d.days[iso]; else d.days[iso] = paint.key; }));
+    if (!paint.key && gymOn(paint.who, iso)) jobs.push(gymPut(paint.who, iso, ''));
+  }
+  behind(Promise.all(jobs)); buzz(); redrawSoon();
 }
 function shiftDay(who, iso) { calDay = iso; startPaint(who); toast('Tap a shift type, then the days to change', true); }
 function shiftPattern() {
   const k = shiftKinds(shiftsOf(paint.who));
-  openSheet({ title: `🔁 Rota for ${paint.who}`, values: { from: monday(TODAY), weeks: 8 },
-    fields: [['pat', 'The rota, one letter per day', 'text', 'e.g. m m a a n n o o'], ['from', 'First day of the rota', 'date'], ['weeks', 'Fill how many weeks', 'num']],
+  openSheet({ title: `Repeat a pattern for ${paint.who}`, values: { from: monday(TODAY), weeks: 8 },
+    fields: [['pat', 'The pattern, one letter per day', 'text', 'e.g. m m a a n n o o'], ['from', 'First day of the pattern', 'date'], ['weeks', 'Fill how many weeks', 'num']],
     note: Object.entries(k).map(([key, s]) => `${key.toUpperCase()} = ${s[0]} ${s[1]}`).join(' · ') + ' · - = nothing',
     onSave: out => {
       const pat = out.pat.toLowerCase().replace(/[^a-z-]/g, '').split('').filter(c => c === '-' || k[c]);
@@ -3813,9 +3883,10 @@ function shiftPattern() {
 }
 function shiftTypes() {
   const it = shiftsOf(paint.who), k = shiftKinds(it), keys = Object.keys(DEF_SHIFTS);
-  const vals = Object.fromEntries(keys.map(key => [key, k[key] ? `${k[key][0]} ${k[key][1]}${k[key][2] ? ' ' + k[key][2] + '-' + k[key][3] : ''}` : '']));
-  openSheet({ title: `✎ ${paint.who}'s shift types`, values: vals, note: 'Like: 🌙 Night 19:00-07:00. Leave a line empty to hide it.',
-    fields: keys.map(key => [key, key.toUpperCase(), 'text']),
+  const vals = Object.fromEntries(keys.map(key => [key, k[key] ? `${k[key][0]} ${k[key][1]}${k[key][2] ? ' ' + k[key][2] + '-' + k[key][3] : ''}` : ''])), gs = gymSlots(it);
+  for (const g of ['m', 'a']) vals['g' + g] = gs[g] ? `${gs[g][1]} ${gs[g][2]}-${gs[g][3]}` : '';
+  openSheet({ title: `${paint.who}: hours`, values: vals, note: 'Like: 🌙 Night 19:00-07:00. Leave a line empty to hide it. The letters are for Repeat a pattern.',
+    fields: [...keys.map(key => [key, 'Work ' + key.toUpperCase(), 'text']), ['gm', 'Gym 1', 'text'], ['ga', 'Gym 2', 'text']],
     onSave: out => {
       const kinds = {};
       for (const key of keys) {
@@ -3825,21 +3896,29 @@ function shiftTypes() {
         const first = rest.split(/\s+/)[0]; if (first && !/[a-z0-9]/i.test(first)) { icon = first; rest = rest.slice(first.length).trim(); }
         kinds[key] = [icon, rest || 'Shift', ...tm];
       }
-      behind(shiftSave(paint.who, d => { d.kinds = kinds; })); toast('✓ Shift types saved', true); redrawSoon();
+      const gym = {};
+      for (const g of ['m', 'a']) {
+        const t = out['g' + g]; if (!t) continue;
+        const m = t.match(/(\d{1,2})[:.](\d{2})\s*[-–]\s*(\d{1,2})[:.](\d{2})/); if (!m) return toast('Write the gym hours like: Morning 09:00-12:00', false), false;
+        gym[g] = ['🏋️', t.replace(m[0], '').trim() || 'Gym', m[1].padStart(2, '0') + ':' + m[2], m[3].padStart(2, '0') + ':' + m[4]];
+      }
+      behind(shiftSave(paint.who, d => { d.kinds = kinds; d.gym = gym; })); toast('✓ Hours saved', true); redrawSoon();
     } });
 }
 // ----- plans: gym, meetings, anything (once, every week on some days, every 2 weeks, every month)
 function editEvent(id) {
   const it = id ? getItem(id) : null, vals = it ? { ...it.data } : { date: calDay || TODAY, who: $('person').value, repeat: '', icon: '📌' };
   openSheet({ title: it ? 'Edit plan' : 'New plan', values: vals,
-    fields: [['title', 'What', 'combo', ['Gym', 'Running', 'Football', 'Yoga', 'Meeting', 'Party', 'Trip', 'Haircut', 'Course']], ['icon', 'Icon', 'emoji', EV_ICONS],
+    fields: [['title', 'What', 'picks', ['Gym', 'Party', 'Trip', 'Meeting', 'Haircut', 'Football', 'Course']],
       ['who', 'Who', 'choice', { ...Object.fromEntries(META.people.map(p => [p, p])), '': '👥 Together' }],
-      ['date', 'Date (first time)', 'date'], ['from', 'From', 'time'], ['to', 'Until', 'time'],
+      ['date', 'Day', 'date'], ['from', 'From', 'time', null, { half: true }], ['to', 'Until', 'time', null, { half: true }],
       ['repeat', 'Repeats', 'choice', { '': 'Just once', weekly: 'Every week', '2weeks': 'Every 2 weeks', monthly: 'Every month' }],
-      ['days', 'On these days (for weekly)', 'days'], ['until', 'Stop repeating on (optional)', 'date'], ['note', 'Note', 'text']],
+      ['days', 'On these days', 'days', null, { when: ['repeat', ['weekly', '2weeks']] }], ['until', 'Stop repeating on (optional)', 'date', null, { when: ['repeat', ['weekly', '2weeks', 'monthly']] }],
+      ['note', 'Note', 'text'], ...(it ? [['icon', 'Icon', 'emoji', EV_ICONS.includes(vals.icon) ? EV_ICONS : [vals.icon || '📌', ...EV_ICONS]]] : [])],
     onSave: out => {
       if (!out.title) return toast('What is it?', false), false;
       if (!out.date) return toast('Pick a date', false), false;
+      out.icon = out.icon || vals.icon || '📌';
       if (out.icon === '📌') { const g = Object.keys(EV_GUESS).find(w => fold(out.title).includes(w)); if (g) out.icon = EV_GUESS[g]; }
       if (out.repeat && out.repeat !== 'monthly' && !out.days.length) out.days = [wdMon(out.date)];
       return itemSave('event', { ...vals, ...out, type: 'event' }, it, `✓ ${out.title}` + (out.repeat ? ' · repeats' : ' · ' + lowDay(out.date)));
