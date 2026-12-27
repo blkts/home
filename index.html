@@ -955,6 +955,7 @@ function badges() {   // how many things wait in each part: [number, red]
 }
 let appBarHTML = '', subTabsHTML = '';
 function renderAppBar() {
+  wxDraw();   // drawn with the bar: on every page and with every refresh, not only on Today
   const cur = curPart(), n = badges(), dot = b => b ? `<i class="${b[1] ? '' : 'blue'}">${b[0]}</i>` : '';
   const shown = APP_GROUPS.filter(g => partsOf(g).length), here = APP_GROUPS.find(g => g[3].includes(cur));
   const html = shown.map(g => {
@@ -3508,11 +3509,17 @@ const WX = { 0: ['☀️', 'Clear'], 1: ['🌤', 'Mostly clear'], 2: ['⛅', 'Pa
   82: ['⛈', 'Heavy showers'], 85: ['🌨', 'Snow showers'], 86: ['❄️', 'Snow showers'], 95: ['⛈', 'Thunderstorm'], 96: ['⛈', 'Thunderstorm, hail'], 99: ['⛈', 'Thunderstorm, hail'] };
 const wxIcon = (c, day = 1) => c <= 1 && !day ? '🌙' : (WX[c] || ['🌡'])[0];
 let wxLoading = false;
-function wxPlace() { try { return JSON.parse(localStorage.mtWxPlace || 'null'); } catch (e) { return null; } }
+let wxMem = null;   // also kept here: a browser may refuse to store it
+const wxLast = () => { if (wxMem) return wxMem; try { return JSON.parse(localStorage.mtWx || 'null'); } catch (e) { return null; } };
+// the place chosen on this device, else the one of the family (item of kind "place"): nobody has to choose a city on every phone and browser
+function wxPlace() {
+  try { const p = JSON.parse(localStorage.mtWxPlace || 'null'); if (p) return p; } catch (e) {}
+  const d = DATA && (of('place')[0] || {}).data; return d && d.lat ? d : null;
+}
 function wxHTML() {
   const p = wxPlace();
   if (!p) return `<label>🌤 Weather</label><div class="hint" style="margin:0">Choose the place once: the temperature then shows next to the date.</div>`;
-  let w = null; try { w = JSON.parse(localStorage.mtWx || 'null'); } catch (e) {}
+  const w = wxLast();
   if (!w || w.key !== p.lat + ',' + p.lon) return `<label>🌤 Weather · ${esc(p.name)}</label><div class="hint" style="margin:0">Loading…</div>`;
   const c = w.data.current, dl = w.data.daily, hr = w.data.hourly, now = new Date();
   const hours = []; for (let i = 0; i < hr.time.length && hours.length < 8; i++) if (new Date(hr.time[i]) >= new Date(now - 3600000) && hours.length < 8) hours.push(i);
@@ -3532,11 +3539,11 @@ function wxHTML() {
     <div class="wxdays">${dl.time.slice(1, 4).map((t, k) => `<div><small>${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][fromISO(t).getDay()]}</small><span>${wxIcon(dl.weather_code[k + 1])}</span><b>${Math.round(dl.temperature_2m_max[k + 1])}°</b><small>${Math.round(dl.temperature_2m_min[k + 1])}°</small></div>`).join('')}</div>`;
 }
 function wxDraw() {   // the temperature next to the date; a tap opens the whole forecast
-  const p = wxPlace(); let w = null; try { w = JSON.parse(localStorage.mtWx || 'null'); } catch (e) {}
+  const p = wxPlace(), w = wxLast();
   const mine = p && w && w.key === p.lat + ',' + p.lon, age = mine ? Date.now() - w.at : Infinity, c = mine && w.data.current;
   $('wxNow').textContent = c && age < 3 * 3600000 ? `${wxIcon(c.weather_code, c.is_day)} ${Math.round(c.temperature_2m)}°` : p ? '🌤 …' : '🌤';   // older than 3 hours is not "now"
   $('wxNow').setAttribute('aria-label', 'Weather');
-  if (p && age > 30 * 60000 && Date.now() - wxTried > 60000) setTimeout(wxLoad, 0);
+  if (p && age > 30 * 60000 && Date.now() - wxTried > 15000) setTimeout(wxLoad, 0);
   if (!$('wxSheet').classList.contains('hidden')) $('wx').innerHTML = wxHTML();
 }
 let wxTried = 0;
@@ -3549,13 +3556,14 @@ async function wxLoad() {
       + '&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m,is_day'
       + '&hourly=temperature_2m,weather_code,precipitation_probability,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max');
     if (!r.ok) throw new Error('weather ' + r.status);
-    localStorage.mtWx = JSON.stringify({ key: p.lat + ',' + p.lon, at: Date.now(), data: await r.json() });
-  } catch (e) { /* offline: keep the last one */ }
+    wxMem = { key: p.lat + ',' + p.lon, at: Date.now(), data: await r.json() };
+    try { localStorage.mtWx = JSON.stringify(wxMem); } catch (e) {}
+  } catch (e) { setTimeout(() => { if (!document.hidden) wxDraw(); }, 20000); }   // no answer: keep the last one, ask again soon
   wxLoading = false; wxDraw();
 }
 function wxSet(name, lat, lon) {
   localStorage.mtWxPlace = JSON.stringify({ name, lat: Math.round(lat * 100) / 100, lon: Math.round(lon * 100) / 100 });   // ~1 km is enough
-  delete localStorage.mtWx; wxTried = 0; wxDraw();
+  wxMem = null; delete localStorage.mtWx; wxTried = 0; wxDraw();
 }
 function wxLocate() {
   if (!navigator.geolocation) return wxCity();
@@ -3582,6 +3590,7 @@ async function wxSearch() {
 }
 function wxPick(i) { const c = wxFound[i]; if (!c) return; closeISheet(); wxSet(c.name, c.latitude, c.longitude); }
 setInterval(() => { if (!document.hidden) wxDraw(); }, 5 * 60000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) wxDraw(); });   // back in the app: the temperature of now
 
 // ---------- 📆 calendar: shifts, gym & co, and everything else that has a date ----------
 const DEF_SHIFTS = { m: ['☀️', 'Morning', '07:00', '15:00'], a: ['🌆', 'Afternoon', '15:00', '23:00'], n: ['🌙', 'Night', '23:00', '07:00'],
