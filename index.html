@@ -2854,7 +2854,7 @@ function secCar() {
   return `<div class="card">${cars.length > 1 ? `<div class="chips" style="margin-bottom:10px">${cars.map(c => `<button class="chip ${c.id === car.id ? 'on' : ''}" onclick="carId='${esc(c.id)}';localStorage.mtCar=carId;renderMore()">${esc(c.data.name || 'Car')}</button>`).join('')}</div>` : ''}
     <div class="irow" style="border:0;padding-top:0" onclick="editCar('${esc(car.id)}')"><div class="t"><b style="font-size:18px">${esc(car.data.name || 'Car')}</b></div><span class="go">✎</span></div>
     <div class="tools"><button onclick="addLog('fuel')">⛽ Fuel</button><button onclick="addLog('service')">🔧 Service</button><button onclick="addLog('other')">＋ Other</button></div></div>
-  ${numCard('car')}${chart}<div class="card"><label>History</label>${st.logs.slice(0, 40).map(l => {
+  ${numCard('car')}${chart}<div class="card"><label>History</label>${st.logs.map(l => {
     const d = l.data;
     return `<div class="irow" onclick="editLog('${esc(l.id)}')"><div class="t">${LOGT[d.type] || esc(d.type)}<small>${esc(niceDay(d.date, false))}${N(d.km) ? ' · ' + kmf(d.km) + ' km' : ''}${N(d.liters) ? ' · ' + fmtN(d.liters) + ' L' : ''}${d.note ? ' · ' + esc(d.note) : ''}</small></div>
       <div class="r">${N(d.cost) ? money(N(d.cost), cur()) : ''}</div></div>`;
@@ -2971,7 +2971,7 @@ let showFilter = localStorage.mtShowFilter || 'all', tvChecking = false, tvFound
 const nInt = v => Math.trunc(N(v)) || 0;
 function showAired(d, season) {   // how many episodes of a season are out (0 = not known)
   const ne = d.next_ep || {};
-  if (ne.s === season && nInt(ne.e) > 0) return nInt(ne.e) - 1;
+  if (ne.s === season && nInt(ne.e) > 0) return nInt(ne.e) - (ne.date && ne.date <= TODAY ? 0 : 1);   // on its day the episode is out
   return nInt(((d.seasons || []).find(s => s[0] === season) || [])[2]);
 }
 function showInfo(d) {
@@ -2981,6 +2981,13 @@ function showInfo(d) {
   return { latest, upcoming: up ? { season: up[0], date: up[1] } : null,
     isNew: latest > Math.max(nInt(d.known), s) && d.state !== 'stopped',
     caught: latest > 0 && (s > latest || (s === latest && n > 0 && e >= n)), of: showAired(d, s || 1) };
+}
+// order in a list: watched in the last 30 days (newest first), then the ones you are in the middle of, then by name. Same as order() in mt_tv.py
+const seenNow = () => new Date().toISOString().slice(0, 19);
+const showRank = d => (d.seen || '') >= addDays(TODAY, -30) ? 0 : (d.state || 'watching') === 'watching' && !seasonDone(d) && !showInfo(d).caught ? 1 : 2;
+function showOrder(a, b) {
+  const x = showRank(a), y = showRank(b);
+  return x - y || (x ? 0 : String(b.seen).localeCompare(String(a.seen))) || fold(a.name || '').localeCompare(fold(b.name || ''));
 }
 function showEvents(d) {
   if (d.state === 'stopped') return [];
@@ -3070,8 +3077,10 @@ function showList(shows) {
   let html = '';
   for (const [k, i, name] of SHOW_GROUPS) {
     const rows = groups[k]; if (!rows) continue;
-    rows.sort((a, b) => fold(a[0].data.name || '').localeCompare(fold(b[0].data.name || '')));
-    const max = showMore[k] ? 9999 : showGrp ? 40 : 8, more = rows.length - max;   // long lists open when you ask
+    rows.sort((a, b) => showOrder(a[0].data, b[0].data));
+    // what you are in the middle of is never hidden; while you search nothing is
+    const mid = k === 'watching' ? rows.filter(r => showRank(r[0].data) < 2).length : 0;
+    const max = showMore[k] || words.length ? 9999 : showGrp ? Math.max(mid, 40) : Math.max(mid, 8), more = rows.length - max;   // long lists open when you ask
     html += `<div class="card sgcard ${k}"><label>${i} ${name} · ${rows.length}</label>${rows.slice(0, more > 2 ? max : 9999).map(([it, inf]) => showRow(it, inf, k)).join('')}
       ${more > 2 ? `<button class="more" onclick="showMore['${k}']=true;renderShows()">Show ${more} more</button>` : ''}</div>`;
   }
@@ -3241,7 +3250,7 @@ function sugNope(id) {
 function quickEp() {   // bottom bar: tick an episode without looking for the series
   const me = $('person').value;
   const list = of('show').filter(it => (!it.data.who || it.data.who === me) && ['watching', 'new', 'plan'].includes(showGroup(it.data, showInfo(it.data))))
-    .sort((a, b) => (b.data.state === 'watching') - (a.data.state === 'watching') || fold(a.data.name || '').localeCompare(fold(b.data.name || '')));
+    .sort((a, b) => (b.data.state === 'watching') - (a.data.state === 'watching') || showOrder(a.data, b.data));
   if (!list.length) { openSec('series'); return toast('Add the series you watch first', false); }
   openSheet({ title: '📺 Which one did you watch?', fields: [], onSave: () => closeISheet() });
   const draw = () => { $('iBody').innerHTML = list.map(it => { const d = getItem(it.id)?.data || it.data, inf = showInfo(d);
@@ -3283,6 +3292,7 @@ function showStep(id, n) {
   }
   d.season = s; d.episode = Math.max(e, 0); d.known = Math.max(nInt(d.known), s);
   let msg = `${d.name}: S${s} · E${d.episode}`;
+  if (n > 0) d.seen = seenNow();
   if (n > 0 && (!d.state || d.state === 'plan')) d.state = 'watching';
   if (n > 0 && d.status === 'Ended' && s >= inf.latest && mx && d.episode >= mx) { d.state = 'done'; msg = `🎉 Finished ${d.name}`; }
   buzz(); itemSave('show', d, it, msg);
@@ -3292,12 +3302,12 @@ function seasonDone(d) { const s = nInt(d.season) || 1, mx = showAired(d, s); re
 function nextSeason(id) {
   const it = getItem(id); if (!it || !seasonDone(it.data)) return;
   const s = (nInt(it.data.season) || 1) + 1;
-  buzz(); itemSave('show', { ...it.data, season: s, episode: 0, known: Math.max(nInt(it.data.known), s), state: 'watching' }, it, `▶ ${it.data.name}: season ${s}, ${showAired(it.data, s) || '?'} episodes`);
+  buzz(); itemSave('show', { ...it.data, season: s, episode: 0, known: Math.max(nInt(it.data.known), s), state: 'watching', seen: seenNow() }, it, `▶ ${it.data.name}: season ${s}, ${showAired(it.data, s) || '?'} episodes`);
 }
 function startSeason(id) {
   const it = getItem(id); if (!it) return;
   const inf = showInfo(it.data);
-  itemSave('show', { ...it.data, season: inf.latest, episode: 0, known: inf.latest, state: 'watching' }, it, `▶ ${it.data.name}: season ${inf.latest}`);
+  itemSave('show', { ...it.data, season: inf.latest, episode: 0, known: inf.latest, state: 'watching', seen: seenNow() }, it, `▶ ${it.data.name}: season ${inf.latest}`);
 }
 function editShow(id, preset) {
   const it = id ? getItem(id) : null, vals = it ? { ...it.data } : { ...preset };
@@ -3314,6 +3324,7 @@ function editShow(id, preset) {
       d.season = nInt(d.season) || (nInt(d.episode) ? 1 : 0); d.episode = nInt(d.episode); d.known = Math.max(nInt(d.known), d.season);
       if (d.state === 'plan' && d.episode > 0) d.state = 'watching';
       if (d.state === 'watching' && d.status === 'Ended' && showInfo(d).caught) d.state = 'done';
+      if (d.episode > 0 && (!it || d.season !== nInt(it.data.season) || d.episode !== nInt(it.data.episode))) d.seen = seenNow();
       itemSave('show', d, it, it ? '✓ Saved' : `📺 Added ${d.name}`);
     },
     onDelete: it ? () => itemDelete(it) : null,
