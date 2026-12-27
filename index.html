@@ -2181,6 +2181,7 @@ function jumpTo(id) {
   const it = getItem(id); if (!it) return;
   if (it.kind === 'car') { carId = it.id; localStorage.mtCar = carId; }
   openSec({ bill: 'bills', birthday: 'birthdays', meter: 'meters', car: 'car', pantry: 'pantry', show: 'series', care: 'care', health: 'health', event: 'cal', habit: 'daily' }[it.kind] || '');
+  if (it.kind === 'show') { showQ = showGrp = ''; renderMore(); editShow(it.id); }   // hundreds of series: open the one you asked for
 }
 // ---------- the numbers on top of every app (same rules as "numbers" in mt_home.py on the PC) ----------
 function numbers(key) {
@@ -2959,12 +2960,13 @@ function editBday(id) {
 const TVM = 'https://api.tvmaze.com';
 const SHOW_STATES = { plan: '📌 Watchlist', watching: '▶️ Watching', done: '🏁 Completed', stopped: '⏸ Dropped' };
 // the cards: "caught up" and "new season" are worked out by themselves
-const SHOW_GROUPS = [['new', '🆕', 'New season', 'A new season is out'], ['watching', '▶️', 'Watching', 'In the middle of it'],
+const SHOW_GROUPS = [['watching', '▶️', 'Watching', 'In the middle of it'], ['new', '🆕', 'Next season', 'Finished one, the next is out'],
   ['caught', '⏳', 'Caught up', 'Seen all that is out, more is coming'], ['plan', '📌', 'Watchlist', 'Want to start'],
   ['done', '🏁', 'Completed', 'Seen it all, the series is over'], ['stopped', '⏸', 'Dropped', 'Stopped watching']];
 function showGroup(d, inf) {
   const st = d.state || 'watching';
-  if (inf.isNew) return 'new';
+  if (st === 'watching' && !inf.caught && (!seasonDone(d) || (!inf.isNew && showRank(d) === 0))) return 'watching';   // in the middle of a season, or just finished one
+  if (inf.isNew || (st === 'watching' && seasonDone(d))) return 'new';
   if (st === 'watching' && inf.caught) return d.status === 'Ended' ? 'done' : 'caught';
   return SHOW_STATES[st] ? st : 'watching';
 }
@@ -3055,36 +3057,42 @@ function secSeries() {
   const shows = of('show').filter(it => showFilter === 'all' || (showFilter === 'together' ? !it.data.who : it.data.who === showFilter));
   const n = {}; for (const it of shows) { const g = showGroup(it.data, showInfo(it.data)); n[g] = (n[g] || 0) + 1; }
   if (showGrp && !n[showGrp]) showGrp = '';
+  const now = !showGrp && !showQ.trim();   // the ones you are watching come first; a search or a tapped card shows only its own list
   let html = whoRow(showFilter, 'together', 'setShowWho');
   html += `<div class="card sfind"><input id="showSearch" placeholder="🔍 Name, channel or kind (comedy…)" value="${esc(showQ)}" oninput="showQ=this.value;renderShows()" autocomplete="off">
     <div class="tools"><button onclick="addShow()">＋ Series</button><button onclick="checkShows(true)">🔄 New seasons?</button></div></div>`;
-  if (shows.length) html += `<div class="sgrid">${SHOW_GROUPS.filter(g => g[0] !== 'new' || n.new).map(([k, i, name, what]) =>
+  html += `<div id="showNow">${now ? showList(shows, 'now') : ''}</div>`;
+  if (shows.length) html += `<div id="showTiles" class="sgrid ${showQ.trim() ? 'hidden' : ''}">${SHOW_GROUPS.filter(g => g[0] !== 'new' || n.new).map(([k, i, name, what]) =>
     `<button class="stile ${n[k] ? '' : 'zero'} ${k} ${showGrp === k ? 'on' : ''}" onclick="showGrp=showGrp==='${k}'?'':'${k}';renderMore()">
       <span>${i}</span><b>${n[k] || 0}</b><em>${name}</em><small>${what}</small></button>`).join('')}</div>`;
-  html += `<div id="showList">${showList(shows)}</div>`;
-  return html + (shows.length && !showGrp ? seriesExtras(shows) : '');
+  html += `<div id="showList">${showList(shows, now ? 'rest' : '')}</div>`;
+  return html + (shows.length && !showGrp ? `<div id="showExtra" class="${showQ.trim() ? 'hidden' : ''}">${seriesExtras(shows)}</div>` : '');
 }
 function renderShows() {   // while you type: only the list changes, the keyboard stays open
-  $('showList').innerHTML = showList(of('show').filter(it => showFilter === 'all' || (showFilter === 'together' ? !it.data.who : it.data.who === showFilter)));
+  const shows = of('show').filter(it => showFilter === 'all' || (showFilter === 'together' ? !it.data.who : it.data.who === showFilter)), find = !!showQ.trim(), now = !showGrp && !find;
+  $('showNow').innerHTML = now ? showList(shows, 'now') : '';
+  $('showList').innerHTML = showList(shows, now ? 'rest' : '');
+  $('showTiles')?.classList.toggle('hidden', find); $('showExtra')?.classList.toggle('hidden', find);   // what you look for is right under the box
 }
-function showList(shows) {
+function showList(shows, part) {   // part: 'now' = only Watching, 'rest' = without it
   const words = fold(showQ).split(/\s+/).filter(Boolean), groups = {};
   for (const it of shows) {
     const d = it.data, hay = words.length ? fold([d.name, d.network, ...(d.genres || [])].join(' ')) : '';
     if (!words.every(w => hay.includes(w))) continue;
     const inf = showInfo(d), g = showGroup(d, inf);
-    if (!showGrp || g === showGrp) (groups[g] = groups[g] || []).push([it, inf]);
+    if (part === 'now' ? g !== 'watching' : part === 'rest' && g === 'watching') continue;
+    if (!showGrp || g === showGrp || words.length) (groups[g] = groups[g] || []).push([it, inf]);
   }
   let html = '';
   for (const [k, i, name] of SHOW_GROUPS) {
     const rows = groups[k]; if (!rows) continue;
-    rows.sort((a, b) => showOrder(a[0].data, b[0].data));
-    // what you are in the middle of is never hidden; while you search nothing is
-    const mid = k === 'watching' ? rows.filter(r => showRank(r[0].data) < 2).length : 0;
-    const max = showMore[k] || words.length ? 9999 : showGrp ? Math.max(mid, 40) : Math.max(mid, 8), more = rows.length - max;   // long lists open when you ask
+    rows.sort((a, b) => b[1].isNew - a[1].isNew || showOrder(a[0].data, b[0].data));
+    // what you are watching is never hidden; while you search nothing is
+    const max = showMore[k] || words.length || k === 'watching' ? 9999 : showGrp ? 40 : 8, more = rows.length - max;   // long lists open when you ask
     html += `<div class="card sgcard ${k}"><label>${i} ${name} · ${rows.length}</label>${rows.slice(0, more > 2 ? max : 9999).map(([it, inf]) => showRow(it, inf, k)).join('')}
       ${more > 2 ? `<button class="more" onclick="showMore['${k}']=true;renderShows()">Show ${more} more</button>` : ''}</div>`;
   }
+  if (!html && part === 'now') return '';
   return html || `<div class="card"><div class="empty">${of('show').length ? 'No series here.' : 'Add the series you watch: together or each on your own. You get a reminder when a new season comes out.'}</div></div>`;
 }
 const watchedEps = d => (d.seasons || []).filter(x => x[0] < nInt(d.season)).reduce((a, x) => a + showAired(d, x[0]), 0) + nInt(d.episode);
@@ -3102,7 +3110,7 @@ function seriesExtras(shows) {
   // 📊 stats
   const eps = shows.reduce((a, it) => a + watchedEps(it.data), 0);
   const mins = shows.reduce((a, it) => a + watchedEps(it.data) * (nInt(it.data.runtime) || 45), 0);   // 45 min if TVmaze has no length
-  const left = shows.filter(it => ['watching', 'caught'].includes(showGroup(it.data, showInfo(it.data))))
+  const left = shows.filter(it => (it.data.state || 'watching') === 'watching')
     .reduce((a, it) => { const d = it.data, L = showInfo(d).latest; return a + Math.max((d.seasons || []).filter(x => x[0] <= L).reduce((s, x) => s + showAired(d, x[0]), 0) - watchedEps(d), 0); }, 0);
   return `<div class="card"><label>🎲 What to watch?</label>
       <div id="tvPick"><div class="pickbtns"><button class="b-main" onclick="pickTonight()">🎲 Pick one of ours</button>
@@ -3143,7 +3151,7 @@ function pickTonight() {
   // in the middle of it or a new season: 3× more likely than something not started yet; never the last 2 picks again
   let recent = []; try { recent = JSON.parse(localStorage.mtPickHist || '[]'); } catch (e) {}
   const pool = list.length > recent.length ? list.filter(it => !recent.includes(it.id)) : list.filter(it => it.id !== recent[0]);
-  const w = it => { const g = showGroup(it.data, showInfo(it.data)); return g === 'new' ? 4 : g === 'watching' ? 3 : 1; };
+  const w = it => { const g = showGroup(it.data, showInfo(it.data)); return showInfo(it.data).isNew ? 4 : g === 'plan' ? 1 : 3; };
   let r = Math.random() * pool.reduce((a, it) => a + w(it), 0), it = pool[pool.length - 1] || list[0];
   for (const x of pool) { r -= w(x); if (r <= 0) { it = x; break; } }
   localStorage.mtPickHist = JSON.stringify([it.id, ...recent.filter(x => x !== it.id)].slice(0, Math.min(2, list.length - 1)));
@@ -3278,7 +3286,7 @@ function showRow(it, inf, group) {
       <small>${s || e ? `S${s || 1} · E${e}${inf.of ? ' of ' + inf.of : ''}` : 'Not started'}${d.network ? ' · ' + esc(d.network) : ''}</small>
       ${inf.of && group !== 'plan' ? `<div class="sbar"><span style="width:${pct * 100}%"></span></div>` : ''}
       ${news ? `<small>${news}</small>` : ''}</div>
-    ${inf.isNew ? `<button class="btn-s" onclick="startSeason('${id}')">▶ Start S${inf.latest}</button>`
+    ${inf.isNew && group !== 'watching' ? `<button class="btn-s" onclick="startSeason('${id}')">▶ Start S${inf.latest}</button>`
       : seasonDone(d) && group !== 'stopped' ? `<button class="epbtn next" onclick="nextSeason('${id}')" aria-label="Go to the next season">S${s + 1}<small>start</small></button>`
       : group === 'watching' || group === 'plan' ? `<button class="epbtn" onclick="showStep('${id}',1)" aria-label="Watched one more episode">+1<small>ep</small></button>` : ''}
   </div>`;
@@ -3291,7 +3299,7 @@ function showStep(id, n) {
   if (n > 0 && mx && e > mx) {
     if (s < inf.latest) { s++; e = 1; } else return toast('You are up to date: no new episodes yet', false);
   }
-  d.season = s; d.episode = Math.max(e, 0); d.known = Math.max(nInt(d.known), s);
+  d.season = s; d.episode = Math.max(e, 0); d.known = Math.max(nInt(d.known), s, n > 0 ? inf.latest : 0);   // you saw the news about the newest season
   let msg = `${d.name}: S${s} · E${d.episode}`;
   if (n > 0) d.seen = seenNow();
   if (n > 0 && (!d.state || d.state === 'plan')) d.state = 'watching';
