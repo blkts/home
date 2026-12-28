@@ -120,6 +120,7 @@
   .irow .t { flex:1; min-width:0; overflow-wrap:anywhere; } .irow .t small { display:block; color:var(--muted); font-size:13px; }
   .irow .r { white-space:nowrap; font-weight:600; } .irow .ic { font-size:20px; } .irow .go { color:var(--muted); font-size:20px; }
   .tmw { background:none; border:1px solid var(--line); color:var(--muted); border-radius:12px; padding:5px 9px; font-size:12px; white-space:nowrap; flex:none; }
+  .mini, .tmw, .rfav { position:relative; } .mini::after, .tmw::after, .rfav::after { content:''; position:absolute; inset:-9px -6px; }   /* easier to hit, looks the same */
   .qty.sm { width:32px; height:32px; font-size:17px; flex:none; } .task .q { font-size:15px; min-width:26px; text-align:center; }
   .mwhat { color:var(--accent); font-size:13px; } .mrow { padding:5px 0; display:flex; align-items:center; gap:8px; } .mrow .tm { flex:none; } .mrow .mt { flex:1; min-width:0; } .mrow .x { float:none; flex:none; padding:4px 6px; }
   a { color:var(--accent); } .empty a { text-decoration:none; font-weight:600; }
@@ -1559,14 +1560,14 @@ function setShopQty(id, step) {   // on screen at once, saved when you stop tapp
   }, 500);
 }
 const AISLES = [
-  ['🥦 Fruit & veg', 'apple mar mere banana fruit fruct banan caise piersic prune cirese visine zmeura afine ananas mango rodie sfecla telina vinete vanata mazare porumb ghimbir dovleac broccoli conopida pepene orange portocal lemon lamai grape strugur pear pere tomato rosii cucumber castravet potato cartof onion ceapa garlic usturoi carrot morcov pepper ardei salad salata lettuce spinach spanac vegetable legum cabbage varza avocado berries capsun zucchini dovlecel mushroom ciuperc parsley patrunjel dill marar kiwi mandarin clementin'],
-  ['🍞 Bakery', 'chifle placinta foietaj bread paine franzel bagel croissant cornulet bun chifla toast lipie cake prajitur tortilla covrig'],
-  ['🧀 Dairy & eggs', 'mascarpone parmezan parmesan ricotta feta burrata gorgonzola frisca lactate milk lapte cheese branza cascaval yogurt yoghurt iaurt butter unt cream smantana egg eggs ou oua kefir sana telemea mozzarella'],
-  ['🥩 Meat & fish', 'carnat parizer pastrama curcan rata mici pate creveti meat carne chicken pui piept beef vita pork porc fish peste ham sunca salami salam sausage carnati crenvurst bacon mici tuna ton salmon somon'],
-  ['🥫 Pantry', 'masline olive bulion drojdie vanilie cacao napolitane pesmet gris otet mustar piper boia conserva popcorn alune migdale rice orez pasta paste flour faina sugar zahar salt sare oil ulei coffee cafea tea ceai cereal cereale beans fasole sauce sos ketchup mayo maionez honey miere jam gem chocolate ciocolat biscuit snack chips spice condiment conserv malai oats ovaz nuts nuci'],
+  ['🥦 Fruit & veg', 'apple mar mere banana fruit fruct banan caise piersic prune cirese visine zmeura afine ananas mango rodie sfecla telina vinete vanata mazare porumb ghimbir dovleac broccoli conopida pepene orange portocal lemon lamai grape strugur pear pere tomato rosii cucumber castravet potato cartof onion ceapa garlic usturoi carrot morcov pepper ardei salad salata lettuce spinach spanac vegetable legum cabbage varza avocado berries capsun zucchini dovlecel dovlece pastarnac mushroom ciuperc parsley patrunjel dill marar kiwi mandarin clementin lime sparanghel praz ridich gulii andive rucola busuioc leustean tarhon rozmarin coriandr patisoane'],
+  ['🍞 Bakery', 'chifle placinta foietaj bread paine franzel bagel croissant cornulet bun chifla toast lipie cake prajitur tortilla covrig lipii taco briose cozonac gogos foi foaie'],
+  ['🧀 Dairy & eggs', 'mascarpone parmezan parmesan ricotta feta burrata gorgonzola frisca lactate milk lapte cheese branza cascaval yogurt yoghurt iaurt butter unt cream smantana egg eggs ou oua kefir sana telemea mozzarella cheddar pecorino galbenus albus urda cottage skyr'],
+  ['🥩 Meat & fish', 'carnat parizer pastrama curcan rata mici pate creveti meat carne chicken pui piept beef vita pork porc fish peste ham sunca salami salam sausage carnati crenvurst bacon mici tuna ton salmon somon cod pastrav macrou hering icre ciolan afumatura guanciale pancetta prosciutto antricot ceafa pulpa pulpe aripioare burta miel cotlet mititei leberwurst'],
+  ['🥫 Pantry', 'masline olive bulion drojdie vanilie cacao napolitane pesmet gris otet mustar piper boia conserva popcorn alune migdale rice orez pasta paste flour faina sugar zahar salt sare oil ulei coffee cafea tea ceai cereal cereale beans fasole sauce sos ketchup mayo maionez honey miere jam gem chocolate ciocolat biscuit snack chips spice condiment conserv malai oats ovaz nuts nuci nuca fulgi chocapic nesquik granola musli bicarbonat bors chimen chimion cimbru curry dafin garam masala linte naut macaroane spaghete taitei lasagna nutella oregano piscot praf rahat rom scortisoara seminte sirop stafide susan sofran turmeric supa muratur dulceata esenta gelatina amidon arahide caju fistic migdale tahini'],
   ['🧃 Drinks', 'prosecco sampanie vodka gin whisky energizant limonada water apa juice suc beer bere wine vin cola soda drink'],
-  ['🧊 Frozen', 'frozen congelat icecream inghetata pizza'],
-  ['🧻 Household', 'servetele prosop balsam baterii becuri lumanari ambalaj absorbante toilet hartie paper soap sapun detergent shampoo sampon toothpaste dish vase bags saci sponge burete cleaner bleach clor napkin servetel foil folie deodorant razor tissue pampers scutece'],
+  ['🧊 Frozen', 'frozen congelat icecream inghetata pizza fishsticks'],
+  ['🧻 Household', 'servetele prosop balsam baterii baterie battery batteries becuri bec lumanari ambalaj absorbante toilet hartie paper soap sapun detergent shampoo sampon toothpaste dish vase bags saci sponge burete cleaner bleach clor napkin servetel foil folie deodorant razor tissue pampers scutece periuta periute dischete betisoare odorizant pronto domestos ariel persil lenor fairy detartrant calgon pliculete'],
   ['🐾 Pets', 'pisica pisici caine whiskas purina pedigree litiera nisip recompense'],
   ['🛒 Other', ''],
 ];
@@ -1666,7 +1667,11 @@ function basketToPantry(t, bought) {   // ticking "bought" adds one to the pantr
   return ` · 🏠 ${d.name}: ${fmtN(d.qty)}${d.unit ? ' ' + d.unit : ''} at home`;
 }
 const AISLE_WORDS = AISLES.flatMap(([, w], i) => w.split(' ').filter(Boolean).map(k => [k, i]));
+// these say more than the first word: "Mazăre congelată" is frozen, "Forta fulgi de porumb" is not a vegetable
+const AISLE_FIRST = [['congelat', '🧊'], ['frozen', '🧊'], ['fulgi', '🥫'], ['dafin', '🥫'], ['lasagna', '🥫'], ['cereal', '🥫'], ['dulceata', '🥫'], ['pasate', '🥫'], ['bulion', '🥫'], ['praf', '🥫'], ['murat', '🥫'], ['supa', '🥫'], ['pentru', '']];
 function aisleOf(title) {
+  const ws = fold(title).split(/[^a-z]+/).filter(Boolean);
+  for (const w of ws) { const f = AISLE_FIRST.find(([k]) => w.startsWith(k)); if (f && !f[1]) break; if (f) return AISLES.findIndex(a => a[0].startsWith(f[1])); }   // "pentru supă": what comes after is only what it is for
   for (const w of fold(title).split(/[^a-z]+/).filter(Boolean))
     for (const [k, i] of AISLE_WORDS) if (w === k || (k.length > 3 && w.startsWith(k))) return i;
   return AISLES.length - 1;
@@ -1893,7 +1898,7 @@ const METER_TINT = { '⚡': '#facc15', '💧': '#38bdf8', '♨️': '#ef4444', '
 const meterIcon = d => d.icon || guessIcon(d.name + ' ' + (d.unit || ''), '🔢');
 const SECTIONS = [['bills', '🧾', 'Bills & renewals', 'Bills'], ['goals', '🎯', 'Goals & debts', 'Goals'], ['plan', '💼', 'Money planner', 'Planner'], ['cal', '📆', 'Calendar', 'Calendar'], ['birthdays', '🎂', 'Birthdays', 'Birthdays'],
   ['meals', '🍽', 'Meals & recipes', 'Meals'], ['meters', '🔢', 'Meter readings', 'Meters'], ['care', '🔧', 'Home care', 'Home care'], ['car', '🚗', 'Car', 'Car'],
-  ['daily', '🏆', 'Daily', 'Daily'], ['health', '🩺', 'Health', 'Health'], ['series', '📺', 'TV series', 'Series'], ['notes', '📝', 'Notes for Claude', 'Notes']];
+  ['daily', '🏆', 'Daily', 'Daily'], ['health', '🩺', 'Health', 'Health'], ['series', '📺', 'TV series', 'Series'], ['notes', '📝', 'Notes', 'Notes']];
 
 function nextBirthday(md) {
   const p = String(md).split('-'), y = p.length === 3 ? +p[0] : null, mo = +p[p.length - 2], d = +p[p.length - 1];
