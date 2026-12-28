@@ -549,6 +549,8 @@
   .show .who, .trow .who, .tvper .who { color:color-mix(in srgb, var(--pc) 62%, var(--mixto)) !important; } html.light .show .who, html.light .trow .who { background:color-mix(in srgb, var(--pc) 16%, #fff); }
   .sschips button.on small, .sschips button.on { color:#fff !important; } .cook .ci.step .box { color:var(--text); } .hab.na, .hav.na { opacity:.92; border-style:dashed; }
   #appbar { box-shadow:none; } #appbar .appbtn.on i { background:var(--text); color:var(--bg); } #recSearch { margin-bottom:12px; } .plan small { font-size:12px; }
+  #tabs button.qa { --c:#22C55E; } #tabs button.qa:nth-of-type(2) { --c:#3B82F6; } #tabs button.qa:nth-of-type(3) { --c:#06B6D4; } #tabs button.qa:nth-of-type(4) { --c:#E11D48; }   /* the colours of the apps at the top */
+  #tabs button.qa span { background:color-mix(in srgb, var(--c) 18%, var(--card)); border:1px solid color-mix(in srgb, var(--c) 45%, transparent); line-height:28px; } #tabs button.qa .ui { color:var(--c); } #tabs button.qa em { color:var(--text); }
   .themeseg { margin-bottom:4px; }
   .sheet .card, #appbar { scrollbar-width:thin; scrollbar-color:var(--line) transparent; }
   .brand { display:none; }
@@ -2090,11 +2092,14 @@ function blockShares() {   // [text, percent]: my box compared with all boxes, m
   }
   return out;
 }
+const meterOn = d => Math.max(Math.round(N(d.day, 25)) || 25, 1);   // day of the month; 31 = always the last day
+// the month a day belongs to; read at the end of the month (28 or later): the first 7 days still count for the month before
+const meterOf = (d, iso) => { const t = fromISO(iso); if (d.day !== '' && d.day !== 0 && meterOn(d) >= 28) t.setDate(t.getDate() - 7); return toISO(t).slice(0, 7); };
+const meterRead = d => { const now = meterOf(d, TODAY); return (d.readings || []).some(r => r.date && meterOf(d, String(r.date)) === now); };
 function meterDue(d) {
-  if (d.day === '' || d.day === 0) return null;   // no reminder wanted
-  if ((d.readings || []).some(r => String(r.date).slice(0, 7) === TODAY.slice(0, 7))) return null;
-  const t = fromISO(TODAY), last = new Date(t.getFullYear(), t.getMonth() + 1, 0).getDate();
-  const due = TODAY.slice(0, 8) + String(Math.min(Math.max(Math.round(N(d.day, 25)) || 25, 1), last)).padStart(2, '0');
+  if (d.day === '' || d.day === 0 || meterRead(d)) return null;   // no reminder wanted, or done
+  const m = meterOf(d, TODAY), last = new Date(+m.slice(0, 4), +m.slice(5, 7), 0).getDate();
+  const due = m + '-' + String(Math.min(meterOn(d), last)).padStart(2, '0');
   return due < TODAY && !(d.readings || []).length ? null : due;   // a meter you just added is not late
 }
 function carStats(car) {
@@ -2364,7 +2369,7 @@ function numbers(key) {
   } else if (key === 'meters') {
     const ms = of('meter'); if (!ms.length) return out;
     const dues = ms.map(m => [meterDue(m.data), m]).filter(x => x[0]).sort(byDate);
-    const read = ms.filter(m => (m.data.readings || []).some(r => String(r.date).slice(0, 7) === TODAY.slice(0, 7))).length;
+    const read = ms.filter(m => meterRead(m.data)).length;
     add('✅', 'Read this month', `${read} of ${ms.length}`, null, read === ms.length ? 'good' : null);
     if (dues.length) add('📤', 'Send next: ' + (dues[0][1].data.name || ''), day(dues[0][0]), dues[0][1].id, dues[0][0] < TODAY ? 'bad' : daysTo(dues[0][0]) <= 3 ? 'warn' : null);
     const cost = sum(ms, m => (meterStats(m.data).use || 0) * N(m.data.price));
@@ -2915,7 +2920,7 @@ function secMeters() {
     const uses = []; for (let i = 1; i < st.rd.length; i++) uses.push([st.rd[i].date, N(st.rd[i].value) - N(st.rd[i - 1].value)]);
     const open = meterOpen === m.id, lastSix = uses.slice(open ? -12 : -6), max = Math.max(...lastSix.map(x => x[1]), 1), price = N(d.price);
     const bars = lastSix.length >= 2 ? `<div class="mbars ${open ? 'tall' : ''}">${lastSix.map(([dt, v], i) => `<div class="mb ${i === lastSix.length - 1 ? 'last' : ''}" title="${fmtN(v)} ${u}">${open ? `<em>${fmtN(Math.round(v))}</em>` : ''}<span style="height:${Math.max(6, Math.round(v / max * 100))}%"></span><small>${MON[+dt.slice(5, 7) - 1]}</small></div>`).join('')}</div>` : '';
-    const dueTxt = due ? (daysTo(due) < 0 ? 'late: send it now' : daysTo(due) === 0 ? 'send it today' : 'send by ' + lowDay(due, false)) : st.last && st.last.date.slice(0, 7) === TODAY.slice(0, 7) ? '✓ read this month' : '';
+    const dueTxt = due ? (daysTo(due) < 0 ? 'late: send it now' : daysTo(due) === 0 ? 'send it today' : 'send by ' + lowDay(due, false)) : meterRead(d) ? '✓ read this month' : '';
     return `<div class="card meter" style="--mc:${tint}"><div class="mtop"><span class="mic">${ic}</span>
       <div class="t" onclick="editMeter('${esc(m.id)}')"><b>${esc(d.name)}</b><small>${st.last ? `${fmtN(st.last.value)} ${u} · ${esc(lowDay(st.last.date, false))}` : 'no readings yet'}</small></div>
       <button class="btn-s" onclick="addReading('${esc(m.id)}')">＋ Reading</button></div>
@@ -2938,7 +2943,7 @@ function blockCard(l) {   // the whole block side by side, about a month each
     ${blockShares().map(([t, p]) => `<div class="hint" style="margin:10px 0 0">${t.replace('{}', `<b>${fmtN(p)}%</b>`)}</div>`).join('')}</div>`;
 }
 const meterDay = () => { const m = of('meter').find(m => !m.data.place && m.data.day); return m ? m.data.day : 25; };   // new ones: the same day as the one you have
-const newMeter = i => { const [name, unit, place] = METER_PRESETS[i]; return { name, unit, place, day: place === 'block' ? '' : meterDay() }; };
+const newMeter = i => { const [name, unit, place] = METER_PRESETS[i]; return { name, unit, place, day: place === 'block' ? 31 : meterDay() }; };
 function addPlaces() {
   const have = of('meter').map(m => fold(m.data.name || '')), ids = [];
   METER_PRESETS.forEach((x, i) => { if (x[2] && !have.includes(fold(x[0]))) { const id = newId(); ids.push(id); behind(saveItem('meter', newMeter(i), id)); } });
@@ -2966,7 +2971,7 @@ function editMeter(id, pi) {
   openSheet({
     title: it ? 'Edit meter' : 'New meter', values: vals,
     fields: [['name', 'Name', 'text'], ['icon', 'Picture', 'emoji', [meterIcon(vals)].concat(METER_ICONS.filter(x => x !== meterIcon(vals)))], ['place', 'Where', 'choice', Object.fromEntries(METER_PLACES.map(([k, i, n]) => [k, i + ' ' + n]))], ['unit', 'Unit', 'combo', ['m³', 'kWh', 'Gcal']],
-      ['day', 'Remind me on day of the month (empty = no reminder)', 'num'], ['price', 'Price per unit (optional, shows the cost)', 'num'], ['note', 'Note (client code, how to send it…)', 'text']],
+      ['day', 'Remind me on day of the month (31 = the last day, empty = no reminder)', 'num'], ['price', 'Price per unit (optional, shows the cost)', 'num'], ['note', 'Note (client code, how to send it…)', 'text']],
     onSave: out => {
       if (!out.name) return toast('Give it a name', false), false;
       if (out.day !== '') out.day = Math.min(Math.max(Math.round(N(out.day, 25)) || 25, 1), 31);
