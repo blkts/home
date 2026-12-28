@@ -232,6 +232,8 @@
   .tvper .who { font-size:11px; font-weight:700; padding:1px 8px; border-radius:10px; background:color-mix(in srgb, var(--pc) 22%, transparent); color:color-mix(in srgb, var(--pc) 70%, #fff); }
   .pickbtns { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px; } .pickbtns button { padding:12px 6px; font-size:15px; }
   .show.sug { align-items:flex-start; } .show.sug .poster { width:64px; height:92px; } .show .why { color:#fda4af !important; }
+  .show.nw p { margin:5px 0 2px; font-size:13.5px; line-height:1.4; color:var(--text); opacity:.85; display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; } .show.nw p.all { display:block; }
+  .show.nw { position:relative; } .show.nw .t > b { padding-right:58px; } .pct { position:absolute; right:0; top:10px; font-weight:700; font-size:15px; padding:3px 8px; border-radius:10px; background:var(--raise); color:var(--muted); } .pct.mid { color:var(--orange); } .pct.hi { color:var(--green); }
   .sugbtns { display:flex; gap:6px; margin-top:7px; } .btn-s.ghost { background:none; border:1px solid var(--line); color:var(--muted); }
   .chip.duechip { border-color:rgba(34,197,94,.55); background:rgba(34,197,94,.12); } .chip small { color:var(--muted); font-size:11.5px; }
   .cal { padding:10px 8px; } .calhead { display:flex; align-items:center; gap:8px; margin-bottom:8px; } .calhead b { flex:1; text-align:center; font-size:17px; }
@@ -3062,11 +3064,12 @@ let showQ = '', showGrp = '', showMore = {};
 function secSeries() {
   const shows = of('show').filter(it => showFilter === 'all' || (showFilter === 'together' ? !it.data.who : it.data.who === showFilter));
   const n = {}; for (const it of shows) { const g = showGroup(it.data, showInfo(it.data)); n[g] = (n[g] || 0) + 1; }
-  if (showGrp && !n[showGrp]) showGrp = '';
+  if (showGrp && showGrp !== 'fresh' && !n[showGrp]) showGrp = '';
   const now = !showGrp && !showQ.trim();   // the ones you are watching come first; a search or a tapped card shows only its own list
   let html = whoRow(showFilter, 'together', 'setShowWho');
-  html += `<div class="card sfind"><input id="showSearch" placeholder="🔍 Name, channel or kind (comedy…)" value="${esc(showQ)}" oninput="showQ=this.value;renderShows()" autocomplete="off">
-    <div class="tools"><button onclick="addShow()">＋ Series</button><button onclick="checkShows(true)">🔄 New seasons?</button></div></div>`;
+  html += `<div class="card sfind"><input id="showSearch" placeholder="🔍 Name, channel or kind (comedy…)" value="${esc(showQ)}" oninput="showQ=this.value;if(showGrp==='fresh'){showGrp='';renderMore();const e=$('showSearch');e.focus();e.setSelectionRange(99,99)}renderShows()" autocomplete="off">
+    <div class="tools"><button onclick="addShow()">＋ Series</button><button class="${showGrp === 'fresh' ? 'b-main' : ''}" onclick="openNew()">✨ New</button><button onclick="checkShows(true)">🔄 Seasons</button></div></div>`;
+  if (showGrp === 'fresh') return html + newCards();
   html += `<div id="showNow">${now ? showList(shows, 'now') : ''}</div>`;
   if (shows.length) html += `<div id="showTiles" class="sgrid ${showQ.trim() ? 'hidden' : ''}">${SHOW_GROUPS.filter(g => g[0] !== 'new' || n.new).map(([k, i, name, what]) =>
     `<button class="stile ${n[k] ? '' : 'zero'} ${k} ${showGrp === k ? 'on' : ''}" onclick="showGrp=showGrp==='${k}'?'':'${k}';renderMore()">
@@ -3261,6 +3264,86 @@ function sugNope(id) {
   let nope = []; try { nope = JSON.parse(localStorage.mtTvNope || '[]'); } catch (e) {}
   localStorage.mtTvNope = JSON.stringify([id, ...nope].slice(0, 300));
   sugList = sugList.filter(x => x.c[0] !== id); drawSug();
+}
+// ---------- ✨ new series, with how much you would like them (cloud/newtv; the rule is like() / taste() in mt_tv.py) ----------
+const NEWTV = CLOUD_API.replace(/money$/, 'newtv');
+const BASE_G = {"Drama":.69,"Comedy":.339,"Crime":.268,"Thriller":.144,"Action":.14,"Mystery":.113,"Romance":.111,"Science-Fiction":.103,"Adventure":.069,"Family":.059,"History":.052,"Horror":.048,"Fantasy":.044,"Supernatural":.042,"Medical":.033,"War":.023,"Espionage":.017,"Music":.017,"Legal":.017,"Western":.01};
+const BASE_N = {"ABC":.084,"NBC":.059,"BBC One":.052,"CBS":.042,"Netflix":.04,"ITV1":.036,"Channel 4":.036,"HBO":.033,"FOX":.033,"BBC iPlayer":.027,"Hulu":.021,"The CW":.021,"BBC Two":.021,"Freeform":.019,"BBC Three":.019,"TNT":.019,"Syfy":.017,"Prime Video":.017,"STARZ":.015,"USA Network":.015,"Paramount+":.015};
+let newTv = null, newBusy = false, newAll = false;
+function tvTaste(who) {
+  const t = { n: 0, g: {}, net: {}, lang: {}, mine: [] };
+  for (const { data: d } of of('show')) {
+    if (!(d.genres || []).length || !((d.who || '') === who || (who && !d.who))) continue;
+    const w = d.state === 'stopped' ? -.5 : 1, add = (o, k, v) => { o[k || ''] = (o[k || ''] || 0) + v; };
+    t.n += Math.max(w, 0); add(t.net, d.network, w); add(t.lang, d.language, 1); d.genres.forEach(g => add(t.g, g, w));
+    if (w > 0) t.mine.push(d);
+  }
+  return t;
+}
+function tvLike(x, t) {
+  const lift = (have, base) => Math.log((Math.max(have || 0, 0) + 8 * base) / (t.n + 8) / base), gs = x.genres || [];
+  let s = gs.reduce((a, g) => a + lift(t.g[g], BASE_G[g] || .006), 0) / Math.sqrt(Math.max(gs.length, 1));
+  s += .5 * lift(t.net[x.net || ''], BASE_N[x.net] || .005) + (x.rating ? (x.rating - 6.3) * .1 : 0);
+  if ((t.lang[x.lang || ''] || 0) < t.n * .1) s -= .5;
+  return Math.round(Math.min(Math.max(100 / (1 + Math.exp(-(s + .1) / .9)), 5), 97));
+}
+function tvWhy(x, t) {
+  let best = null, top = [0, 0];
+  for (const d of t.mine) { const k = d.genres.filter(g => (x.genres || []).includes(g)).length; if (k > top[0] || (k && k === top[0] && -d.genres.length > top[1])) { best = d; top = [k, -d.genres.length]; } }
+  return best ? 'same kind as ' + best.name : '';
+}
+const nopeId = who => 'tvnope-' + (who || 'together');
+const nopeOf = who => (getItem(nopeId(who))?.data.ids) || [];
+function newFor(who) {
+  const t = tvTaste(who), have = new Set(of('show').map(it => nInt(it.data.tvmaze))), nope = nopeOf(who);
+  return [newTv.filter(x => !have.has(x.id) && !nope.includes(x.id) && ((t.lang[x.lang] || 0) >= 3 || x.lang === 'English')).map(x => [tvLike(x, t), x])
+    .sort((a, b) => b[0] - a[0] || a[1].name.localeCompare(b[1].name)), t];
+}
+async function loadNewTv() {
+  if (newBusy) return;
+  try { const c = JSON.parse(localStorage.mtNewTv || 'null'); if (c && c.day === TODAY) { newTv = c.list; return; } } catch (e) {}
+  newBusy = true;
+  try {
+    const j = await (await fetch(NEWTV)).json(); if (!j.list) throw 0;
+    newTv = j.list;
+    if (j.at >= TODAY && newTv.length) try { localStorage.mtNewTv = JSON.stringify({ day: TODAY, list: newTv }); } catch (e) {}
+  } catch (e) { newTv = newTv || 'off'; }
+  newBusy = false;
+}
+async function openNew() {
+  showGrp = showGrp === 'fresh' ? '' : 'fresh'; showQ = ''; newAll = false; if (newTv === 'off') newTv = null; renderMore();
+  if (showGrp && !newTv) { await loadNewTv(); if (showGrp === 'fresh') renderMore(); }
+}
+function newCards() {
+  const f = sugFor();
+  if (!newTv) return '<div class="card"><div class="empty">Looking for new series…</div></div>';
+  if (newTv === 'off') return '<div class="card"><div class="empty">No connection. Try again in a moment.</div></div>';
+  const [rows, t] = newFor(f.who);
+  if (!t.mine.length) return '<div class="card"><div class="empty">Add a few series you like first: the % comes from them.</div></div>';
+  const cut = newAll || rows.length <= 12 ? rows.length : 10;
+  return `<div class="card"><label>✨ New series for ${esc(f.label)} · ${rows.length}</label>
+    <div class="hint" style="margin:0 0 4px">Best match first. The % is a guess from the kinds of series and channels ${f.who ? esc(f.label) + ' watches' : 'you watch together'}.</div>
+    ${rows.slice(0, cut).map(([p, x]) => `<div class="show sug nw"><div class="poster">${x.image ? `<img src="${esc(x.image)}" alt="" loading="lazy">` : '📺'}</div>
+      <div class="t"><b>${esc(x.name)}</b><small>${esc((x.genres || []).join(', ') || 'Kind not known yet')}</small>
+        <small>${x.date > TODAY ? '🗓 starts ' + esc(niceDay(x.date)) : 'since ' + (+x.date.slice(8)) + ' ' + MON[+x.date.slice(5, 7) - 1]}${x.net ? ' · ' + esc(x.net) : ''}${x.rating ? ' · ⭐ ' + x.rating : ''}</small>
+        <p onclick="this.classList.toggle('all')">${esc(x.about)}</p>
+        ${tvWhy(x, t) ? `<small class="why">${esc(tvWhy(x, t))}</small>` : ''}
+        <div class="sugbtns"><button class="btn-s" onclick="newAdd(${x.id})">＋ Watchlist</button><button class="btn-s ghost" onclick="newNope(${x.id})">✕ Not for me</button></div></div>
+      <span class="pct ${p >= 65 ? 'hi' : p >= 40 ? 'mid' : ''}">${p}%</span></div>`).join('')}
+    ${rows.length > cut ? `<button class="more" onclick="newAll=true;renderMore()">Show ${rows.length - cut} more</button>` : ''}</div>`;
+}
+async function newAdd(id) {
+  const x = newTv.find(y => y.id === id), who = sugFor().who; if (!x) return;
+  let d;
+  try { d = await tvFetch(id); } catch (e) { d = { tvmaze: id, name: x.name, image: x.image, genres: x.genres, language: x.lang, type: x.type, network: x.net }; }
+  if (of('show').some(it => nInt(it.data.tvmaze) === id)) return;   // tapped twice
+  d = { ...d, who, state: 'plan', season: 1, episode: 0 }; d.known = showInfo(d).latest;
+  itemSave('show', d, null, `📌 ${x.name} is on the Watchlist`);
+}
+function newNope(id) {
+  const who = sugFor().who, it = getItem(nopeId(who)), was = nopeOf(who);
+  behind(saveItem('tvnope', { who, ids: [id, ...was.filter(y => y !== id)].slice(0, 400) }, it ? it.id : nopeId(who)));
+  toast('Hidden from this list', true, () => saveItem('tvnope', { who, ids: nopeOf(who).filter(y => y !== id) }, nopeId(who)));
 }
 function quickEp() {   // bottom bar: tick an episode without looking for the series
   const me = $('person').value;
