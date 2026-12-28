@@ -1,6 +1,6 @@
 // Home phone app: lets the page open with no signal. Always tries the internet first (so updates arrive at once),
 // and uses the saved copy only when there is no connection or it takes more than 4 seconds.
-const CACHE = 'home-v2';
+const CACHE = 'home-v3';
 const FILES = ['./', './manifest.json', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener('activate', e => e.waitUntil(
@@ -27,7 +27,7 @@ self.addEventListener('fetch', e => {
 // Reminders sent by the cloud: shown even when the app is closed. A tap opens the right screen.
 self.addEventListener('push', e => {
   let m = {}; try { m = e.data.json(); } catch (_) { /* show something anyway */ }
-  e.waitUntil(self.registration.showNotification(m.title || 'Home', { body: m.body || '', tag: m.tag || 'home', renotify: true, icon: 'icon-192.png', data: { go: m.go || 'today' } }));
+  e.waitUntil(self.registration.showNotification(m.title || 'Home App', { body: m.body || '', tag: m.tag || 'home', renotify: true, icon: 'icon-192.png?v=2', data: { go: m.go || 'today' } }));
 });
 self.addEventListener('notificationclick', e => {
   e.notification.close();
